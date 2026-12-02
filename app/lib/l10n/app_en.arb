@@ -2,7 +2,7 @@
   "@@locale": "en",
 
   "appTitle": "SeclousJDecompiler",
-  "@appTitle": { "description": "Application name, shown in the window title and app bar." },
+  "@appTitle": { "description": "Application name, shown in the window title." },
 
   "commonSettings": "Settings",
   "@commonSettings": { "description": "Label/tooltip for opening the settings." },
@@ -39,6 +39,8 @@
   "@dashboardSearchShortcut": { "description": "Keyboard shortcut shown in the global search field." },
   "dashboardSearchUnavailable": "Open a workspace to search.",
   "@dashboardSearchUnavailable": { "description": "Tooltip of the disabled global search field." },
+  "dashboardTabsMenuTooltip": "All views",
+  "@dashboardTabsMenuTooltip": { "description": "Tooltip of the three-dots menu that lists the main-window tabs when the window is too narrow to show them." },
   "dashboardSettingsTooltip": "Settings (Ctrl+,)",
   "@dashboardSettingsTooltip": { "description": "Tooltip of the settings button in the top bar, incl. shortcut." },
   "dashboardStatusNoWorkspace": "No workspace open",

@@ -21,6 +21,7 @@
   "dashboardSearchHint": "Suchen…",
   "dashboardSearchShortcut": "Strg+F",
   "dashboardSearchUnavailable": "Öffne einen Arbeitsbereich, um zu suchen.",
+  "dashboardTabsMenuTooltip": "Alle Ansichten",
   "dashboardSettingsTooltip": "Einstellungen (Strg+,)",
   "dashboardStatusNoWorkspace": "Kein Arbeitsbereich geöffnet",
   "dashboardSearchNotIndexed": "Die Suche ist verfügbar, sobald der Arbeitsbereich gescannt wurde.",

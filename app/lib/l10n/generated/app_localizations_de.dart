@@ -64,6 +64,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get dashboardSearchUnavailable => 'Öffne einen Arbeitsbereich, um zu suchen.';
 
   @override
+  String get dashboardTabsMenuTooltip => 'Alle Ansichten';
+
+  @override
   String get dashboardSettingsTooltip => 'Einstellungen (Strg+,)';
 
   @override

@@ -73,8 +73,9 @@
 ## 9. Main window
 
 - **Dashboard first** (reference: `mockups/3-dashboard.html`).
-- **Top bar:** app logo, workspace switcher, top-level tabs *Overview · Archives · Classes · Dependencies · Findings*,
-  global search (`Ctrl+F`), settings.
+- **Top bar:** workspace switcher and top-level tabs *Overview · Archives · Classes · Dependencies · Findings* on the
+  left; global search (`Ctrl+F`) and settings on the right. On narrow windows the tabs collapse into a three-dots menu
+  next to the selected tab.
 - **Overview (home):** page header with actions (*Add inputs*, *Export inventory*, *Decompile all*); stat cards
   (archives/unique, classes/decompiled, max nesting, findings, Java status); classes by Java version; largest archives;
   latest findings; running jobs with progress and cancel; inputs.

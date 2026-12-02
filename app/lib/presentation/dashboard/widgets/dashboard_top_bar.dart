@@ -1,10 +1,15 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:seclous_jdecompiler/config/constants.dart';
 import 'package:seclous_jdecompiler/config/theme.dart';
 import 'package:seclous_jdecompiler/presentation/common/l10n/l10n_extension.dart';
 import 'package:seclous_jdecompiler/presentation/dashboard/dashboard_tab.dart';
 
-/// Top bar of the main window: logo, workspace switcher, top-level tabs, global search, settings.
+/// Top bar of the main window: workspace switcher + top-level tabs on the left, global search + settings on the right.
+///
+/// When the tabs don't fit next to a minimal search field, they collapse into the selected tab and a
+/// three-dots menu listing every tab, so narrow windows never overflow.
 final class DashboardTopBar extends StatelessWidget {
   final DashboardTab selectedTab;
   final ValueChanged<DashboardTab> onTabSelected;
@@ -34,6 +39,10 @@ final class DashboardTopBar extends StatelessWidget {
     super.key,
   });
 
+  // Material 3 TextButton: 12 px horizontal padding per side, minimum width 64.
+  static const _tabMinWidth = 64.0;
+  static const _tabHorizontalPadding = 12.0;
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -48,8 +57,6 @@ final class DashboardTopBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const _Logo(),
-          const SizedBox(width: Spacing.m),
           MenuAnchor(
             menuChildren: workspaceMenuItems,
             builder: (context, controller, child) => Tooltip(
@@ -71,35 +78,45 @@ final class DashboardTopBar extends StatelessWidget {
             ),
           ),
           const SizedBox(width: Spacing.m),
-          // Tabs scroll and the search field shrinks, so narrow windows never overflow.
           Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  for (final tab in DashboardTab.values)
-                    Padding(
-                      padding: const EdgeInsets.only(right: Spacing.xs),
-                      child: _NavTab(
-                        label: tab.label(l10n),
-                        selected: tab == selectedTab,
-                        onPressed: () => onTabSelected(tab),
-                        key: Key('dashboard.tab.${tab.name}'),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final collapsed =
+                    _tabStripWidth(context) + Spacing.s + Styling.searchFieldMinWidth > constraints.maxWidth;
+
+                return Row(
+                  children: [
+                    if (collapsed)
+                      _CollapsedTabs(selectedTab: selectedTab, onTabSelected: onTabSelected)
+                    else
+                      for (final tab in DashboardTab.values)
+                        Padding(
+                          padding: const EdgeInsets.only(right: Spacing.xs),
+                          child: _NavTab(
+                            label: tab.label(l10n),
+                            selected: tab == selectedTab,
+                            onPressed: () => onTabSelected(tab),
+                            key: Key('dashboard.tab.${tab.name}'),
+                          ),
+                        ),
+                    const SizedBox(width: Spacing.s),
+                    // Takes the rest of the row; the search field sits at its right end (max 280 px).
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: Styling.searchFieldWidth),
+                          child: _SearchField(
+                            focusNode: searchFocusNode,
+                            enabled: searchEnabled,
+                            unavailableReason: searchUnavailableReason,
+                          ),
+                        ),
                       ),
                     ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(width: Spacing.s),
-          Flexible(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: Styling.searchFieldWidth),
-              child: _SearchField(
-                focusNode: searchFocusNode,
-                enabled: searchEnabled,
-                unavailableReason: searchUnavailableReason,
-              ),
+                  ],
+                );
+              },
             ),
           ),
           const SizedBox(width: Spacing.s),
@@ -112,36 +129,67 @@ final class DashboardTopBar extends StatelessWidget {
       ),
     );
   }
+
+  /// Upper bound of the width the full tab strip needs (labels measured in the bolder, selected weight).
+  static double _tabStripWidth(BuildContext context) {
+    final l10n = context.l10n;
+    final style = (Theme.of(context).textTheme.labelLarge ?? const TextStyle()).copyWith(fontWeight: FontWeight.w600);
+    final textScaler = MediaQuery.textScalerOf(context);
+    final textDirection = Directionality.of(context);
+    var width = 0.0;
+    for (final tab in DashboardTab.values) {
+      final painter = TextPainter(
+        text: TextSpan(text: tab.label(l10n), style: style),
+        textDirection: textDirection,
+        textScaler: textScaler,
+        maxLines: 1,
+      )..layout();
+      width += math.max(_tabMinWidth, painter.width + 2 * _tabHorizontalPadding) + Spacing.xs;
+      painter.dispose();
+    }
+    return width;
+  }
 }
 
-final class _Logo extends StatelessWidget {
-  const _Logo();
+/// Narrow-window replacement of the tab strip: a three-dots menu listing every tab, then the selected tab.
+final class _CollapsedTabs extends StatelessWidget {
+  final DashboardTab selectedTab;
+  final ValueChanged<DashboardTab> onTabSelected;
+
+  const _CollapsedTabs({required this.selectedTab, required this.onTabSelected});
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final l10n = context.l10n;
 
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          width: 22,
-          height: 22,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: theme.colorScheme.primary,
-            borderRadius: BorderRadius.circular(Styling.controlRadius),
-          ),
-          child: Text(
-            'J',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onPrimary,
-              fontWeight: FontWeight.w700,
-            ),
+        MenuAnchor(
+          menuChildren: [
+            for (final tab in DashboardTab.values)
+              MenuItemButton(
+                key: Key('dashboard.tabMenu.${tab.name}'),
+                leadingIcon: Icon(tab.icon, size: 18),
+                trailingIcon: tab == selectedTab ? const Icon(Icons.check, size: 18) : null,
+                onPressed: () => onTabSelected(tab),
+                child: Text(tab.label(l10n)),
+              ),
+          ],
+          builder: (context, controller, child) => IconButton(
+            key: const Key('dashboard.tabsMenu'),
+            tooltip: l10n.dashboardTabsMenuTooltip,
+            icon: const Icon(Icons.more_vert, size: 20),
+            onPressed: () => controller.isOpen ? controller.close() : controller.open(),
           ),
         ),
-        const SizedBox(width: Spacing.s),
-        Text(context.l10n.appTitle, style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700)),
+        const SizedBox(width: Spacing.xs),
+        _NavTab(
+          label: selectedTab.label(l10n),
+          selected: true,
+          onPressed: () {},
+          key: Key('dashboard.tab.${selectedTab.name}'),
+        ),
       ],
     );
   }
