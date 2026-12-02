@@ -854,6 +854,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get classViewCloseTab => 'Close';
 
   @override
+  String get classViewCloseOthers => 'Close others';
+
+  @override
+  String get classViewCloseLeft => 'Close tabs to the left';
+
+  @override
+  String get classViewCloseRight => 'Close tabs to the right';
+
+  @override
+  String get classViewCloseAll => 'Close all';
+
+  @override
+  String classViewTabsMenuTooltip(int count) {
+    return 'All open classes ($count)';
+  }
+
+  @override
   String get classViewOutline => 'Outline';
 
   @override

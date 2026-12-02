@@ -1443,6 +1443,36 @@ abstract class AppLocalizations {
   /// **'Close'**
   String get classViewCloseTab;
 
+  /// Class tab context menu: close every tab except this one.
+  ///
+  /// In en, this message translates to:
+  /// **'Close others'**
+  String get classViewCloseOthers;
+
+  /// Class tab context menu: close the tabs left of this one.
+  ///
+  /// In en, this message translates to:
+  /// **'Close tabs to the left'**
+  String get classViewCloseLeft;
+
+  /// Class tab context menu: close the tabs right of this one.
+  ///
+  /// In en, this message translates to:
+  /// **'Close tabs to the right'**
+  String get classViewCloseRight;
+
+  /// Class tab context menu: close every class tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Close all'**
+  String get classViewCloseAll;
+
+  /// Tooltip of the three-dots menu listing every open class tab when they don't all fit.
+  ///
+  /// In en, this message translates to:
+  /// **'All open classes ({count})'**
+  String classViewTabsMenuTooltip(int count);
+
   /// Class sub-tab: declarations from the class file.
   ///
   /// In en, this message translates to:

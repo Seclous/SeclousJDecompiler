@@ -60,6 +60,13 @@ final class _ClassViewState extends ConsumerState<ClassView> {
     if (_active == entry) _active = _open.isEmpty ? null : _open[index.clamp(0, _open.length - 1)];
   });
 
+  /// Closes [entries]; if the active class is among them, [focus] becomes active (when still open).
+  void _closeMany(Iterable<ArchiveEntryEntity> entries, ArchiveEntryEntity? focus) => setState(() {
+    final closing = entries.toSet();
+    _open.removeWhere(closing.contains);
+    if (closing.contains(_active)) _active = _open.contains(focus) ? focus : null;
+  });
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -113,7 +120,13 @@ final class _ClassViewState extends ConsumerState<ClassView> {
                           : Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                _OpenTabs(open: _open, active: active, onSelect: _openClass, onClose: _close),
+                                _OpenTabs(
+                                  open: _open,
+                                  active: active,
+                                  onSelect: _openClass,
+                                  onClose: _close,
+                                  onCloseMany: _closeMany,
+                                ),
                                 _SubTabs(tab: _tab, onSelect: (tab) => setState(() => _tab = tab)),
                                 const Divider(height: 1),
                                 Expanded(
@@ -179,61 +192,209 @@ final class _Panel extends StatelessWidget {
   }
 }
 
+/// Strip of the opened classes. Tabs that don't fit collapse into a trailing three-dots menu listing every
+/// open class; the active tab always stays visible. Right-clicking a tab offers close / others / left / right / all.
 final class _OpenTabs extends StatelessWidget {
+  static const _height = 36.0;
+  static const _closeSize = 28.0;
+  static const _menuButtonWidth = 40.0;
+
   final List<ArchiveEntryEntity> open;
   final ArchiveEntryEntity active;
   final ValueChanged<ArchiveEntryEntity> onSelect;
   final ValueChanged<ArchiveEntryEntity> onClose;
 
-  const _OpenTabs({required this.open, required this.active, required this.onSelect, required this.onClose});
+  /// Closes the given tabs; the second argument becomes active if the active tab is among them.
+  final void Function(Iterable<ArchiveEntryEntity> entries, ArchiveEntryEntity? focus) onCloseMany;
+
+  const _OpenTabs({
+    required this.open,
+    required this.active,
+    required this.onSelect,
+    required this.onClose,
+    required this.onCloseMany,
+  });
+
+  /// Bulk-close actions relative to [entry] (keys `classView.<action>.<entryIndex>` under [keyPrefix]).
+  List<Widget> _closeActions(BuildContext context, ArchiveEntryEntity entry, String keyPrefix) {
+    final l10n = context.l10n;
+    final index = open.indexOf(entry);
+    final others = [
+      for (final e in open)
+        if (e != entry) e,
+    ];
+    MenuItemButton item(String action, String label, Iterable<ArchiveEntryEntity> entries, ArchiveEntryEntity? focus) =>
+        MenuItemButton(
+          key: Key('$keyPrefix.$action.${entry.index}'),
+          onPressed: entries.isEmpty ? null : () => onCloseMany(entries, focus),
+          child: Text(label),
+        );
+    return [
+      item('closeOthers', l10n.classViewCloseOthers, others, entry),
+      item('closeLeft', l10n.classViewCloseLeft, open.sublist(0, index), entry),
+      item('closeRight', l10n.classViewCloseRight, open.sublist(index + 1), entry),
+      item('closeAll', l10n.classViewCloseAll, open, null),
+    ];
+  }
+
+  /// Upper bound of a tab's width (label measured in the bolder, active weight).
+  static double _tabWidth(BuildContext context, ArchiveEntryEntity entry) {
+    final style = (Theme.of(context).textTheme.bodyMedium ?? const TextStyle()).copyWith(fontWeight: FontWeight.w600);
+    final painter = TextPainter(
+      text: TextSpan(text: entry.simpleClassName, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final width = Spacing.m + painter.width + Spacing.xs + _closeSize + Spacing.xs;
+    painter.dispose();
+    return width.ceilToDouble();
+  }
+
+  /// The open tabs (in order) that fit into [maxWidth] next to the menu button; `null` when all of them fit.
+  List<ArchiveEntryEntity>? _visible(BuildContext context, double maxWidth) {
+    final widths = [for (final entry in open) _tabWidth(context, entry)];
+    if (widths.fold(0.0, (a, b) => a + b) <= maxWidth) return null;
+
+    final available = maxWidth - _menuButtonWidth;
+    final activeWidth = widths[open.indexOf(active)];
+    final visible = <ArchiveEntryEntity>[];
+    var used = 0.0;
+    for (var i = 0; i < open.length; i++) {
+      final entry = open[i];
+      // Keep room for the active tab until it has been placed.
+      final reserve = visible.contains(active) || entry == active ? 0.0 : activeWidth;
+      if (used + widths[i] + reserve > available) break;
+      visible.add(entry);
+      used += widths[i];
+    }
+    if (!visible.contains(active)) visible.add(active);
+    return visible;
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final theme = Theme.of(context);
     return SizedBox(
-      height: 36,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        children: [
-          for (final entry in open)
-            InkWell(
-              key: Key('classView.tab.${entry.index}'),
-              onTap: () => onSelect(entry),
-              child: Container(
-                padding: const EdgeInsets.only(left: Spacing.m),
-                decoration: BoxDecoration(
-                  border: Border(
-                    bottom: BorderSide(
-                      color: entry == active ? theme.colorScheme.primary : Colors.transparent,
-                      width: 2,
-                    ),
+      height: _height,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final visible = _visible(context, constraints.maxWidth);
+          return Row(
+            children: [
+              Flexible(
+                child: ClipRect(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [for (final entry in visible ?? open) _tab(context, entry)],
                   ),
                 ),
-                child: Row(
-                  children: [
-                    Text(
-                      entry.simpleClassName,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: entry == active ? FontWeight.w600 : FontWeight.normal,
-                      ),
-                    ),
-                    IconButton(
-                      key: Key('classView.close.${entry.index}'),
-                      tooltip: l10n.classViewCloseTab,
-                      iconSize: 14,
-                      visualDensity: VisualDensity.compact,
-                      icon: const Icon(Icons.close),
-                      onPressed: () => onClose(entry),
-                    ),
-                  ],
-                ),
               ),
-            ),
-        ],
+              if (visible != null)
+                MenuAnchor(
+                  menuChildren: [
+                    for (final entry in open)
+                      MenuItemButton(
+                        key: Key('classView.tabMenu.${entry.index}'),
+                        trailingIcon: entry == active ? const Icon(Icons.check, size: 18) : null,
+                        onPressed: () => onSelect(entry),
+                        child: Tooltip(message: entry.name, child: Text(entry.simpleClassName)),
+                      ),
+                    const Divider(height: 1),
+                    ..._closeActions(context, active, 'classView.tabMenu'),
+                  ],
+                  builder: (context, controller, child) => IconButton(
+                    key: const Key('classView.tabsMenu'),
+                    tooltip: l10n.classViewTabsMenuTooltip(open.length),
+                    iconSize: 20,
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.more_horiz),
+                    onPressed: () => controller.isOpen ? controller.close() : controller.open(),
+                  ),
+                ),
+            ],
+          );
+        },
       ),
     );
   }
+
+  Widget _tab(BuildContext context, ArchiveEntryEntity entry) => _ContextMenu(
+    key: ValueKey(entry),
+    menuChildren: [
+      MenuItemButton(
+        key: Key('classView.tabContext.close.${entry.index}'),
+        onPressed: () => onClose(entry),
+        child: Text(context.l10n.classViewCloseTab),
+      ),
+      ..._closeActions(context, entry, 'classView.tabContext'),
+    ],
+    child: _tabBody(context, entry),
+  );
+
+  Widget _tabBody(BuildContext context, ArchiveEntryEntity entry) {
+    final theme = Theme.of(context);
+    final selected = entry == active;
+    return Semantics(
+      selected: selected,
+      child: InkWell(
+        key: Key('classView.tab.${entry.index}'),
+        onTap: () => onSelect(entry),
+        child: Container(
+          padding: const EdgeInsets.only(left: Spacing.m, right: Spacing.xs),
+          decoration: BoxDecoration(
+            border: Border(
+              bottom: BorderSide(color: selected ? theme.colorScheme.primary : Colors.transparent, width: 2),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                entry.simpleClassName,
+                style: theme.textTheme.bodyMedium?.copyWith(fontWeight: selected ? FontWeight.w600 : FontWeight.normal),
+              ),
+              const SizedBox(width: Spacing.xs),
+              IconButton(
+                key: Key('classView.close.${entry.index}'),
+                tooltip: context.l10n.classViewCloseTab,
+                iconSize: 14,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(width: _closeSize, height: _closeSize),
+                icon: const Icon(Icons.close),
+                onPressed: () => onClose(entry),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Opens [menuChildren] at the pointer on a right click (secondary tap) on [child].
+final class _ContextMenu extends StatefulWidget {
+  final List<Widget> menuChildren;
+  final Widget child;
+
+  const _ContextMenu({required this.menuChildren, required this.child, super.key});
+
+  @override
+  State<_ContextMenu> createState() => _ContextMenuState();
+}
+
+final class _ContextMenuState extends State<_ContextMenu> {
+  final _controller = MenuController();
+
+  @override
+  Widget build(BuildContext context) => MenuAnchor(
+    controller: _controller,
+    menuChildren: widget.menuChildren,
+    child: GestureDetector(
+      onSecondaryTapDown: (details) => _controller.open(position: details.localPosition),
+      child: widget.child,
+    ),
+  );
 }
 
 final class _SubTabs extends StatelessWidget {
