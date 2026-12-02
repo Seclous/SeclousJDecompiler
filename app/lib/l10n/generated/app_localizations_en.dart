@@ -422,6 +422,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsLanguageSystem => 'System';
 
   @override
+  String get settingsLayoutLabel => 'Layout';
+
+  @override
+  String get settingsLayoutHelp => 'Panel widths you change by dragging a divider are remembered.';
+
+  @override
+  String get settingsLayoutReset => 'Reset layout';
+
+  @override
+  String get settingsLayoutResetDone => 'Layout reset';
+
+  @override
   String get settingsJavaLabel => 'Java for the decompiler';
 
   @override
@@ -587,6 +599,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get commonCollapse => 'Collapse';
+
+  @override
+  String get commonResizePane => 'Drag to resize, double-click to reset';
 
   @override
   String get commonExpandAll => 'Expand all';

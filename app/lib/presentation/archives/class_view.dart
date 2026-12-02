@@ -16,6 +16,7 @@ import 'package:seclous_jdecompiler/presentation/common/errors/app_error_view.da
 import 'package:seclous_jdecompiler/presentation/common/format/formatters.dart';
 import 'package:seclous_jdecompiler/presentation/common/l10n/l10n_extension.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/hex_view.dart';
+import 'package:seclous_jdecompiler/presentation/common/widgets/resizable_pane.dart';
 
 enum _ClassTab { outline, source, hex }
 
@@ -83,9 +84,13 @@ final class _ClassViewState extends ConsumerState<ClassView> {
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (showTree) ...[
-                    SizedBox(
-                      width: _treeWidth,
+                  if (showTree)
+                    ResizablePane(
+                      id: 'classView.tree',
+                      side: PaneSide.left,
+                      defaultWidth: _treeWidth,
+                      minWidth: 160,
+                      maxWidth: constraints.maxWidth * 0.4,
                       child: _Panel(
                         title: widget.route.archiveName,
                         child: content != null
@@ -101,8 +106,6 @@ final class _ClassViewState extends ConsumerState<ClassView> {
                             : const Center(child: CircularProgressIndicator()),
                       ),
                     ),
-                    const SizedBox(width: Spacing.m),
-                  ],
                   Expanded(
                     child: _Panel(
                       child: active == null
@@ -125,16 +128,18 @@ final class _ClassViewState extends ConsumerState<ClassView> {
                             ),
                     ),
                   ),
-                  if (showInfo && active != null) ...[
-                    const SizedBox(width: Spacing.m),
-                    SizedBox(
-                      width: _infoWidth,
+                  if (showInfo && active != null)
+                    ResizablePane(
+                      id: 'classView.info',
+                      side: PaneSide.right,
+                      defaultWidth: _infoWidth,
+                      minWidth: 200,
+                      maxWidth: constraints.maxWidth * 0.4,
                       child: _Panel(
                         title: l10n.classViewInfo,
                         child: _ClassInfoPanel(sha256: sha256, entry: active),
                       ),
                     ),
-                  ],
                 ],
               );
             },

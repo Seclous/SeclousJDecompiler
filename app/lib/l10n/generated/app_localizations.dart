@@ -765,6 +765,30 @@ abstract class AppLocalizations {
   /// **'System'**
   String get settingsLanguageSystem;
 
+  /// Section title for view layout settings (resizable panel widths).
+  ///
+  /// In en, this message translates to:
+  /// **'Layout'**
+  String get settingsLayoutLabel;
+
+  /// Help text in the layout section of the settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Panel widths you change by dragging a divider are remembered.'**
+  String get settingsLayoutHelp;
+
+  /// Button: reset all panel widths to their defaults.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset layout'**
+  String get settingsLayoutReset;
+
+  /// SnackBar after the layout was reset.
+  ///
+  /// In en, this message translates to:
+  /// **'Layout reset'**
+  String get settingsLayoutResetDone;
+
   /// Settings section: Java runtime used by the decompiler.
   ///
   /// In en, this message translates to:
@@ -1016,6 +1040,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Collapse'**
   String get commonCollapse;
+
+  /// Tooltip/semantics label of the draggable divider next to a side pane.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag to resize, double-click to reset'**
+  String get commonResizePane;
 
   /// Button: expand all tree rows.
   ///
