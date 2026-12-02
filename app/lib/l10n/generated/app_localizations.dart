@@ -314,6 +314,210 @@ abstract class AppLocalizations {
   /// **'{count, plural, =0{No inputs} =1{1 input} other{{count} inputs}} · created {date}'**
   String workspaceSummary(int count, String date);
 
+  /// Explanation on a tab page whose feature does not exist yet (workspace already scanned).
+  ///
+  /// In en, this message translates to:
+  /// **'This view is not available yet.'**
+  String get dashboardTabUnavailableMessage;
+
+  /// Button: scan the workspace inputs for the first time.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan'**
+  String get scanStart;
+
+  /// Button: scan the workspace inputs again (replaces the previous results).
+  ///
+  /// In en, this message translates to:
+  /// **'Rescan'**
+  String get scanRescan;
+
+  /// Tooltip of the disabled scan button when the workspace has no inputs.
+  ///
+  /// In en, this message translates to:
+  /// **'Add inputs to scan.'**
+  String get scanNoInputs;
+
+  /// Title of the running scan job card.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan'**
+  String get scanJobTitle;
+
+  /// Status while a scan is being cancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelling…'**
+  String get scanCancelling;
+
+  /// Progress while the inputs are walked (total not known yet).
+  ///
+  /// In en, this message translates to:
+  /// **'Looking for files… {count} found'**
+  String scanDiscovering(String count);
+
+  /// Progress of a running scan. All values are preformatted.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} / {total} files · {archives} archives · {elapsed}'**
+  String scanProgress(String done, String total, String archives, String elapsed);
+
+  /// SnackBar after a scan was cancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'The scan was cancelled. The previous results are unchanged.'**
+  String get scanCancelled;
+
+  /// Title on the overview before the first scan.
+  ///
+  /// In en, this message translates to:
+  /// **'Not scanned yet'**
+  String get scanNotScannedTitle;
+
+  /// Explanation on the overview before the first scan.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan the inputs to find archives, nested archives and classes. Inputs are only read, never changed.'**
+  String get scanNotScannedMessage;
+
+  /// Subtitle of the overview header after a scan: number of inputs and time of the last scan.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No inputs} =1{1 input} other{{count} inputs}} · last scan {date}'**
+  String overviewLastScan(int count, String date);
+
+  /// Stat card title: number of archive occurrences.
+  ///
+  /// In en, this message translates to:
+  /// **'Archives'**
+  String get overviewStatArchives;
+
+  /// Stat card subtitle: number of distinct archives.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} unique (SHA-256)'**
+  String overviewStatArchivesUnique(String count);
+
+  /// Stat card title: number of classes.
+  ///
+  /// In en, this message translates to:
+  /// **'Classes'**
+  String get overviewStatClasses;
+
+  /// Stat card subtitle: number of distinct Java versions of the classes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No Java versions} =1{1 Java version} other{{count} Java versions}}'**
+  String overviewStatClassesVersions(int count);
+
+  /// Stat card title: deepest archive nesting level.
+  ///
+  /// In en, this message translates to:
+  /// **'Max nesting'**
+  String get overviewStatNesting;
+
+  /// Stat card subtitle: the nesting depth limit.
+  ///
+  /// In en, this message translates to:
+  /// **'limit {limit}'**
+  String overviewStatNestingLimit(int limit);
+
+  /// Stat card title: number of findings.
+  ///
+  /// In en, this message translates to:
+  /// **'Findings'**
+  String get overviewStatFindings;
+
+  /// Stat card subtitle: findings by severity.
+  ///
+  /// In en, this message translates to:
+  /// **'Errors: {errors} · Warnings: {warnings}'**
+  String overviewStatFindingsSplit(String errors, String warnings);
+
+  /// Card title: archives with the most classes.
+  ///
+  /// In en, this message translates to:
+  /// **'Largest archives'**
+  String get overviewLargestArchives;
+
+  /// Table column: archive name.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive'**
+  String get overviewColumnArchive;
+
+  /// Table column: number of classes.
+  ///
+  /// In en, this message translates to:
+  /// **'Classes'**
+  String get overviewColumnClasses;
+
+  /// Table column: Java version range of the classes.
+  ///
+  /// In en, this message translates to:
+  /// **'Java'**
+  String get overviewColumnJava;
+
+  /// Table column: file size.
+  ///
+  /// In en, this message translates to:
+  /// **'Size'**
+  String get overviewColumnSize;
+
+  /// Table column: number of places the archive occurs.
+  ///
+  /// In en, this message translates to:
+  /// **'Locations'**
+  String get overviewColumnLocations;
+
+  /// Empty state of the largest-archives card.
+  ///
+  /// In en, this message translates to:
+  /// **'No archives found.'**
+  String get overviewNoArchives;
+
+  /// Card title: bar chart of classes per Java version.
+  ///
+  /// In en, this message translates to:
+  /// **'Classes by Java version'**
+  String get overviewJavaVersions;
+
+  /// Tooltip/semantics of one bar in the Java version chart.
+  ///
+  /// In en, this message translates to:
+  /// **'Java {version}: {count} classes'**
+  String overviewJavaVersionBar(String version, String count);
+
+  /// Empty state of the Java version chart.
+  ///
+  /// In en, this message translates to:
+  /// **'No classes found.'**
+  String get overviewNoClasses;
+
+  /// Card title: most recent findings.
+  ///
+  /// In en, this message translates to:
+  /// **'Latest findings'**
+  String get overviewLatestFindings;
+
+  /// Empty state of the latest-findings card.
+  ///
+  /// In en, this message translates to:
+  /// **'No findings.'**
+  String get overviewNoFindings;
+
+  /// Severity label of a finding.
+  ///
+  /// In en, this message translates to:
+  /// **'Error'**
+  String get findingSeverityError;
+
+  /// Severity label of a finding.
+  ///
+  /// In en, this message translates to:
+  /// **'Warning'**
+  String get findingSeverityWarning;
+
   /// Title of the dialog that creates a workspace.
   ///
   /// In en, this message translates to:

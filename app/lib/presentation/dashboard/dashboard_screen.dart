@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:seclous_jdecompiler/config/constants.dart';
 import 'package:seclous_jdecompiler/config/routes.dart';
+import 'package:seclous_jdecompiler/core/scan/state/scan_provider.dart';
 import 'package:seclous_jdecompiler/core/workspace/domain/recent_workspace_entity.dart';
 import 'package:seclous_jdecompiler/core/workspace/domain/workspace_entity.dart';
 import 'package:seclous_jdecompiler/core/workspace/state/workspace_provider.dart';
@@ -21,7 +22,7 @@ import 'package:seclous_jdecompiler/presentation/workspace/create_workspace_dial
 /// switcher and the top-level tabs, the selected tab's page and the status bar.
 ///
 /// Without a workspace every tab shows the "no workspace" empty state with *New* / *Open* actions.
-/// With one, the overview lists its inputs; the other tabs wait for the scan feature.
+/// With one, the overview shows the scan (job, results) and the inputs; the other tabs are placeholders.
 final class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
 
@@ -79,6 +80,23 @@ final class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   void _forgetRecent(String path) => ref.read(recentWorkspacesProvider.notifier).forget(path);
 
+  /// Starts a scan and reports its error or cancellation as a SnackBar once it ends.
+  Future<void> _scan() async {
+    await ref.read(scanJobProvider.notifier).start();
+    if (!mounted) return;
+    final job = ref.read(scanJobProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    if (job.error != null) {
+      showAppError(messenger, context, job.error!);
+    } else if (job.cancelled) {
+      messenger.showSnackBar(SnackBar(content: Text(context.l10n.scanCancelled)));
+    }
+  }
+
+  void _cancelScan() => ref.read(scanJobProvider.notifier).cancel();
+
+  void _retrySummary() => ref.invalidate(scanSummaryProvider);
+
   List<Widget> _workspaceMenuItems(WorkspaceEntity? workspace, List<RecentWorkspaceEntity> recent) {
     final l10n = context.l10n;
     final others = recent.where((r) => r.path != workspace?.path).toList();
@@ -126,6 +144,9 @@ final class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final workspaceState = ref.watch(workspaceProvider);
     final workspace = workspaceState.value;
     final recent = ref.watch(recentWorkspacesProvider).value ?? const <RecentWorkspaceEntity>[];
+    final summaryState = ref.watch(scanSummaryProvider);
+    final summary = summaryState.value;
+    final job = ref.watch(scanJobProvider);
 
     return CallbackShortcuts(
       bindings: {
@@ -176,13 +197,22 @@ final class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           ),
                           (final WorkspaceEntity ws, DashboardTab.overview) => WorkspaceOverview(
                             workspace: ws,
+                            summary: summary,
+                            summaryError: summaryState.hasError ? summaryState.error : null,
+                            job: job,
                             onAddFiles: _addFiles,
                             onAddFolder: _addFolder,
+                            onScan: _scan,
+                            onCancelScan: _cancelScan,
+                            onRetrySummary: _retrySummary,
                           ),
                           (_, _) => EmptyStateView(
                             icon: tab.icon,
                             title: l10n.dashboardNotScannedTitle,
-                            message: l10n.dashboardNotScannedMessage,
+                            // The drill-down views come with later features (extraction, xref, …).
+                            message: summary?.isScanned ?? false
+                                ? l10n.dashboardTabUnavailableMessage
+                                : l10n.dashboardNotScannedMessage,
                           ),
                         },
                       ),

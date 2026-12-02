@@ -17,6 +17,38 @@ final class CodeTheme extends ThemeExtension<CodeTheme> {
       other == null ? this : CodeTheme(textStyle: TextStyle.lerp(textStyle, other.textStyle, t)!);
 }
 
+/// Semantic status colors (always paired with an icon or text) and the chart mark color.
+/// Access via `Theme.of(context).extension<StatusTheme>()!`.
+@immutable
+final class StatusTheme extends ThemeExtension<StatusTheme> {
+  final Color success;
+  final Color warning;
+  final Color danger;
+
+  /// Fill of single-series chart marks (bars).
+  final Color chartBar;
+
+  const StatusTheme({required this.success, required this.warning, required this.danger, required this.chartBar});
+
+  @override
+  StatusTheme copyWith({Color? success, Color? warning, Color? danger, Color? chartBar}) => StatusTheme(
+    success: success ?? this.success,
+    warning: warning ?? this.warning,
+    danger: danger ?? this.danger,
+    chartBar: chartBar ?? this.chartBar,
+  );
+
+  @override
+  StatusTheme lerp(StatusTheme? other, double t) => other == null
+      ? this
+      : StatusTheme(
+          success: Color.lerp(success, other.success, t)!,
+          warning: Color.lerp(warning, other.warning, t)!,
+          danger: Color.lerp(danger, other.danger, t)!,
+          chartBar: Color.lerp(chartBar, other.chartBar, t)!,
+        );
+}
+
 final class AppTheme {
   // ----- COLORS -----
   final Brightness _brightness;
@@ -51,7 +83,7 @@ final class AppTheme {
       appBarTheme: _buildAppBarTheme(),
       cardTheme: _buildCardTheme(),
       dividerTheme: DividerThemeData(color: _border, space: 1, thickness: 1),
-      extensions: [_buildCodeTheme()],
+      extensions: [_buildCodeTheme(), _buildStatusTheme()],
     );
   }
 
@@ -89,6 +121,16 @@ final class AppTheme {
 
   CardThemeData _buildCardTheme() {
     return CardThemeData(color: _surface, elevation: Styling.cardElevation, shape: Styling.cardShape);
+  }
+
+  StatusTheme _buildStatusTheme() {
+    final light = _brightness == Brightness.light;
+    return StatusTheme(
+      success: AppColors.success,
+      warning: light ? AppColors.warningOnLight : AppColors.warning,
+      danger: AppColors.danger,
+      chartBar: light ? AppColors.chartBarLight : AppColors.chartBarDark,
+    );
   }
 
   CodeTheme _buildCodeTheme() {

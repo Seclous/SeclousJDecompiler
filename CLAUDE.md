@@ -4,8 +4,9 @@ Flutter desktop app (Windows + Linux x64) to recursively find, extract, inspect 
 Java archives (jar/war/ear/zip/jmod/…), losing as little original information as possible.
 
 > **Status:** Scaffolded (theming, l10n EN/DE, settings feature, centralized exception handling, tests) + main-window **dashboard frame**
-> + **workspace feature (F10)**: create/open/close/switch, inputs, recent list, lock, SQLite DB (drift). Tabs other than the overview are placeholders.
-> No scan/extract/… yet.
+> + **workspace feature (F10)**: create/open/close/switch, inputs, recent list, lock, SQLite DB (drift)
+> + **scan feature (F1)**: isolate scanner, own ZIP reader, inventory in DB schema v2, overview with job/stats/chart/lists. Tabs other than the overview are placeholders.
+> No extract/inspect/decompile/… yet.
 > Before architectural work, read `docs/arc42/README.md` (especially §5 building blocks, §8 crosscutting concepts).
 
 ## Self-maintenance rules (read first)
@@ -82,6 +83,16 @@ Java archives (jar/war/ear/zip/jmod/…), losing as little original information 
 | 2026-12-02 | Workspace actions report errors to the caller: after awaiting a `WorkspaceNotifier` action, the caller checks `hasError` (dashboard → SnackBar, create dialog → inline `AppErrorView`, dialog stays open) | No double reporting; dialog keeps the user's input |
 | 2026-12-02 | docs: feature list F10 → in progress (F10.1 done pending scan); arc42 §8.1 new workspace exceptions, §8.5 no input inside the workspace, §5.3 `workspace.lock` + DB identification | User approval |
 | 2026-12-02 | Workspace UI: switcher = `MenuAnchor` (New `Ctrl+N`, Open `Ctrl+O`, recent, Close); no workspace → empty state with New/Open + recent list (overview); open → overview header (input count, created date, *Add inputs* menu) + inputs list; other tabs "Nothing to show yet". Search stays disabled until the scan/search features (tooltip explains why) | UI guidelines §6/§9 |
+| 2026-12-02 | Scan (F1) = inventory only, no extraction: `services/scan/ArchiveScanner` walks inputs (links skipped), detects by magic bytes (`PK\3\4`, `JM\1\0`, `CAFEBABE`), hashes every archive (SHA-256), recurses only into the **first** occurrence of a hash (duplicates = extra location rows), reads class majors from the first 8 bytes of `.class` entries | F1.1–F1.5; dedup avoids rescanning nested content |
+| 2026-12-02 | ZIP reader: central directory only, offsets corrected by (actual − declared CD position) → handles jmod header / prefixed stubs; ZIP64; stored + deflate (`RawZLibFilter`); names UTF-8 if flagged or valid UTF-8, else CP437; encrypted/other methods → `ZipUnsupportedException` | Decision "own reader"; interop checked with .NET `Compress-Archive` and bsdtar zips |
+| 2026-12-02 | Nested archives ≤ 64 MB scanned in memory, larger ones via temp file in `<ws>/tmp/scan` (deleted after the scan) | Memory bound at scale; temp data stays in the user-chosen workspace, not the system temp dir |
+| 2026-12-02 | Findings are aggregated: one per archive and problem type (detail "+N more"), zip-slip one per entry. Kinds: archiveCorrupt, unsupportedArchive, pathTraversal, nestingTooDeep, permissionDenied, inputNotFound → mapped to existing `AppException`s in `ScanRepoImpl.problemOf`; severity in domain `FindingEntity.severityOf` (pathTraversal/nestingTooDeep = warning, rest = error) | A truncated jar would otherwise yield thousands of findings; UI reuses `appExceptionMessage` |
+| 2026-12-02 | Scan job: isolate via `Isolate.spawn`, cooperative cancel (scanner yields every 30 ms and checks a flag) + kill after 2 s; result sent with `Isolate.exit`; results written **once at the end** in one transaction (cancel/failure keeps the old results); results are dropped if the workspace was switched meanwhile. No generic `jobs` module yet — scan-specific `ScanJobNotifier` (cancels on workspace change) | QS10 cancel ≤ 2 s; atomic rescans; YAGNI until a second job exists |
+| 2026-12-02 | DB schema **v2**: `archives` (explicit ids, sha256 unique), `archive_class_versions`, `archive_locations` (self-FK parent, display path `file!/entry!/…`, depth), `loose_classes`, `findings` (`source` = job, rescan deletes only `scan`), meta `lastScanAt`; migration v1→v2 creates the tables | F1 inventory; findings table shared with later jobs |
+| 2026-12-02 | Overview after a scan: stat cards (archives/unique, classes/Java versions, max nesting/limit, findings errors·warnings), largest archives (top 5 by classes), classes-by-Java-version bar chart, latest findings (top 5), inputs; job card with progress/elapsed/current file/cancel; *Scan*/*Rescan* + *Add inputs* disabled while scanning. Other tabs say "not available yet" once scanned | UI guidelines §9 / mockup 3 |
+| 2026-12-02 | `StatusTheme` theme extension (success/warning/danger/chartBar); light warning `#B26A00` (amber has 2.0:1 on white), dark chart bar `#7D93B5` (mockup `#5A6E8F` only 2.8:1) | WCAG 1.4.11 ≥ 3:1 for icons/marks |
+| 2026-12-02 | docs: feature list F1 → done, F10.1 done; arc42 §5.3 `tmp/` folder, §5.2 `jobs` deferred until a second job | User approval |
+| 2026-12-02 | `crypto` added as a direct dependency (SHA-256; Dart team package, no network). Riverpod 3 auto-retries failed providers → test fakes that must keep failing use a persistent flag (`FakeScanRepo.failSummary`) | — |
 
 ## Repository layout
 
@@ -89,13 +100,16 @@ Java archives (jar/war/ear/zip/jmod/…), losing as little original information 
 app/                Flutter app, package `seclous_jdecompiler` (Flutter 3.50.1 pinned in app/.fvmrc)
   lib/config/       theme.dart (AppTheme, CodeTheme), constants.dart (AppColors, Styling, Spacing), routes.dart
   lib/core/common/  errors/ (AppException, ExceptionMapper, guardExceptions, ErrorReporter, global handlers)
-  lib/core/<feat>/  domain/ data/ state/        (existing: settings, workspace)
-  lib/presentation/ common/ (errors, l10n, pickers/path_picker, widgets/empty_state_view) + one folder per screen
+  lib/core/<feat>/  domain/ data/ state/        (existing: settings, workspace, scan)
+  lib/presentation/ common/ (errors, format/formatters, l10n, pickers/path_picker, widgets/empty_state_view) + one folder per screen
                     (dashboard, settings, workspace = create dialog)
   lib/services/     storage/ (SharedPreferences client + KeyValueStoreService),
-                    workspace/ (drift WorkspaceDatabase + .g.dart, WorkspaceStoreService, *In models)
+                    workspace/ (drift WorkspaceDatabase + .g.dart, WorkspaceStoreService, *In models),
+                    zip/ (ByteSource, ZipReader, ZipFormatException/ZipUnsupportedException),
+                    scan/ (ArchiveScanner, ScanIsolateRunner, ScanService = run + store + summary queries, *In models)
   lib/l10n/         app_en.arb (template), app_de.arb, generated/ (gen-l10n output, committed)
-  test/             mirrors lib/; helpers/ (pump_app.dart `pumpScreen(..., routes:)`, FakeWorkspaceRepo, FakePathPicker);
+  test/             mirrors lib/; helpers/ (pump_app.dart `pumpScreen(..., routes:)`, FakeWorkspaceRepo, FakeScanRepo, FakePathPicker,
+                    zip_builder.dart = independent ZIP writer for fixtures); services/scan/scan_fixtures.dart builds the scan input tree;
                     architecture/ + l10n/ rule tests; services tests use real temp dirs + real SQLite
   tool/             check_coverage.dart (skips *.g.dart)
   build.yaml        drift options
