@@ -498,8 +498,71 @@ class $ArchivesTable extends Archives with TableInfo<$ArchivesTable, ArchiveRow>
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _groupIdMeta = const VerificationMeta('groupId');
   @override
-  List<GeneratedColumn> get $columns => [id, sha256, size, kind, entryCount, classCount, minClassMajor, maxClassMajor];
+  late final GeneratedColumn<String> groupId = GeneratedColumn<String>(
+    'group_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _artifactIdMeta = const VerificationMeta('artifactId');
+  @override
+  late final GeneratedColumn<String> artifactId = GeneratedColumn<String>(
+    'artifact_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _versionMeta = const VerificationMeta('version');
+  @override
+  late final GeneratedColumn<String> version = GeneratedColumn<String>(
+    'version',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _multiReleaseMeta = const VerificationMeta('multiRelease');
+  @override
+  late final GeneratedColumn<bool> multiRelease = GeneratedColumn<bool>(
+    'multi_release',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('CHECK ("multi_release" IN (0, 1))'),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _signedMeta = const VerificationMeta('signed');
+  @override
+  late final GeneratedColumn<bool> signed = GeneratedColumn<bool>(
+    'signed',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('CHECK ("signed" IN (0, 1))'),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    sha256,
+    size,
+    kind,
+    entryCount,
+    classCount,
+    minClassMajor,
+    maxClassMajor,
+    groupId,
+    artifactId,
+    version,
+    multiRelease,
+    signed,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -549,6 +612,21 @@ class $ArchivesTable extends Archives with TableInfo<$ArchivesTable, ArchiveRow>
         maxClassMajor.isAcceptableOrUnknown(data['max_class_major']!, _maxClassMajorMeta),
       );
     }
+    if (data.containsKey('group_id')) {
+      context.handle(_groupIdMeta, groupId.isAcceptableOrUnknown(data['group_id']!, _groupIdMeta));
+    }
+    if (data.containsKey('artifact_id')) {
+      context.handle(_artifactIdMeta, artifactId.isAcceptableOrUnknown(data['artifact_id']!, _artifactIdMeta));
+    }
+    if (data.containsKey('version')) {
+      context.handle(_versionMeta, version.isAcceptableOrUnknown(data['version']!, _versionMeta));
+    }
+    if (data.containsKey('multi_release')) {
+      context.handle(_multiReleaseMeta, multiRelease.isAcceptableOrUnknown(data['multi_release']!, _multiReleaseMeta));
+    }
+    if (data.containsKey('signed')) {
+      context.handle(_signedMeta, signed.isAcceptableOrUnknown(data['signed']!, _signedMeta));
+    }
     return context;
   }
 
@@ -566,6 +644,11 @@ class $ArchivesTable extends Archives with TableInfo<$ArchivesTable, ArchiveRow>
       classCount: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}class_count'])!,
       minClassMajor: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}min_class_major']),
       maxClassMajor: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}max_class_major']),
+      groupId: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}group_id']),
+      artifactId: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}artifact_id']),
+      version: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}version']),
+      multiRelease: attachedDatabase.typeMapping.read(DriftSqlType.bool, data['${effectivePrefix}multi_release'])!,
+      signed: attachedDatabase.typeMapping.read(DriftSqlType.bool, data['${effectivePrefix}signed'])!,
     );
   }
 
@@ -586,6 +669,17 @@ class ArchiveRow extends DataClass implements Insertable<ArchiveRow> {
   final int classCount;
   final int? minClassMajor;
   final int? maxClassMajor;
+
+  /// Maven coordinates from the archive's own `pom.properties` (null if none or ambiguous; v4).
+  final String? groupId;
+  final String? artifactId;
+  final String? version;
+
+  /// `Multi-Release: true` in the manifest (v4).
+  final bool multiRelease;
+
+  /// Contains JAR signature files (v4).
+  final bool signed;
   const ArchiveRow({
     required this.id,
     required this.sha256,
@@ -595,6 +689,11 @@ class ArchiveRow extends DataClass implements Insertable<ArchiveRow> {
     required this.classCount,
     this.minClassMajor,
     this.maxClassMajor,
+    this.groupId,
+    this.artifactId,
+    this.version,
+    required this.multiRelease,
+    required this.signed,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -611,6 +710,17 @@ class ArchiveRow extends DataClass implements Insertable<ArchiveRow> {
     if (!nullToAbsent || maxClassMajor != null) {
       map['max_class_major'] = Variable<int>(maxClassMajor);
     }
+    if (!nullToAbsent || groupId != null) {
+      map['group_id'] = Variable<String>(groupId);
+    }
+    if (!nullToAbsent || artifactId != null) {
+      map['artifact_id'] = Variable<String>(artifactId);
+    }
+    if (!nullToAbsent || version != null) {
+      map['version'] = Variable<String>(version);
+    }
+    map['multi_release'] = Variable<bool>(multiRelease);
+    map['signed'] = Variable<bool>(signed);
     return map;
   }
 
@@ -624,6 +734,11 @@ class ArchiveRow extends DataClass implements Insertable<ArchiveRow> {
       classCount: Value(classCount),
       minClassMajor: minClassMajor == null && nullToAbsent ? const Value.absent() : Value(minClassMajor),
       maxClassMajor: maxClassMajor == null && nullToAbsent ? const Value.absent() : Value(maxClassMajor),
+      groupId: groupId == null && nullToAbsent ? const Value.absent() : Value(groupId),
+      artifactId: artifactId == null && nullToAbsent ? const Value.absent() : Value(artifactId),
+      version: version == null && nullToAbsent ? const Value.absent() : Value(version),
+      multiRelease: Value(multiRelease),
+      signed: Value(signed),
     );
   }
 
@@ -638,6 +753,11 @@ class ArchiveRow extends DataClass implements Insertable<ArchiveRow> {
       classCount: serializer.fromJson<int>(json['classCount']),
       minClassMajor: serializer.fromJson<int?>(json['minClassMajor']),
       maxClassMajor: serializer.fromJson<int?>(json['maxClassMajor']),
+      groupId: serializer.fromJson<String?>(json['groupId']),
+      artifactId: serializer.fromJson<String?>(json['artifactId']),
+      version: serializer.fromJson<String?>(json['version']),
+      multiRelease: serializer.fromJson<bool>(json['multiRelease']),
+      signed: serializer.fromJson<bool>(json['signed']),
     );
   }
   @override
@@ -652,6 +772,11 @@ class ArchiveRow extends DataClass implements Insertable<ArchiveRow> {
       'classCount': serializer.toJson<int>(classCount),
       'minClassMajor': serializer.toJson<int?>(minClassMajor),
       'maxClassMajor': serializer.toJson<int?>(maxClassMajor),
+      'groupId': serializer.toJson<String?>(groupId),
+      'artifactId': serializer.toJson<String?>(artifactId),
+      'version': serializer.toJson<String?>(version),
+      'multiRelease': serializer.toJson<bool>(multiRelease),
+      'signed': serializer.toJson<bool>(signed),
     };
   }
 
@@ -664,6 +789,11 @@ class ArchiveRow extends DataClass implements Insertable<ArchiveRow> {
     int? classCount,
     Value<int?> minClassMajor = const Value.absent(),
     Value<int?> maxClassMajor = const Value.absent(),
+    Value<String?> groupId = const Value.absent(),
+    Value<String?> artifactId = const Value.absent(),
+    Value<String?> version = const Value.absent(),
+    bool? multiRelease,
+    bool? signed,
   }) => ArchiveRow(
     id: id ?? this.id,
     sha256: sha256 ?? this.sha256,
@@ -673,6 +803,11 @@ class ArchiveRow extends DataClass implements Insertable<ArchiveRow> {
     classCount: classCount ?? this.classCount,
     minClassMajor: minClassMajor.present ? minClassMajor.value : this.minClassMajor,
     maxClassMajor: maxClassMajor.present ? maxClassMajor.value : this.maxClassMajor,
+    groupId: groupId.present ? groupId.value : this.groupId,
+    artifactId: artifactId.present ? artifactId.value : this.artifactId,
+    version: version.present ? version.value : this.version,
+    multiRelease: multiRelease ?? this.multiRelease,
+    signed: signed ?? this.signed,
   );
   ArchiveRow copyWithCompanion(ArchivesCompanion data) {
     return ArchiveRow(
@@ -684,6 +819,11 @@ class ArchiveRow extends DataClass implements Insertable<ArchiveRow> {
       classCount: data.classCount.present ? data.classCount.value : this.classCount,
       minClassMajor: data.minClassMajor.present ? data.minClassMajor.value : this.minClassMajor,
       maxClassMajor: data.maxClassMajor.present ? data.maxClassMajor.value : this.maxClassMajor,
+      groupId: data.groupId.present ? data.groupId.value : this.groupId,
+      artifactId: data.artifactId.present ? data.artifactId.value : this.artifactId,
+      version: data.version.present ? data.version.value : this.version,
+      multiRelease: data.multiRelease.present ? data.multiRelease.value : this.multiRelease,
+      signed: data.signed.present ? data.signed.value : this.signed,
     );
   }
 
@@ -697,13 +837,32 @@ class ArchiveRow extends DataClass implements Insertable<ArchiveRow> {
           ..write('entryCount: $entryCount, ')
           ..write('classCount: $classCount, ')
           ..write('minClassMajor: $minClassMajor, ')
-          ..write('maxClassMajor: $maxClassMajor')
+          ..write('maxClassMajor: $maxClassMajor, ')
+          ..write('groupId: $groupId, ')
+          ..write('artifactId: $artifactId, ')
+          ..write('version: $version, ')
+          ..write('multiRelease: $multiRelease, ')
+          ..write('signed: $signed')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, sha256, size, kind, entryCount, classCount, minClassMajor, maxClassMajor);
+  int get hashCode => Object.hash(
+    id,
+    sha256,
+    size,
+    kind,
+    entryCount,
+    classCount,
+    minClassMajor,
+    maxClassMajor,
+    groupId,
+    artifactId,
+    version,
+    multiRelease,
+    signed,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -715,7 +874,12 @@ class ArchiveRow extends DataClass implements Insertable<ArchiveRow> {
           other.entryCount == this.entryCount &&
           other.classCount == this.classCount &&
           other.minClassMajor == this.minClassMajor &&
-          other.maxClassMajor == this.maxClassMajor);
+          other.maxClassMajor == this.maxClassMajor &&
+          other.groupId == this.groupId &&
+          other.artifactId == this.artifactId &&
+          other.version == this.version &&
+          other.multiRelease == this.multiRelease &&
+          other.signed == this.signed);
 }
 
 class ArchivesCompanion extends UpdateCompanion<ArchiveRow> {
@@ -727,6 +891,11 @@ class ArchivesCompanion extends UpdateCompanion<ArchiveRow> {
   final Value<int> classCount;
   final Value<int?> minClassMajor;
   final Value<int?> maxClassMajor;
+  final Value<String?> groupId;
+  final Value<String?> artifactId;
+  final Value<String?> version;
+  final Value<bool> multiRelease;
+  final Value<bool> signed;
   const ArchivesCompanion({
     this.id = const Value.absent(),
     this.sha256 = const Value.absent(),
@@ -736,6 +905,11 @@ class ArchivesCompanion extends UpdateCompanion<ArchiveRow> {
     this.classCount = const Value.absent(),
     this.minClassMajor = const Value.absent(),
     this.maxClassMajor = const Value.absent(),
+    this.groupId = const Value.absent(),
+    this.artifactId = const Value.absent(),
+    this.version = const Value.absent(),
+    this.multiRelease = const Value.absent(),
+    this.signed = const Value.absent(),
   });
   ArchivesCompanion.insert({
     this.id = const Value.absent(),
@@ -746,6 +920,11 @@ class ArchivesCompanion extends UpdateCompanion<ArchiveRow> {
     required int classCount,
     this.minClassMajor = const Value.absent(),
     this.maxClassMajor = const Value.absent(),
+    this.groupId = const Value.absent(),
+    this.artifactId = const Value.absent(),
+    this.version = const Value.absent(),
+    this.multiRelease = const Value.absent(),
+    this.signed = const Value.absent(),
   }) : sha256 = Value(sha256),
        size = Value(size),
        kind = Value(kind),
@@ -760,6 +939,11 @@ class ArchivesCompanion extends UpdateCompanion<ArchiveRow> {
     Expression<int>? classCount,
     Expression<int>? minClassMajor,
     Expression<int>? maxClassMajor,
+    Expression<String>? groupId,
+    Expression<String>? artifactId,
+    Expression<String>? version,
+    Expression<bool>? multiRelease,
+    Expression<bool>? signed,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -770,6 +954,11 @@ class ArchivesCompanion extends UpdateCompanion<ArchiveRow> {
       if (classCount != null) 'class_count': classCount,
       if (minClassMajor != null) 'min_class_major': minClassMajor,
       if (maxClassMajor != null) 'max_class_major': maxClassMajor,
+      if (groupId != null) 'group_id': groupId,
+      if (artifactId != null) 'artifact_id': artifactId,
+      if (version != null) 'version': version,
+      if (multiRelease != null) 'multi_release': multiRelease,
+      if (signed != null) 'signed': signed,
     });
   }
 
@@ -782,6 +971,11 @@ class ArchivesCompanion extends UpdateCompanion<ArchiveRow> {
     Value<int>? classCount,
     Value<int?>? minClassMajor,
     Value<int?>? maxClassMajor,
+    Value<String?>? groupId,
+    Value<String?>? artifactId,
+    Value<String?>? version,
+    Value<bool>? multiRelease,
+    Value<bool>? signed,
   }) {
     return ArchivesCompanion(
       id: id ?? this.id,
@@ -792,6 +986,11 @@ class ArchivesCompanion extends UpdateCompanion<ArchiveRow> {
       classCount: classCount ?? this.classCount,
       minClassMajor: minClassMajor ?? this.minClassMajor,
       maxClassMajor: maxClassMajor ?? this.maxClassMajor,
+      groupId: groupId ?? this.groupId,
+      artifactId: artifactId ?? this.artifactId,
+      version: version ?? this.version,
+      multiRelease: multiRelease ?? this.multiRelease,
+      signed: signed ?? this.signed,
     );
   }
 
@@ -822,6 +1021,21 @@ class ArchivesCompanion extends UpdateCompanion<ArchiveRow> {
     if (maxClassMajor.present) {
       map['max_class_major'] = Variable<int>(maxClassMajor.value);
     }
+    if (groupId.present) {
+      map['group_id'] = Variable<String>(groupId.value);
+    }
+    if (artifactId.present) {
+      map['artifact_id'] = Variable<String>(artifactId.value);
+    }
+    if (version.present) {
+      map['version'] = Variable<String>(version.value);
+    }
+    if (multiRelease.present) {
+      map['multi_release'] = Variable<bool>(multiRelease.value);
+    }
+    if (signed.present) {
+      map['signed'] = Variable<bool>(signed.value);
+    }
     return map;
   }
 
@@ -835,7 +1049,12 @@ class ArchivesCompanion extends UpdateCompanion<ArchiveRow> {
           ..write('entryCount: $entryCount, ')
           ..write('classCount: $classCount, ')
           ..write('minClassMajor: $minClassMajor, ')
-          ..write('maxClassMajor: $maxClassMajor')
+          ..write('maxClassMajor: $maxClassMajor, ')
+          ..write('groupId: $groupId, ')
+          ..write('artifactId: $artifactId, ')
+          ..write('version: $version, ')
+          ..write('multiRelease: $multiRelease, ')
+          ..write('signed: $signed')
           ..write(')'))
         .toString();
   }
@@ -3321,6 +3540,11 @@ typedef $$ArchivesTableCreateCompanionBuilder = ArchivesCompanion Function({
   required int classCount,
   Value<int?> minClassMajor,
   Value<int?> maxClassMajor,
+  Value<String?> groupId,
+  Value<String?> artifactId,
+  Value<String?> version,
+  Value<bool> multiRelease,
+  Value<bool> signed,
 });
 typedef $$ArchivesTableUpdateCompanionBuilder = ArchivesCompanion Function({
   Value<int> id,
@@ -3331,6 +3555,11 @@ typedef $$ArchivesTableUpdateCompanionBuilder = ArchivesCompanion Function({
   Value<int> classCount,
   Value<int?> minClassMajor,
   Value<int?> maxClassMajor,
+  Value<String?> groupId,
+  Value<String?> artifactId,
+  Value<String?> version,
+  Value<bool> multiRelease,
+  Value<bool> signed,
 });
 
 final class $$ArchivesTableReferences extends BaseReferences<_$WorkspaceDatabase, $ArchivesTable, ArchiveRow> {
@@ -3396,6 +3625,21 @@ class $$ArchivesTableFilterComposer extends Composer<_$WorkspaceDatabase, $Archi
 
   ColumnFilters<int> get maxClassMajor =>
       $composableBuilder(column: $table.maxClassMajor, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get groupId =>
+      $composableBuilder(column: $table.groupId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get artifactId =>
+      $composableBuilder(column: $table.artifactId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get version =>
+      $composableBuilder(column: $table.version, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get multiRelease =>
+      $composableBuilder(column: $table.multiRelease, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get signed =>
+      $composableBuilder(column: $table.signed, builder: (column) => ColumnFilters(column));
 
   Expression<bool> archiveClassVersionsRefs(Expression<bool> Function($$ArchiveClassVersionsTableFilterComposer f) f) {
     final $$ArchiveClassVersionsTableFilterComposer composer = $composerBuilder(
@@ -3464,6 +3708,21 @@ class $$ArchivesTableOrderingComposer extends Composer<_$WorkspaceDatabase, $Arc
 
   ColumnOrderings<int> get maxClassMajor =>
       $composableBuilder(column: $table.maxClassMajor, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get groupId =>
+      $composableBuilder(column: $table.groupId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get artifactId =>
+      $composableBuilder(column: $table.artifactId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get version =>
+      $composableBuilder(column: $table.version, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get multiRelease =>
+      $composableBuilder(column: $table.multiRelease, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get signed =>
+      $composableBuilder(column: $table.signed, builder: (column) => ColumnOrderings(column));
 }
 
 class $$ArchivesTableAnnotationComposer extends Composer<_$WorkspaceDatabase, $ArchivesTable> {
@@ -3491,6 +3750,17 @@ class $$ArchivesTableAnnotationComposer extends Composer<_$WorkspaceDatabase, $A
 
   GeneratedColumn<int> get maxClassMajor =>
       $composableBuilder(column: $table.maxClassMajor, builder: (column) => column);
+
+  GeneratedColumn<String> get groupId => $composableBuilder(column: $table.groupId, builder: (column) => column);
+
+  GeneratedColumn<String> get artifactId => $composableBuilder(column: $table.artifactId, builder: (column) => column);
+
+  GeneratedColumn<String> get version => $composableBuilder(column: $table.version, builder: (column) => column);
+
+  GeneratedColumn<bool> get multiRelease =>
+      $composableBuilder(column: $table.multiRelease, builder: (column) => column);
+
+  GeneratedColumn<bool> get signed => $composableBuilder(column: $table.signed, builder: (column) => column);
 
   Expression<T> archiveClassVersionsRefs<T extends Object>(
     Expression<T> Function($$ArchiveClassVersionsTableAnnotationComposer a) f,
@@ -3566,6 +3836,11 @@ class $$ArchivesTableTableManager
                 Value<int> classCount = const Value.absent(),
                 Value<int?> minClassMajor = const Value.absent(),
                 Value<int?> maxClassMajor = const Value.absent(),
+                Value<String?> groupId = const Value.absent(),
+                Value<String?> artifactId = const Value.absent(),
+                Value<String?> version = const Value.absent(),
+                Value<bool> multiRelease = const Value.absent(),
+                Value<bool> signed = const Value.absent(),
               }) => ArchivesCompanion(
                 id: id,
                 sha256: sha256,
@@ -3575,6 +3850,11 @@ class $$ArchivesTableTableManager
                 classCount: classCount,
                 minClassMajor: minClassMajor,
                 maxClassMajor: maxClassMajor,
+                groupId: groupId,
+                artifactId: artifactId,
+                version: version,
+                multiRelease: multiRelease,
+                signed: signed,
               ),
           createCompanionCallback:
               ({
@@ -3586,6 +3866,11 @@ class $$ArchivesTableTableManager
                 required int classCount,
                 Value<int?> minClassMajor = const Value.absent(),
                 Value<int?> maxClassMajor = const Value.absent(),
+                Value<String?> groupId = const Value.absent(),
+                Value<String?> artifactId = const Value.absent(),
+                Value<String?> version = const Value.absent(),
+                Value<bool> multiRelease = const Value.absent(),
+                Value<bool> signed = const Value.absent(),
               }) => ArchivesCompanion.insert(
                 id: id,
                 sha256: sha256,
@@ -3595,6 +3880,11 @@ class $$ArchivesTableTableManager
                 classCount: classCount,
                 minClassMajor: minClassMajor,
                 maxClassMajor: maxClassMajor,
+                groupId: groupId,
+                artifactId: artifactId,
+                version: version,
+                multiRelease: multiRelease,
+                signed: signed,
               ),
           withReferenceMapper: (p0) => p0
               .map((e) => (e.readTable<$ArchivesTable, ArchiveRow>(table), $$ArchivesTableReferences(db, table, e)))

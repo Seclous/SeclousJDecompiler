@@ -70,9 +70,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get dashboardStatusNoWorkspace => 'Kein Arbeitsbereich geöffnet';
 
   @override
-  String get dashboardStatusOffline => 'Offline';
-
-  @override
   String get dashboardSearchNotIndexed => 'Die Suche ist verfügbar, sobald der Arbeitsbereich gescannt wurde.';
 
   @override
@@ -389,12 +386,17 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String errorArchiveChanged(String path) {
-    return '$path hat sich seit dem letzten Scan geändert und wurde nicht entpackt. Scannen Sie erneut, um den neuen Inhalt zu übernehmen.';
+    return '$path hat sich seit dem letzten Scan geändert. Scannen Sie erneut, um den neuen Inhalt zu übernehmen.';
   }
 
   @override
   String errorEntryWriteFailed(String path) {
     return '$path konnte nicht in den Arbeitsbereich geschrieben werden.';
+  }
+
+  @override
+  String errorClassFileCorrupt(String path) {
+    return '$path ist keine lesbare Klassendatei.';
   }
 
   @override
@@ -461,4 +463,388 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get errorUnexpected => 'Ein unerwarteter Fehler ist aufgetreten.';
+
+  @override
+  String get commonYes => 'Ja';
+
+  @override
+  String get commonNo => 'Nein';
+
+  @override
+  String get commonCopied => 'Kopiert';
+
+  @override
+  String get commonExpand => 'Aufklappen';
+
+  @override
+  String get commonCollapse => 'Zuklappen';
+
+  @override
+  String get commonExpandAll => 'Alle aufklappen';
+
+  @override
+  String get commonCollapseAll => 'Alle zuklappen';
+
+  @override
+  String get commonFilterHint => 'Filtern';
+
+  @override
+  String get commonNothingFound => 'Nichts entspricht dem Filter.';
+
+  @override
+  String get overviewShowAll => 'Alle anzeigen';
+
+  @override
+  String archivesTitleCount(String count) {
+    return 'Archive ($count)';
+  }
+
+  @override
+  String get archivesFilterHint => 'Nach Name, Pfad, GAV oder SHA-256 filtern';
+
+  @override
+  String get archivesNested => 'Verschachtelt';
+
+  @override
+  String get archivesFlat => 'Flach';
+
+  @override
+  String get archivesNoMatch => 'Kein Archiv entspricht dem Filter.';
+
+  @override
+  String get archivesColumnArchive => 'Archiv';
+
+  @override
+  String get archivesColumnGav => 'Maven-GAV';
+
+  @override
+  String get archivesColumnFindings => 'Befunde';
+
+  @override
+  String get archivesColumnSha256 => 'SHA-256';
+
+  @override
+  String get archivesFacetType => 'Typ';
+
+  @override
+  String get archivesFacetJava => 'Java-Version';
+
+  @override
+  String get archivesFacetStatus => 'Status';
+
+  @override
+  String archivesJavaVersion(String version) {
+    return 'Java $version';
+  }
+
+  @override
+  String get archivesNoClasses => 'Keine Klassen';
+
+  @override
+  String get archivesStatusFindings => 'Mit Befunden';
+
+  @override
+  String get archivesStatusDuplicates => 'Duplikate';
+
+  @override
+  String get archivesStatusExtracted => 'Entpackt';
+
+  @override
+  String get archivesStatusSigned => 'Signiert';
+
+  @override
+  String get archivesStatusMultiRelease => 'Multi-Release';
+
+  @override
+  String get archivesClearFilters => 'Filter zurücksetzen';
+
+  @override
+  String get archiveTabOverview => 'Übersicht';
+
+  @override
+  String archiveTabClasses(int count) {
+    return 'Klassen ($count)';
+  }
+
+  @override
+  String archiveTabFiles(int count) {
+    return 'Dateien ($count)';
+  }
+
+  @override
+  String archiveTabNested(int count) {
+    return 'Enthaltene Archive ($count)';
+  }
+
+  @override
+  String archiveTabFindings(int count) {
+    return 'Befunde ($count)';
+  }
+
+  @override
+  String archiveAutomaticModule(String name) {
+    return 'Modul $name';
+  }
+
+  @override
+  String get archiveMultiRelease => 'Multi-Release';
+
+  @override
+  String get archiveSigned => 'Signiert';
+
+  @override
+  String archiveDuplicateCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count Fundorte', one: '1 Fundort');
+    return '$_temp0';
+  }
+
+  @override
+  String get archiveNotExtracted => 'Nicht entpackt';
+
+  @override
+  String archiveChecksumMismatches(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Prüfsummenfehler',
+      one: '1 Prüfsummenfehler',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get archiveVerified => 'CRC32 geprüft';
+
+  @override
+  String archivePackages(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Pakete',
+      one: '1 Paket',
+      zero: 'Keine Pakete',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get archiveStatEntries => 'Einträge';
+
+  @override
+  String archiveUncompressed(String size) {
+    return '$size unkomprimiert';
+  }
+
+  @override
+  String archiveMajor(String major) {
+    return 'Major $major';
+  }
+
+  @override
+  String get archivePackagesTitle => 'Pakete';
+
+  @override
+  String get archiveNoPackages => 'Keine Klassen.';
+
+  @override
+  String archiveClassCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count Klassen', one: '1 Klasse');
+    return '$_temp0';
+  }
+
+  @override
+  String archiveMorePackages(int count) {
+    return '+$count weitere';
+  }
+
+  @override
+  String get archiveCopyManifest => 'Manifest kopieren';
+
+  @override
+  String get archiveNoManifest => 'Kein Manifest.';
+
+  @override
+  String get archiveIdentity => 'Identität';
+
+  @override
+  String get archiveCopySha256 => 'SHA-256 kopieren';
+
+  @override
+  String get archiveCopyPath => 'Pfad kopieren';
+
+  @override
+  String get archiveNone => 'keine';
+
+  @override
+  String archiveReleases(String releases) {
+    return 'Ja · Java $releases';
+  }
+
+  @override
+  String archiveLocations(int count) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: 'Fundorte ($count)', one: 'Fundort');
+    return '$_temp0';
+  }
+
+  @override
+  String get archiveExtraction => 'Entpacken';
+
+  @override
+  String get archiveExtractedTo => 'Ordner';
+
+  @override
+  String get archiveExtractedAt => 'Entpackt';
+
+  @override
+  String archiveExtractedFiles(String count, String size) {
+    return '$count Dateien · $size';
+  }
+
+  @override
+  String get archiveProblems => 'Übersprungene Einträge';
+
+  @override
+  String get archiveColumnCompressed => 'Komprimiert';
+
+  @override
+  String get archiveColumnVerified => 'Geprüft';
+
+  @override
+  String get archiveNoNested => 'Dieses Archiv enthält keine weiteren Archive.';
+
+  @override
+  String get classViewDefaultPackage => '(Standardpaket)';
+
+  @override
+  String classViewReleasePackage(String package, String release) {
+    return '$package (Java $release)';
+  }
+
+  @override
+  String get classViewPick => 'Wählen Sie links eine Klasse.';
+
+  @override
+  String get classViewInfo => 'Klasseninfo';
+
+  @override
+  String get classViewCloseTab => 'Schließen';
+
+  @override
+  String get classViewOutline => 'Gliederung';
+
+  @override
+  String get classViewSource => 'Quelltext';
+
+  @override
+  String get classViewBytecode => 'Bytecode';
+
+  @override
+  String get classViewHex => 'Hex';
+
+  @override
+  String get classViewNeedsDecompiler => 'Verfügbar, sobald der Decompiler eingebunden ist.';
+
+  @override
+  String get classKindClass => 'Klasse';
+
+  @override
+  String get classKindInterface => 'Interface';
+
+  @override
+  String get classKindAnnotation => 'Annotation';
+
+  @override
+  String get classKindEnum => 'Enum';
+
+  @override
+  String get classKindRecord => 'Record';
+
+  @override
+  String get classKindModule => 'Modul';
+
+  @override
+  String get classInfoName => 'Name';
+
+  @override
+  String get classInfoKind => 'Art';
+
+  @override
+  String get classInfoVersion => 'Version';
+
+  @override
+  String classInfoVersionValue(String version, String java) {
+    return '$version · Java $java';
+  }
+
+  @override
+  String get classInfoAccess => 'Zugriff';
+
+  @override
+  String get classInfoExtends => 'Erweitert';
+
+  @override
+  String get classInfoImplements => 'Implementiert';
+
+  @override
+  String get classInfoSourceFile => 'Quelldatei';
+
+  @override
+  String get classInfoSignature => 'Signatur';
+
+  @override
+  String get classInfoDebug => 'Debug-Info';
+
+  @override
+  String classInfoDebugValue(String lines, String locals) {
+    return 'Zeilen: $lines · Lokale: $locals';
+  }
+
+  @override
+  String get classInfoDeprecated => 'Veraltet';
+
+  @override
+  String get classInfoConstantPool => 'Konstantenpool';
+
+  @override
+  String classInfoFields(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Felder',
+      one: '1 Feld',
+      zero: 'Keine Felder',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String classInfoMethods(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Methoden',
+      one: '1 Methode',
+      zero: 'Keine Methoden',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get entryText => 'Text';
+
+  @override
+  String get entryNotText => 'Dieser Eintrag ist kein Text.';
+
+  @override
+  String get entryStored => 'gespeichert';
+
+  @override
+  String entryDeflated(String size) {
+    return 'deflate · $size';
+  }
+
+  @override
+  String entryTruncated(String shown, String total) {
+    return 'Die ersten $shown von $total werden angezeigt.';
+  }
 }

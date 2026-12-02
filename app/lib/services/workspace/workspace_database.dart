@@ -38,6 +38,17 @@ class Archives extends Table {
   IntColumn get minClassMajor => integer().nullable()();
   IntColumn get maxClassMajor => integer().nullable()();
 
+  /// Maven coordinates from the archive's own `pom.properties` (null if none or ambiguous; v4).
+  TextColumn get groupId => text().nullable()();
+  TextColumn get artifactId => text().nullable()();
+  TextColumn get version => text().nullable()();
+
+  /// `Multi-Release: true` in the manifest (v4).
+  BoolColumn get multiRelease => boolean().withDefault(const Constant(false))();
+
+  /// Contains JAR signature files (v4).
+  BoolColumn get signed => boolean().withDefault(const Constant(false))();
+
   @override
   Set<Column<Object>> get primaryKey => {id};
 }
@@ -159,7 +170,8 @@ final class WorkspaceDatabase extends _$WorkspaceDatabase {
   /// Current schema version; stored in `PRAGMA user_version`.
   /// 1: meta + inputs. 2: scan inventory (archives, class versions, locations, loose classes, findings).
   /// 3: extraction (extracted archives + entries, `findings.archive_sha256`).
-  static const currentSchemaVersion = 3;
+  /// 4: inspection (archive GAV, multi-release and signed flags; filled by the next scan).
+  static const currentSchemaVersion = 4;
 
   /// Identifies the file as a workspace of this app (`PRAGMA application_id`, ASCII "SJDC").
   static const applicationId = 0x534A4443;
@@ -174,6 +186,14 @@ final class WorkspaceDatabase extends _$WorkspaceDatabase {
       await customStatement('PRAGMA application_id = $applicationId');
     },
     onUpgrade: (m, from, to) async {
+      // A v1 workspace gets the current archives table (with the v4 columns) right here.
+      if (from >= 2 && from < 4) {
+        await m.addColumn(archives, archives.groupId);
+        await m.addColumn(archives, archives.artifactId);
+        await m.addColumn(archives, archives.version);
+        await m.addColumn(archives, archives.multiRelease);
+        await m.addColumn(archives, archives.signed);
+      }
       if (from < 2) {
         await m.createTable(archives);
         await m.createTable(archiveClassVersions);

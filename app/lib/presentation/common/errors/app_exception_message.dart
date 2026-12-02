@@ -16,6 +16,7 @@ String appExceptionMessage(Object error, AppLocalizations l10n) {
     ChecksumMismatch(:final entryPath) => l10n.errorChecksumMismatch(entryPath),
     ArchiveChanged(:final archivePath) => l10n.errorArchiveChanged(archivePath),
     EntryWriteFailed(:final entryPath) => l10n.errorEntryWriteFailed(entryPath),
+    ClassFileCorrupt(:final entryPath) => l10n.errorClassFileCorrupt(entryPath),
     JavaNotFound() => l10n.errorJavaNotFound,
     JavaTooOld(:final foundVersion, :final requiredVersion) => l10n.errorJavaTooOld(foundVersion, requiredVersion),
     DecompilerFailed(:final className) => l10n.errorDecompilerFailed(className),

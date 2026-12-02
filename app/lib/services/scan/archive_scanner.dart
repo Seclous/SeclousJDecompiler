@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
+import 'package:seclous_jdecompiler/services/inspection/archive_metadata.dart';
 import 'package:seclous_jdecompiler/services/scan/scan_in.dart';
 import 'package:seclous_jdecompiler/services/zip/byte_source.dart';
 import 'package:seclous_jdecompiler/services/zip/zip_format_exception.dart';
@@ -222,7 +223,12 @@ final class ArchiveScanner {
     // Duplicates are inventoried once; their content (and nested archives) is already known.
     if (existing != null) return;
 
-    final archive = _ArchiveBuilder(sha256: sha256, size: source.length, kind: kind);
+    final archive = _ArchiveBuilder(
+      sha256: sha256,
+      size: source.length,
+      kind: kind,
+      fileName: ArchiveMetadata.fileNameOf(path),
+    );
     _archives.add(archive);
     _bySha[sha256] = archiveIndex;
 
@@ -230,10 +236,10 @@ final class ArchiveScanner {
     try {
       reader = ZipReader.open(source);
     } on ZipFormatException catch (e) {
-      _addFinding(FindingKindIn.archiveCorrupt, path, e.message);
+      _addFinding(FindingKindIn.archiveCorrupt, path, e.message, sha256);
       return;
     } on ZipUnsupportedException catch (e) {
-      _addFinding(FindingKindIn.unsupportedArchive, path, e.message);
+      _addFinding(FindingKindIn.unsupportedArchive, path, e.message, sha256);
       return;
     }
     archive.entryCount = reader.entries.length;
@@ -246,12 +252,15 @@ final class ArchiveScanner {
     for (final entry in reader.entries) {
       await _checkpoint();
       if (isUnsafeEntryName(entry.name)) {
-        _addFinding(FindingKindIn.pathTraversal, '$path!/${entry.name}', null);
+        _addFinding(FindingKindIn.pathTraversal, '$path!/${entry.name}', null, sha256);
         continue;
       }
       if (entry.isDirectory) continue;
+      if (ArchiveMetadata.isSignatureFile(entry.name)) archive.signed = true;
+      final isManifest = ArchiveMetadata.isManifest(entry.name);
+      final isPom = !isManifest && ArchiveMetadata.isPomProperties(entry.name);
       final isClass = entry.name.toLowerCase().endsWith('.class');
-      if (!isClass && entry.uncompressedSize < _minZipSize) continue;
+      if (!isClass && !isManifest && !isPom && entry.uncompressedSize < _minZipSize) continue;
       if (!entry.isSupportedMethod || entry.isEncrypted) {
         unsupported ??= entry.isEncrypted
             ? 'Encrypted entry ${entry.name}'
@@ -261,6 +270,18 @@ final class ArchiveScanner {
       }
 
       try {
+        if (isManifest || isPom) {
+          if (entry.uncompressedSize <= ArchiveMetadata.maxMetadataSize) {
+            final text = ArchiveMetadata.decode(reader.readAll(entry));
+            if (isManifest) {
+              archive.multiRelease = ArchiveMetadata.isMultiRelease(ArchiveMetadata.parseManifest(text));
+            } else if (ArchiveMetadata.coordinatesOf(entry.name, ArchiveMetadata.parseProperties(text))
+                case final coordinates?) {
+              archive.coordinates.add(coordinates);
+            }
+          }
+          continue;
+        }
         if (isClass) {
           final header = reader.readPrefix(entry, 8);
           if (header.length == 8 && _startsWith(header, _classMagic)) {
@@ -275,7 +296,7 @@ final class ArchiveScanner {
 
         final nestedPath = '$path!/${entry.name}';
         if (depth + 1 > maxDepth) {
-          _addFinding(FindingKindIn.nestingTooDeep, nestedPath, 'Limit $maxDepth');
+          _addFinding(FindingKindIn.nestingTooDeep, nestedPath, 'Limit $maxDepth', sha256);
           continue;
         }
         await _scanNested(
@@ -298,9 +319,11 @@ final class ArchiveScanner {
 
     // One finding per archive and problem type, not one per entry (a truncated jar has thousands).
     if (unsupported != null) {
-      _addFinding(FindingKindIn.unsupportedArchive, path, _countDetail(unsupported, unsupportedCount));
+      _addFinding(FindingKindIn.unsupportedArchive, path, _countDetail(unsupported, unsupportedCount), sha256);
     }
-    if (corrupt != null) _addFinding(FindingKindIn.archiveCorrupt, path, _countDetail(corrupt, corruptCount));
+    if (corrupt != null) {
+      _addFinding(FindingKindIn.archiveCorrupt, path, _countDetail(corrupt, corruptCount), sha256);
+    }
   }
 
   Future<void> _scanNested(
@@ -364,8 +387,8 @@ final class ArchiveScanner {
     return true;
   }
 
-  void _addFinding(FindingKindIn kind, String path, String? detail) {
-    _findings.add(ScanFindingIn(kind: kind, path: path, detail: detail));
+  void _addFinding(FindingKindIn kind, String path, String? detail, [String? archiveSha256]) {
+    _findings.add(ScanFindingIn(kind: kind, path: path, detail: detail, archiveSha256: archiveSha256));
   }
 
   /// Lets the event loop run (cancel messages) and throws if the scan was cancelled.
@@ -397,10 +420,16 @@ final class _ArchiveBuilder {
   final String sha256;
   final int size;
   final String kind;
+
+  /// File name of the first location (picks the archive's own `pom.properties` in fat jars).
+  final String fileName;
   var entryCount = 0;
   final classVersions = <int, int>{};
+  final coordinates = <MavenCoordinatesIn>[];
+  var multiRelease = false;
+  var signed = false;
 
-  _ArchiveBuilder({required this.sha256, required this.size, required this.kind});
+  _ArchiveBuilder({required this.sha256, required this.size, required this.kind, required this.fileName});
 
   ScannedArchiveIn build() => ScannedArchiveIn(
     sha256: sha256,
@@ -408,6 +437,9 @@ final class _ArchiveBuilder {
     kind: kind,
     entryCount: entryCount,
     classVersions: Map.unmodifiable(classVersions),
+    coordinates: ArchiveMetadata.pickCoordinates(fileName, coordinates),
+    multiRelease: multiRelease,
+    signed: signed,
   );
 }
 

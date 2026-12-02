@@ -79,7 +79,7 @@
   (archives/unique, classes/decompiled, max nesting, findings, Java status); classes by Java version; largest archives;
   latest findings; running jobs with progress and cancel; inputs.
 - Each card links into its detail tab ("Show all →"); clicking a row drills into the archive or class.
-- **Status bar:** workspace path, offline indicator.
+- **Status bar:** workspace path.
 - **Drill-down views** (reference: `mockups/d1–d6`), each with a "← back" link and an archive-path breadcrumb:
   - **Archives:** nested/flat table of all archives; facets (type, Java version, findings/duplicates/mapped, input);
     columns GAV, classes, Java range, size, SHA-256, locations, decompiled %, findings; multi-select → decompile.

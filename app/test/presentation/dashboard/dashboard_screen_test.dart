@@ -7,7 +7,10 @@ import 'package:seclous_jdecompiler/config/routes.dart';
 import 'package:seclous_jdecompiler/core/common/errors/app_exception.dart';
 import 'package:seclous_jdecompiler/core/extraction/data/extraction_repo_impl.dart';
 import 'package:seclous_jdecompiler/core/extraction/domain/extraction_summary_entity.dart';
+import 'package:seclous_jdecompiler/core/inspection/data/inspection_repo_impl.dart';
 import 'package:seclous_jdecompiler/core/scan/data/scan_repo_impl.dart';
+import 'package:seclous_jdecompiler/core/scan/domain/archive_summary_entity.dart';
+import 'package:seclous_jdecompiler/core/scan/domain/scan_summary_entity.dart';
 import 'package:seclous_jdecompiler/core/workspace/data/workspace_repo_impl.dart';
 import 'package:seclous_jdecompiler/core/workspace/domain/recent_workspace_entity.dart';
 import 'package:seclous_jdecompiler/core/workspace/domain/workspace_entity.dart';
@@ -17,6 +20,7 @@ import 'package:seclous_jdecompiler/presentation/dashboard/dashboard_tab.dart';
 import 'package:seclous_jdecompiler/presentation/settings/settings_screen.dart';
 
 import '../../helpers/fake_extraction_repo.dart';
+import '../../helpers/fake_inspection_repo.dart';
 import '../../helpers/fake_path_picker.dart';
 import '../../helpers/fake_scan_repo.dart';
 import '../../helpers/fake_workspace_repo.dart';
@@ -63,6 +67,7 @@ void main() {
         pathPickerProvider.overrideWithValue(picker),
         scanRepoProvider.overrideWithValue(scanRepo),
         extractionRepoProvider.overrideWithValue(extractionRepo),
+        inspectionRepoProvider.overrideWithValue(FakeInspectionRepo()),
       ],
       themeMode: themeMode,
       locale: locale ?? const Locale('en'),
@@ -100,7 +105,7 @@ void main() {
         }
         expect(find.byKey(const Key('dashboard.workspaceSwitcher')), findsOneWidget);
         expect(find.byKey(const Key('dashboard.search')), findsOneWidget);
-        expect(find.text('Offline'), findsOneWidget);
+        expect(find.text('Offline'), findsNothing);
         expect(find.text(de ? 'Kein Arbeitsbereich' : 'No workspace'), findsOneWidget);
         expect(find.text(de ? 'Übersicht' : 'Overview'), findsNWidgets(2)); // tab + page header
         expect(find.text(de ? 'Zuletzt verwendete Arbeitsbereiche' : 'Recent workspaces'), findsOneWidget);
@@ -376,6 +381,45 @@ void main() {
       expect(find.byKey(const Key('scanJob')), findsNothing);
       expect(find.text('The scan was cancelled. The previous results are unchanged.'), findsOneWidget);
       expect(find.byKey(const Key('overview.notScanned')), findsOneWidget);
+    });
+
+    testWidgets('largest archives open the Archives tab; drill-down resets on a rescan', (tester) async {
+      scanRepo.summary = ScanSummaryEntity(
+        lastScanAt: FakeScanRepo.scannedAt,
+        archiveCount: 4,
+        uniqueArchiveCount: 3,
+        classCount: 4,
+        largestArchives: const [
+          ArchiveSummaryEntity(
+            sha256: FakeInspectionRepo.coreSha,
+            kind: 'jar',
+            size: 3000,
+            classCount: 3,
+            path: FakeInspectionRepo.corePath,
+            locationCount: 2,
+          ),
+        ],
+      );
+      await pumpDashboard(tester);
+      await openAcme(tester);
+
+      await tapAndSettle(tester, find.byKey(const Key('largestArchives.${FakeInspectionRepo.coreSha}')));
+      expect(isPageVisible(tester, DashboardTab.archives), isTrue);
+      expect(find.byKey(const Key('archive.gav')), findsOneWidget);
+
+      await tapAndSettle(tester, find.byKey(const Key('dashboard.tab.overview')));
+      await tapAndSettle(tester, find.byKey(const Key('largestArchives.showAll')));
+      expect(isPageVisible(tester, DashboardTab.archives), isTrue);
+      expect(find.byKey(const Key('archives.list')), findsOneWidget);
+      await tapAndSettle(tester, find.byKey(const Key('archives.row.1')));
+      expect(find.byKey(const Key('archive.tab.overview')), findsOneWidget);
+
+      // A rescan replaces the inventory: the drill-down goes back to the list.
+      scanRepo.nextSummary = ScanSummaryEntity(lastScanAt: DateTime.utc(2026, 12, 3), archiveCount: 4);
+      await tapAndSettle(tester, find.byKey(const Key('dashboard.tab.overview')));
+      await tapAndSettle(tester, find.byKey(const Key('scan.start')));
+      await tapAndSettle(tester, find.byKey(const Key('dashboard.tab.archives')));
+      expect(find.byKey(const Key('archives.list')), findsOneWidget);
     });
 
     testWidgets('a finished scan shows its results', (tester) async {

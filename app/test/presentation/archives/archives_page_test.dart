@@ -1,0 +1,333 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:seclous_jdecompiler/core/common/errors/app_exception.dart';
+import 'package:seclous_jdecompiler/core/extraction/data/extraction_repo_impl.dart';
+import 'package:seclous_jdecompiler/core/inspection/data/inspection_repo_impl.dart';
+import 'package:seclous_jdecompiler/core/scan/data/scan_repo_impl.dart';
+import 'package:seclous_jdecompiler/core/workspace/data/workspace_repo_impl.dart';
+import 'package:seclous_jdecompiler/core/workspace/domain/workspace_entity.dart';
+import 'package:seclous_jdecompiler/core/workspace/state/workspace_provider.dart';
+import 'package:seclous_jdecompiler/presentation/archives/archives_page.dart';
+import 'package:seclous_jdecompiler/presentation/archives/archives_route.dart';
+import 'package:seclous_jdecompiler/presentation/archives/class_view.dart';
+import 'package:seclous_jdecompiler/presentation/archives/entry_view.dart';
+import 'package:seclous_jdecompiler/presentation/common/errors/app_error_view.dart';
+import 'package:seclous_jdecompiler/presentation/common/widgets/hex_view.dart';
+
+import '../../helpers/fake_extraction_repo.dart';
+import '../../helpers/fake_inspection_repo.dart';
+import '../../helpers/fake_scan_repo.dart';
+import '../../helpers/fake_workspace_repo.dart';
+import '../../helpers/pump_app.dart';
+
+/// Holds the drill-down stack like the dashboard does.
+final class _Host extends StatefulWidget {
+  final List<ArchivesRoute> initial;
+
+  const _Host(this.initial);
+
+  @override
+  State<_Host> createState() => _HostState();
+}
+
+final class _HostState extends State<_Host> {
+  late List<ArchivesRoute> stack = widget.initial;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: Padding(
+      padding: const EdgeInsets.all(16),
+      child: ArchivesPage(stack: stack, onStackChanged: (s) => setState(() => stack = s)),
+    ),
+  );
+}
+
+const _core = ArchiveDetailRoute(sha256: FakeInspectionRepo.coreSha, path: FakeInspectionRepo.corePath);
+const _ear = ArchiveDetailRoute(sha256: FakeInspectionRepo.earSha, path: FakeInspectionRepo.earPath);
+
+void main() {
+  late FakeInspectionRepo repo;
+
+  setUp(() => repo = FakeInspectionRepo());
+
+  Future<void> pumpPage(
+    WidgetTester tester, {
+    List<ArchivesRoute> stack = const [],
+    ThemeMode themeMode = ThemeMode.light,
+    Locale locale = const Locale('en'),
+    Size size = const Size(1400, 900),
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    const path = '/analysis/acme-prod';
+    await tester.pumpScreen(
+      _Host(stack),
+      overrides: [
+        ...await defaultTestOverrides(),
+        inspectionRepoProvider.overrideWithValue(repo),
+        scanRepoProvider.overrideWithValue(FakeScanRepo(summary: FakeScanRepo.scannedSummary())),
+        extractionRepoProvider.overrideWithValue(FakeExtractionRepo()),
+        workspaceRepoProvider.overrideWithValue(
+          FakeWorkspaceRepo(
+            workspaces: {
+              path: WorkspaceEntity(
+                path: path,
+                name: 'acme-prod',
+                createdAt: FakeWorkspaceRepo.createdAt,
+                inputs: [FakeWorkspaceRepo.input('/data')],
+              ),
+            },
+          ),
+        ),
+      ],
+      themeMode: themeMode,
+      locale: locale,
+    );
+    final container = ProviderScope.containerOf(tester.element(find.byType(_Host)));
+    await container.read(workspaceProvider.notifier).open(path);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tap(WidgetTester tester, Finder finder) async {
+    await tester.ensureVisible(finder);
+    await tester.pumpAndSettle();
+    await tester.tap(finder);
+    await tester.pumpAndSettle();
+  }
+
+  for (final themeMode in [ThemeMode.light, ThemeMode.dark]) {
+    for (final locale in const [Locale('en'), Locale('de')]) {
+      group('${themeMode.name} / ${locale.languageCode}', () {
+        testWidgets('list renders', (tester) async {
+          await pumpPage(tester, themeMode: themeMode, locale: locale);
+          expect(find.byKey(const Key('archives.list')), findsOneWidget);
+          expect(find.byKey(const Key('archives.row.1')), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        });
+
+        testWidgets('detail renders', (tester) async {
+          await pumpPage(tester, stack: const [_core], themeMode: themeMode, locale: locale);
+          expect(find.byKey(const Key('archive.gav')), findsOneWidget);
+          expect(find.byKey(const Key('archive.stat.classes')), findsOneWidget);
+          expect(find.byKey(const Key('archive.manifest')), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        });
+
+        testWidgets('class view renders', (tester) async {
+          await pumpPage(
+            tester,
+            stack: const [
+              _core,
+              ClassViewRoute(
+                sha256: FakeInspectionRepo.coreSha,
+                path: FakeInspectionRepo.corePath,
+                entry: FakeInspectionRepo.classEntry,
+              ),
+            ],
+            themeMode: themeMode,
+            locale: locale,
+          );
+          expect(find.byKey(const Key('classView.outline')), findsOneWidget);
+          expect(find.byKey(const Key('classView.info')), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        });
+
+        testWidgets('entry view renders', (tester) async {
+          await pumpPage(
+            tester,
+            stack: const [
+              _core,
+              EntryRoute(
+                sha256: FakeInspectionRepo.coreSha,
+                path: FakeInspectionRepo.corePath,
+                entry: FakeInspectionRepo.textEntry,
+              ),
+            ],
+            themeMode: themeMode,
+            locale: locale,
+          );
+          expect(find.byKey(const Key('entry.textView')), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        });
+      });
+    }
+  }
+
+  testWidgets('list: modes, filter, expansion and opening an archive', (tester) async {
+    await pumpPage(tester);
+    // Roots are expanded: the war shows, the jar inside it doesn't.
+    expect(find.byKey(const Key('archives.row.2')), findsOneWidget);
+    expect(find.byKey(const Key('archives.row.3')), findsNothing);
+    await tap(tester, find.byKey(const Key('archives.expandAll')));
+    expect(find.byKey(const Key('archives.row.3')), findsOneWidget);
+    await tap(tester, find.byKey(const Key('archives.collapseAll')));
+    expect(find.byKey(const Key('archives.row.2')), findsNothing);
+    await tap(tester, find.byKey(const Key('archives.expand.1')));
+    expect(find.byKey(const Key('archives.row.2')), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('archives.filter')), 'billing');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('archives.row.3')), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('archives.filter')), 'nothing-matches');
+    await tester.pumpAndSettle();
+    expect(find.text('No archive matches the filter.'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('archives.filter')), '');
+    await tester.pumpAndSettle();
+
+    await tap(tester, find.byKey(const Key('archives.mode.flat')));
+    // Flat: one row per unique archive, sortable.
+    expect(find.byKey(const Key('archives.row.4')), findsNothing);
+    for (final column in ['classes', 'size', 'name']) {
+      final sort = find.byKey(Key('archives.sort.$column'));
+      if (sort.evaluate().isNotEmpty) await tap(tester, sort);
+    }
+    await tap(tester, find.byKey(const Key('archives.facet.kind.jar')));
+    expect(find.byKey(const Key('archives.row.1')), findsNothing);
+    await tap(tester, find.byKey(const Key('archives.clearFilters')));
+    expect(find.byKey(const Key('archives.row.1')), findsOneWidget);
+    await tap(tester, find.byKey(const Key('archives.facet.status.findings')));
+    await tap(tester, find.byKey(const Key('archives.facet.java.null')));
+    expect(find.byKey(const Key('archives.row.1')), findsOneWidget);
+
+    await tap(tester, find.byKey(const Key('archives.row.1')));
+    expect(find.byKey(const Key('archive.tab.overview')), findsOneWidget);
+    expect(find.text('Archives'), findsOneWidget); // back link
+    await tap(tester, find.byKey(const Key('archives.back')));
+    expect(find.byKey(const Key('archives.list')), findsOneWidget);
+  });
+
+  testWidgets('a narrow list hides the facets and drops columns', (tester) async {
+    await pumpPage(tester, size: const Size(700, 800));
+    expect(find.byKey(const Key('archives.facet.kind.jar')), findsNothing);
+    await tap(tester, find.byKey(const Key('archives.mode.flat')));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('detail: tabs, nested archives and breadcrumbs', (tester) async {
+    await pumpPage(tester, stack: const [_ear]);
+    await tap(tester, find.byKey(const Key('archive.tab.findings')));
+    expect(find.textContaining('evil.txt'), findsWidgets);
+
+    await tap(tester, find.byKey(const Key('archive.tab.nested')));
+    await tap(tester, find.byKey(const Key('archive.nested.${FakeInspectionRepo.warSha}.0')));
+    expect(find.text('app.ear'), findsWidgets); // back label
+
+    // The war's files tab: the nested jar opens its detail.
+    await tap(tester, find.byKey(const Key('archive.tab.files')));
+    await tap(tester, find.byKey(const Key('archive.files.d:WEB-INF/')));
+    await tap(tester, find.byKey(const Key('archive.files.d:WEB-INF/lib/')));
+    await tap(tester, find.byKey(const Key('archive.files.e:1')));
+    expect(find.byKey(const Key('archive.gav')), findsOneWidget);
+
+    // Breadcrumb back to the ear (it is on the stack).
+    await tap(tester, find.byKey(const Key('breadcrumb.0')));
+    expect(find.byKey(const Key('archive.tab.nested')), findsOneWidget);
+    expect(find.text('Archives'), findsOneWidget);
+  });
+
+  testWidgets('detail: overview cards, files and opening entries', (tester) async {
+    await pumpPage(tester, stack: const [_core]);
+    expect(find.byKey(const Key('archive.sha256')), findsOneWidget);
+    expect(find.text('com.acme.billing'), findsWidgets);
+
+    await tap(tester, find.byKey(const Key('archive.tab.files')));
+    await tap(tester, find.byKey(const Key('archive.files.e:6')));
+    expect(find.byType(EntryView), findsOneWidget);
+    expect(find.byType(HexView), findsOneWidget); // binary → hex
+    await tap(tester, find.byKey(const Key('archives.back')));
+
+    await tap(tester, find.byKey(const Key('archive.tab.classes')));
+    await tap(tester, find.byKey(const Key('archive.classes.p::com.acme.billing')));
+    await tap(tester, find.byKey(const Key('archive.classes.e:3')));
+    expect(find.byType(ClassView), findsOneWidget);
+  });
+
+  testWidgets('class view: tabs, info panel and hex', (tester) async {
+    await pumpPage(
+      tester,
+      stack: const [ClassViewRoute(sha256: FakeInspectionRepo.coreSha, path: FakeInspectionRepo.corePath)],
+    );
+    expect(find.text('Pick a class on the left.'), findsOneWidget);
+
+    await tap(tester, find.byKey(const Key('classView.tree.e:3')));
+    final outline = tester.widget<SelectableText>(find.byKey(const Key('classView.outline'))).data!;
+    expect(outline, contains('public class InvoiceService implements java.io.Serializable'));
+    expect(find.text('repository : InvoiceRepository'), findsOneWidget);
+    expect(find.text('finalize(long)'), findsOneWidget);
+    expect(find.textContaining('lambda'), findsNothing); // synthetic
+    expect(find.text('65.0 · Java 21'), findsOneWidget);
+
+    await tap(tester, find.byKey(const Key('classView.sub.hex')));
+    expect(find.byType(HexView), findsOneWidget);
+    await tap(tester, find.byKey(const Key('classView.sub.outline')));
+
+    await tap(tester, find.byKey(const Key('classView.tree.e:4')));
+    expect(find.byKey(const Key('classView.tab.3')), findsOneWidget);
+    expect(find.byKey(const Key('classView.tab.4')), findsOneWidget);
+    await tap(tester, find.byKey(const Key('classView.tab.3')));
+    await tap(tester, find.byKey(const Key('classView.close.3')));
+    await tap(tester, find.byKey(const Key('classView.close.4')));
+    expect(find.text('Pick a class on the left.'), findsOneWidget);
+  });
+
+  testWidgets('class view on a narrow window hides tree and info panel', (tester) async {
+    await pumpPage(
+      tester,
+      size: const Size(700, 700),
+      stack: const [
+        ClassViewRoute(
+          sha256: FakeInspectionRepo.coreSha,
+          path: FakeInspectionRepo.corePath,
+          entry: FakeInspectionRepo.classEntry,
+        ),
+      ],
+    );
+    expect(find.byKey(const Key('classView.tree.list')), findsNothing);
+    expect(find.byKey(const Key('classView.info')), findsNothing);
+    expect(find.byKey(const Key('classView.outline')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('entry view: text and hex, truncation note', (tester) async {
+    repo.readTotalSize = 100000;
+    await pumpPage(
+      tester,
+      stack: const [
+        EntryRoute(
+          sha256: FakeInspectionRepo.coreSha,
+          path: FakeInspectionRepo.corePath,
+          entry: FakeInspectionRepo.textEntry,
+        ),
+      ],
+    );
+    expect(find.text('Manifest-Version: 1.0'), findsOneWidget);
+    expect(find.byKey(const Key('entry.truncated')), findsOneWidget);
+    await tap(tester, find.byKey(const Key('entry.hex')));
+    expect(find.byType(HexView), findsOneWidget);
+    await tap(tester, find.byKey(const Key('entry.text')));
+    expect(find.byKey(const Key('entry.textView')), findsOneWidget);
+  });
+
+  testWidgets('errors are shown inline with retry', (tester) async {
+    repo.failWith = const ArchiveChanged(archivePath: FakeInspectionRepo.corePath);
+    await pumpPage(tester, stack: const [_core]);
+    expect(find.byType(AppErrorView), findsOneWidget);
+    expect(find.textContaining('has changed since the last scan'), findsOneWidget);
+  });
+
+  test('labels of routes', () {
+    expect(ArchivesPage.labelOf(_core), 'billing-core-3.4.1.jar');
+    expect(
+      ArchivesPage.labelOf(const EntryRoute(sha256: 's', path: '/a.jar', entry: FakeInspectionRepo.textEntry)),
+      'MANIFEST.MF',
+    );
+    expect(
+      ArchivesPage.labelOf(const ClassViewRoute(sha256: 's', path: '/a.jar', entry: FakeInspectionRepo.classEntry)),
+      'InvoiceService.class',
+    );
+    expect(ArchivesPage.labelOf(const ClassViewRoute(sha256: 's', path: r'C:\in\a.jar')), 'a.jar');
+    expect(ArchivesRoute.nameOf('/'), '/');
+  });
+}
