@@ -25,6 +25,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commonRetry => 'Retry';
 
   @override
+  String get commonCancel => 'Cancel';
+
+  @override
   String get dashboardEmptyTitle => 'No workspace open';
 
   @override
@@ -68,6 +71,92 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dashboardStatusOffline => 'Offline';
+
+  @override
+  String get dashboardSearchNotIndexed => 'Search is available once the workspace has been scanned.';
+
+  @override
+  String get dashboardNotScannedTitle => 'Nothing to show yet';
+
+  @override
+  String get dashboardNotScannedMessage => 'This view fills once the workspace inputs have been scanned.';
+
+  @override
+  String get workspaceNew => 'New workspace…';
+
+  @override
+  String get workspaceOpen => 'Open workspace…';
+
+  @override
+  String get workspaceClose => 'Close workspace';
+
+  @override
+  String get workspaceRecentTitle => 'Recent workspaces';
+
+  @override
+  String get workspaceRecentForget => 'Remove from list';
+
+  @override
+  String get workspaceAddFiles => 'Add files…';
+
+  @override
+  String get workspaceAddFolder => 'Add folder…';
+
+  @override
+  String get workspaceAddInputs => 'Add inputs';
+
+  @override
+  String get workspaceInputsTitle => 'Inputs';
+
+  @override
+  String get workspaceInputsEmpty => 'No inputs yet. Add the files and folders you want to analyse.';
+
+  @override
+  String get workspaceInputKindFile => 'File';
+
+  @override
+  String get workspaceInputKindDirectory => 'Folder';
+
+  @override
+  String workspaceSummary(int count, String date) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count inputs',
+      one: '1 input',
+      zero: 'No inputs',
+    );
+    return '$_temp0 · created $date';
+  }
+
+  @override
+  String get createWorkspaceTitle => 'New workspace';
+
+  @override
+  String get createWorkspaceDirectoryLabel => 'Directory';
+
+  @override
+  String get createWorkspaceDirectoryHelp =>
+      'An empty or new folder. It will hold the extracted files, decompiled sources and the database.';
+
+  @override
+  String get createWorkspaceDirectoryNone => 'No directory chosen';
+
+  @override
+  String get createWorkspaceBrowse => 'Browse…';
+
+  @override
+  String get createWorkspaceNameLabel => 'Name';
+
+  @override
+  String get createWorkspaceInputsHelp =>
+      'Files and folders to analyse. They are only read, never changed. You can add more later.';
+
+  @override
+  String get createWorkspaceRemoveInput => 'Remove input';
+
+  @override
+  String get createWorkspaceCreate => 'Create';
 
   @override
   String get settingsThemeLabel => 'Appearance';
@@ -133,6 +222,31 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String errorWorkspaceSchemaMismatch(int found, int expected) {
     return 'This workspace was created by an incompatible version (format $found, expected $expected).';
+  }
+
+  @override
+  String errorWorkspaceNotFound(String path) {
+    return '$path does not contain a workspace.';
+  }
+
+  @override
+  String errorWorkspaceCorrupt(String path) {
+    return 'The workspace database in $path is damaged and cannot be read.';
+  }
+
+  @override
+  String errorWorkspaceDirectoryNotEmpty(String path) {
+    return '$path is not empty. Choose an empty or new folder for the workspace.';
+  }
+
+  @override
+  String errorWorkspaceOverlapsInput(String workspace, String input) {
+    return 'The workspace $workspace and the input $input must not lie inside each other.';
+  }
+
+  @override
+  String errorInputNotFound(String path) {
+    return 'The input $path does not exist.';
   }
 
   @override

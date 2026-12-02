@@ -83,6 +83,37 @@ final class WorkspaceSchemaMismatch extends AppException {
   final int expectedVersion;
 }
 
+/// The directory to open does not contain a workspace of this app.
+final class WorkspaceNotFound extends AppException {
+  const WorkspaceNotFound({required this.workspacePath, super.cause, super.stackTrace});
+  final String workspacePath;
+}
+
+/// The workspace database exists but cannot be read (corrupt or not a SQLite file).
+final class WorkspaceCorrupt extends AppException {
+  const WorkspaceCorrupt({required this.workspacePath, super.cause, super.stackTrace});
+  final String workspacePath;
+}
+
+/// A new workspace must be created in an empty (or not yet existing) directory.
+final class WorkspaceDirectoryNotEmpty extends AppException {
+  const WorkspaceDirectoryNotEmpty({required this.workspacePath, super.cause, super.stackTrace});
+  final String workspacePath;
+}
+
+/// The workspace lies inside an input, or an input lies inside the workspace (would scan itself).
+final class WorkspaceOverlapsInput extends AppException {
+  const WorkspaceOverlapsInput({required this.workspacePath, required this.inputPath, super.cause, super.stackTrace});
+  final String workspacePath;
+  final String inputPath;
+}
+
+/// An input file or directory does not exist.
+final class InputNotFound extends AppException {
+  const InputNotFound({required this.inputPath, super.cause, super.stackTrace});
+  final String inputPath;
+}
+
 /// The disk is full.
 final class StorageFull extends AppException {
   const StorageFull({super.cause, super.stackTrace});

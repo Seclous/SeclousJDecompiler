@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:seclous_jdecompiler/core/common/errors/app_exception.dart';
+import 'package:sqlite3/sqlite3.dart' show SqliteException;
 
 /// The single place that knows about low-level exception types.
 ///
@@ -14,6 +15,8 @@ abstract final class ExceptionMapper {
   static const _posixAccessDenied = {1, 13}; // EPERM, EACCES
   static const _posixDiskFull = {28}; // ENOSPC
 
+  static const _sqliteFull = 13; // SQLITE_FULL
+
   /// Maps any [error] to an [AppException]. [AppException]s are passed through unchanged.
   ///
   /// [isWindows] defaults to the current platform and only exists to make tests deterministic.
@@ -21,8 +24,15 @@ abstract final class ExceptionMapper {
     return switch (error) {
       final AppException appException => appException,
       final FileSystemException e => _mapFileSystem(e, stackTrace, isWindows ?? Platform.isWindows),
+      final SqliteException e => _mapSqlite(e, stackTrace),
       _ => Unexpected(cause: error, stackTrace: stackTrace),
     };
+  }
+
+  static AppException _mapSqlite(SqliteException e, StackTrace? stackTrace) {
+    // The primary result code is the low byte of the extended code.
+    if (e.extendedResultCode & 0xff == _sqliteFull) return StorageFull(cause: e, stackTrace: stackTrace);
+    return Unexpected(cause: e, stackTrace: stackTrace);
   }
 
   static AppException _mapFileSystem(FileSystemException e, StackTrace? stackTrace, bool isWindows) {

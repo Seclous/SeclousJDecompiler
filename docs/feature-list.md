@@ -59,8 +59,8 @@
 - F9.2 Show deobfuscated names in the tree, details and xrefs.
 - F9.3 Decompile with mappings applied (in-memory ASM remapping; originals untouched).
 
-### F10 Workspaces · planned
-- F10.1 Create a workspace (choose a directory and inputs) and reopen it without rescanning.
+### F10 Workspaces · in progress
+- F10.1 Create a workspace (choose a directory and inputs) and reopen it without rescanning. *(Done: create/open/close/switch, inputs, recent list, lock; "without rescanning" is verified once the scan exists.)*
 - F10.2 The workspace is portable between Windows and Linux.
 
 ### F11 Look & language · in progress

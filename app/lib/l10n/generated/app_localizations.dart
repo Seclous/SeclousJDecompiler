@@ -122,6 +122,12 @@ abstract class AppLocalizations {
   /// **'Retry'**
   String get commonRetry;
 
+  /// Cancels a dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get commonCancel;
+
   /// Title of the empty state in the main window when no workspace is open.
   ///
   /// In en, this message translates to:
@@ -211,6 +217,156 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Offline'**
   String get dashboardStatusOffline;
+
+  /// Tooltip of the disabled global search field while a workspace is open but not scanned.
+  ///
+  /// In en, this message translates to:
+  /// **'Search is available once the workspace has been scanned.'**
+  String get dashboardSearchNotIndexed;
+
+  /// Title of a tab page while the open workspace has not been scanned.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to show yet'**
+  String get dashboardNotScannedTitle;
+
+  /// Explanation on a tab page while the open workspace has not been scanned.
+  ///
+  /// In en, this message translates to:
+  /// **'This view fills once the workspace inputs have been scanned.'**
+  String get dashboardNotScannedMessage;
+
+  /// Action/menu item: create a new workspace (opens a dialog).
+  ///
+  /// In en, this message translates to:
+  /// **'New workspace…'**
+  String get workspaceNew;
+
+  /// Action/menu item: open an existing workspace directory (opens a folder picker).
+  ///
+  /// In en, this message translates to:
+  /// **'Open workspace…'**
+  String get workspaceOpen;
+
+  /// Menu item: close the open workspace.
+  ///
+  /// In en, this message translates to:
+  /// **'Close workspace'**
+  String get workspaceClose;
+
+  /// Heading of the list of recently opened workspaces.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent workspaces'**
+  String get workspaceRecentTitle;
+
+  /// Tooltip: remove a workspace from the recent list (doesn't delete anything).
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from list'**
+  String get workspaceRecentForget;
+
+  /// Action: add input files (opens a file picker).
+  ///
+  /// In en, this message translates to:
+  /// **'Add files…'**
+  String get workspaceAddFiles;
+
+  /// Action: add an input folder (opens a folder picker).
+  ///
+  /// In en, this message translates to:
+  /// **'Add folder…'**
+  String get workspaceAddFolder;
+
+  /// Overview action: opens a menu to add input files or folders.
+  ///
+  /// In en, this message translates to:
+  /// **'Add inputs'**
+  String get workspaceAddInputs;
+
+  /// Heading of the list of workspace inputs (files/folders that are scanned).
+  ///
+  /// In en, this message translates to:
+  /// **'Inputs'**
+  String get workspaceInputsTitle;
+
+  /// Shown when the workspace has no inputs.
+  ///
+  /// In en, this message translates to:
+  /// **'No inputs yet. Add the files and folders you want to analyse.'**
+  String get workspaceInputsEmpty;
+
+  /// Kind of an input: a single file.
+  ///
+  /// In en, this message translates to:
+  /// **'File'**
+  String get workspaceInputKindFile;
+
+  /// Kind of an input: a folder that is scanned recursively.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder'**
+  String get workspaceInputKindDirectory;
+
+  /// Subtitle of the overview header: number of inputs and creation date.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No inputs} =1{1 input} other{{count} inputs}} · created {date}'**
+  String workspaceSummary(int count, String date);
+
+  /// Title of the dialog that creates a workspace.
+  ///
+  /// In en, this message translates to:
+  /// **'New workspace'**
+  String get createWorkspaceTitle;
+
+  /// Label of the workspace directory field.
+  ///
+  /// In en, this message translates to:
+  /// **'Directory'**
+  String get createWorkspaceDirectoryLabel;
+
+  /// Help text below the workspace directory field.
+  ///
+  /// In en, this message translates to:
+  /// **'An empty or new folder. It will hold the extracted files, decompiled sources and the database.'**
+  String get createWorkspaceDirectoryHelp;
+
+  /// Placeholder of the directory field before one is chosen.
+  ///
+  /// In en, this message translates to:
+  /// **'No directory chosen'**
+  String get createWorkspaceDirectoryNone;
+
+  /// Button: choose the workspace directory.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse…'**
+  String get createWorkspaceBrowse;
+
+  /// Label of the workspace name field.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get createWorkspaceNameLabel;
+
+  /// Help text of the inputs section in the create dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Files and folders to analyse. They are only read, never changed. You can add more later.'**
+  String get createWorkspaceInputsHelp;
+
+  /// Tooltip: remove an input from the list in the create dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove input'**
+  String get createWorkspaceRemoveInput;
+
+  /// Confirms the create-workspace dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Create'**
+  String get createWorkspaceCreate;
 
   /// Section title for the theme setting.
   ///
@@ -307,6 +463,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This workspace was created by an incompatible version (format {found}, expected {expected}).'**
   String errorWorkspaceSchemaMismatch(int found, int expected);
+
+  /// Error: the chosen directory is not a workspace of this app.
+  ///
+  /// In en, this message translates to:
+  /// **'{path} does not contain a workspace.'**
+  String errorWorkspaceNotFound(String path);
+
+  /// Error: workspace DB unreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'The workspace database in {path} is damaged and cannot be read.'**
+  String errorWorkspaceCorrupt(String path);
+
+  /// Error: a new workspace needs an empty directory.
+  ///
+  /// In en, this message translates to:
+  /// **'{path} is not empty. Choose an empty or new folder for the workspace.'**
+  String errorWorkspaceDirectoryNotEmpty(String path);
+
+  /// Error: workspace inside an input or input inside the workspace.
+  ///
+  /// In en, this message translates to:
+  /// **'The workspace {workspace} and the input {input} must not lie inside each other.'**
+  String errorWorkspaceOverlapsInput(String workspace, String input);
+
+  /// Error: an input file/folder is missing.
+  ///
+  /// In en, this message translates to:
+  /// **'The input {path} does not exist.'**
+  String errorInputNotFound(String path);
 
   /// Error: disk full.
   ///

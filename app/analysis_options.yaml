@@ -10,6 +10,7 @@ analyzer:
     - windows/**
     - linux/**
     - lib/l10n/generated/**
+    - lib/**/*.g.dart
 
 formatter:
   page_width: 120

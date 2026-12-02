@@ -3,8 +3,9 @@
 Flutter desktop app (Windows + Linux x64) to recursively find, extract, inspect and decompile
 Java archives (jar/war/ear/zip/jmod/…), losing as little original information as possible.
 
-> **Status:** Scaffolded (theming, l10n EN/DE, settings feature, centralized exception handling, tests) + main-window **dashboard frame** (top bar, tabs, status bar; tab pages are empty-state placeholders).
-> No domain features (scan/extract/…) yet.
+> **Status:** Scaffolded (theming, l10n EN/DE, settings feature, centralized exception handling, tests) + main-window **dashboard frame**
+> + **workspace feature (F10)**: create/open/close/switch, inputs, recent list, lock, SQLite DB (drift). Tabs other than the overview are placeholders.
+> No scan/extract/… yet.
 > Before architectural work, read `docs/arc42/README.md` (especially §5 building blocks, §8 crosscutting concepts).
 
 ## Self-maintenance rules (read first)
@@ -70,6 +71,17 @@ Java archives (jar/war/ear/zip/jmod/…), losing as little original information 
 | 2026-12-02 | Without a workspace: switcher + search disabled (search has an explanatory tooltip), every tab shows `EmptyStateView` | UI guidelines §6 |
 | 2026-12-02 | Theme: `outlineVariant` = border (`#DDD8CF` / `#2C3A52`), `surfaceContainerHighest` = alt surface (`#EDEAE4` / `#172031`), `DividerTheme` uses the border; frame sizes in `Styling` (top bar 44, status bar 26) | Colors from `mockups/mockup.css` |
 | 2026-12-02 | Top bar never overflows: tab strip scrolls horizontally, search shrinks (max 280 px) | Narrow windows / wide fonts |
+| 2026-12-02 | Workspace feature: `core/workspace` + `services/workspace/WorkspaceStoreService` (owns the open DB + lock; later features get the DB from `workspaceStoreServiceProvider.database`). One workspace open per app instance; opening another opens the new one first, then closes the old one (a failed open keeps the current one) | Later features need the DB; failures must not lose the open workspace |
+| 2026-12-02 | Workspace DB: drift **with codegen** (`build_runner`, `*.g.dart` committed, excluded from analyzer + coverage gate); `sqlite3` 3.x native-assets hook bundles SQLite (3.54, FTS5) — no `sqlite3_flutter_libs`. DB runs in a background isolate (`NativeDatabase.createInBackground`), WAL, timestamps stored as ISO-8601 text (`build.yaml`) | Riverpod "no codegen" rule doesn't cover drift; portable, readable DB |
+| 2026-12-02 | Workspace identification: `PRAGMA application_id = 0x534A4443` ("SJDC") + `PRAGMA user_version` = schema version; header is checked read-only before drift opens it (foreign DB → `WorkspaceNotFound`, unreadable → `WorkspaceCorrupt`, newer → `WorkspaceSchemaMismatch`) | Never migrate/alter a foreign or newer file |
+| 2026-12-02 | Lock: exclusive OS lock on `<ws>/workspace.lock` (file stays; OS drops the lock on crash) + an in-process set (fcntl locks don't conflict within one process on Linux) → `WorkspaceLocked` | Second instance must not open the same workspace |
+| 2026-12-02 | New workspace needs an empty or new directory; workspace and inputs must not lie inside each other (both directions, case-insensitive on Windows; checked in domain `WorkspacePaths`); inputs must exist; stored as absolute normalized paths; duplicates ignored | arc42 §8.5 (no self-scanning) |
+| 2026-12-02 | New `AppException`s: `WorkspaceNotFound`, `WorkspaceCorrupt`, `WorkspaceDirectoryNotEmpty`, `WorkspaceOverlapsInput`, `InputNotFound`; `SqliteException` SQLITE_FULL → `StorageFull` | Distinct, localized messages |
+| 2026-12-02 | Recent workspaces (max 10, most recent first) in shared_preferences key `workspace.recent` (JSON); malformed data ignored. No auto-reopen of the last workspace on start | App-level, not workspace data |
+| 2026-12-02 | Native file/folder dialogs via `file_selector`, wrapped as `PathPicker` + `pathPickerProvider` in **presentation** (`presentation/common/pickers/`), overridden in widget tests | Dialogs are a UI concern (like `showDialog`); presentation may not import services |
+| 2026-12-02 | Workspace actions report errors to the caller: after awaiting a `WorkspaceNotifier` action, the caller checks `hasError` (dashboard → SnackBar, create dialog → inline `AppErrorView`, dialog stays open) | No double reporting; dialog keeps the user's input |
+| 2026-12-02 | docs: feature list F10 → in progress (F10.1 done pending scan); arc42 §8.1 new workspace exceptions, §8.5 no input inside the workspace, §5.3 `workspace.lock` + DB identification | User approval |
+| 2026-12-02 | Workspace UI: switcher = `MenuAnchor` (New `Ctrl+N`, Open `Ctrl+O`, recent, Close); no workspace → empty state with New/Open + recent list (overview); open → overview header (input count, created date, *Add inputs* menu) + inputs list; other tabs "Nothing to show yet". Search stays disabled until the scan/search features (tooltip explains why) | UI guidelines §6/§9 |
 
 ## Repository layout
 
@@ -77,12 +89,16 @@ Java archives (jar/war/ear/zip/jmod/…), losing as little original information 
 app/                Flutter app, package `seclous_jdecompiler` (Flutter 3.50.1 pinned in app/.fvmrc)
   lib/config/       theme.dart (AppTheme, CodeTheme), constants.dart (AppColors, Styling, Spacing), routes.dart
   lib/core/common/  errors/ (AppException, ExceptionMapper, guardExceptions, ErrorReporter, global handlers)
-  lib/core/<feat>/  domain/ data/ state/        (existing: settings)
-  lib/presentation/ common/ (errors, l10n, widgets/empty_state_view) + one folder per screen (dashboard, settings)
-  lib/services/     storage/ (SharedPreferences client + KeyValueStoreService)
+  lib/core/<feat>/  domain/ data/ state/        (existing: settings, workspace)
+  lib/presentation/ common/ (errors, l10n, pickers/path_picker, widgets/empty_state_view) + one folder per screen
+                    (dashboard, settings, workspace = create dialog)
+  lib/services/     storage/ (SharedPreferences client + KeyValueStoreService),
+                    workspace/ (drift WorkspaceDatabase + .g.dart, WorkspaceStoreService, *In models)
   lib/l10n/         app_en.arb (template), app_de.arb, generated/ (gen-l10n output, committed)
-  test/             mirrors lib/; helpers/pump_app.dart (`pumpScreen(..., routes:)`); architecture/ + l10n/ rule tests
-  tool/             check_coverage.dart
+  test/             mirrors lib/; helpers/ (pump_app.dart `pumpScreen(..., routes:)`, FakeWorkspaceRepo, FakePathPicker);
+                    architecture/ + l10n/ rule tests; services tests use real temp dirs + real SQLite
+  tool/             check_coverage.dart (skips *.g.dart)
+  build.yaml        drift options
 docs/               arc42/, feature-list.md, ui-guidelines.md (all approved; changes via /propose-doc-change)
 mockups/            static HTML layout concepts 1–6 (index.html); **3-dashboard.html is the chosen main-window layout**;
                     d1–d6 = accepted drill-down views (Archives, archive detail, class view, Classes, Dependencies, Findings)
@@ -144,6 +160,7 @@ Run from `app/`. `fvm` is installed user-locally at `%LOCALAPPDATA%\fvm-cli\fvm\
 |------|---------|
 | Install pinned SDK / deps | `fvm install` · `fvm flutter pub get` |
 | Regenerate l10n (after ARB edits) | `fvm flutter gen-l10n` |
+| Regenerate drift code (after table changes) | `fvm dart run build_runner build` (commit the `*.g.dart`) |
 | Format / lint | `fvm dart format .` · `fvm flutter analyze` (must be "No issues found!") |
 | Apply automated migrations | `fvm dart fix --apply` |
 | Tests + coverage gate | `fvm flutter test --coverage` then `fvm dart run tool/check_coverage.dart` (≥ 80 %) |
