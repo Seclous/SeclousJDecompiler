@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:seclous_jdecompiler/config/constants.dart';
 import 'package:seclous_jdecompiler/config/theme.dart';
+import 'package:seclous_jdecompiler/core/extraction/domain/extraction_summary_entity.dart';
+import 'package:seclous_jdecompiler/core/extraction/state/extraction_provider.dart';
 import 'package:seclous_jdecompiler/core/scan/domain/scan_summary_entity.dart';
 import 'package:seclous_jdecompiler/core/scan/domain/scan_usecases.dart';
 import 'package:seclous_jdecompiler/core/scan/state/scan_provider.dart';
@@ -8,6 +10,7 @@ import 'package:seclous_jdecompiler/core/workspace/domain/workspace_entity.dart'
 import 'package:seclous_jdecompiler/presentation/common/errors/app_error_view.dart';
 import 'package:seclous_jdecompiler/presentation/common/format/formatters.dart';
 import 'package:seclous_jdecompiler/presentation/common/l10n/l10n_extension.dart';
+import 'package:seclous_jdecompiler/presentation/dashboard/widgets/extraction_cards.dart';
 import 'package:seclous_jdecompiler/presentation/dashboard/widgets/java_version_chart.dart';
 import 'package:seclous_jdecompiler/presentation/dashboard/widgets/largest_archives_card.dart';
 import 'package:seclous_jdecompiler/presentation/dashboard/widgets/latest_findings_card.dart';
@@ -16,8 +19,9 @@ import 'package:seclous_jdecompiler/presentation/dashboard/widgets/scan_job_card
 import 'package:seclous_jdecompiler/presentation/dashboard/widgets/stat_card.dart';
 
 /// Overview tab of an open workspace (UI guidelines §9, `mockups/3-dashboard.html`): header with
-/// *Add inputs* and *Scan*, the running scan job, stat cards, classes by Java version, largest archives,
-/// latest findings and the inputs.
+/// *Add inputs*, *Scan* and *Extract*, the running job, stat cards, the extraction state, classes by Java
+/// version, largest archives, latest findings and the inputs. Scan and extraction never run at the same
+/// time (the scan replaces the inventory the extraction reads).
 final class WorkspaceOverview extends StatelessWidget {
   final WorkspaceEntity workspace;
 
@@ -25,20 +29,30 @@ final class WorkspaceOverview extends StatelessWidget {
   final ScanSummaryEntity? summary;
   final Object? summaryError;
   final ScanJobState job;
+
+  /// Stored extraction state (`null` while loading or on error).
+  final ExtractionSummaryEntity? extraction;
+  final ExtractionJobState extractionJob;
   final VoidCallback onAddFiles;
   final VoidCallback onAddFolder;
   final VoidCallback onScan;
   final VoidCallback onCancelScan;
+  final VoidCallback onExtract;
+  final VoidCallback onCancelExtract;
   final VoidCallback onRetrySummary;
 
   const WorkspaceOverview({
     required this.workspace,
     required this.summary,
     required this.job,
+    required this.extraction,
+    required this.extractionJob,
     required this.onAddFiles,
     required this.onAddFolder,
     required this.onScan,
     required this.onCancelScan,
+    required this.onExtract,
+    required this.onCancelExtract,
     required this.onRetrySummary,
     this.summaryError,
     super.key,
@@ -58,9 +72,12 @@ final class WorkspaceOverview extends StatelessWidget {
           workspace: workspace,
           summary: summary,
           job: job,
+          extraction: extraction,
+          extractionJob: extractionJob,
           onAddFiles: onAddFiles,
           onAddFolder: onAddFolder,
           onScan: onScan,
+          onExtract: onExtract,
         ),
         const SizedBox(height: Spacing.l),
         Expanded(
@@ -79,6 +96,15 @@ final class WorkspaceOverview extends StatelessWidget {
                     ),
                     const SizedBox(height: Spacing.l),
                   ],
+                  if (extractionJob.isActive) ...[
+                    ExtractionJobCard(
+                      progress: extractionJob.progress,
+                      startedAt: extractionJob.startedAt ?? DateTime.now(),
+                      cancelling: extractionJob.status == ExtractionJobStatus.cancelling,
+                      onCancel: onCancelExtract,
+                    ),
+                    const SizedBox(height: Spacing.l),
+                  ],
                   if (summaryError != null)
                     Card(
                       margin: EdgeInsets.zero,
@@ -87,6 +113,10 @@ final class WorkspaceOverview extends StatelessWidget {
                   else if (summary != null && summary.isScanned) ...[
                     _StatCards(summary: summary, width: constraints.maxWidth),
                     const SizedBox(height: Spacing.l),
+                    if (extraction case final extraction? when !extractionJob.isActive) ...[
+                      ExtractionStatusCard(summary: extraction),
+                      const SizedBox(height: Spacing.l),
+                    ],
                     _Pair(
                       wide: wide,
                       left: LargestArchivesCard(archives: summary.largestArchives),
@@ -119,36 +149,108 @@ final class _Header extends StatelessWidget {
   final WorkspaceEntity workspace;
   final ScanSummaryEntity? summary;
   final ScanJobState job;
+  final ExtractionSummaryEntity? extraction;
+  final ExtractionJobState extractionJob;
   final VoidCallback onAddFiles;
   final VoidCallback onAddFolder;
   final VoidCallback onScan;
+  final VoidCallback onExtract;
 
   const _Header({
     required this.workspace,
     required this.summary,
     required this.job,
+    required this.extraction,
+    required this.extractionJob,
     required this.onAddFiles,
     required this.onAddFolder,
     required this.onScan,
+    required this.onExtract,
   });
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final theme = Theme.of(context);
     final locale = Localizations.localeOf(context).toLanguageTag();
     final lastScanAt = summary?.lastScanAt;
     final subtitle = lastScanAt != null
         ? l10n.overviewLastScan(workspace.inputs.length, Formatters.dateTime(lastScanAt, locale))
         : l10n.workspaceSummary(workspace.inputs.length, Formatters.dateTime(workspace.createdAt, locale));
     final hasInputs = workspace.inputs.isNotEmpty;
+    final busy = job.isActive || extractionJob.isActive;
     final scanButton = FilledButton.icon(
       key: const Key('scan.start'),
-      onPressed: hasInputs && !job.isActive ? onScan : null,
+      onPressed: hasInputs && !busy ? onScan : null,
       icon: const Icon(Icons.manage_search, size: 18),
       label: Text(lastScanAt == null ? l10n.scanStart : l10n.scanRescan),
     );
+    final canExtract = lastScanAt != null && (extraction?.hasPending ?? false);
+    final extractUnavailable = busy || canExtract
+        ? null
+        : lastScanAt == null
+        ? l10n.extractNotScanned
+        : extraction == null
+        ? null
+        : l10n.extractAllDone;
 
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Narrow windows: the secondary actions shrink to icons (label in the tooltip).
+        final compact = constraints.maxWidth < _compactWidth;
+
+        Widget secondary({
+          required Key key,
+          required IconData icon,
+          required String label,
+          required VoidCallback? onPressed,
+          String? unavailable,
+        }) {
+          final button = compact
+              ? OutlinedButton(
+                  key: key,
+                  onPressed: onPressed,
+                  style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: Spacing.s)),
+                  child: Icon(icon, size: 18, semanticLabel: label),
+                )
+              : OutlinedButton.icon(key: key, onPressed: onPressed, icon: Icon(icon, size: 18), label: Text(label));
+          final tooltip = unavailable ?? (compact ? label : null);
+          return tooltip == null ? button : Tooltip(message: tooltip, child: button);
+        }
+
+        return _row(
+          context,
+          subtitle: subtitle,
+          addInputs: (controller) => secondary(
+            key: const Key('workspace.addInputs'),
+            icon: Icons.add,
+            label: l10n.workspaceAddInputs,
+            // Inputs are fixed while a job runs.
+            onPressed: busy ? null : () => controller.isOpen ? controller.close() : controller.open(),
+          ),
+          extractButton: secondary(
+            key: const Key('extract.start'),
+            icon: Icons.unarchive_outlined,
+            label: l10n.extractStart,
+            onPressed: canExtract && !busy ? onExtract : null,
+            unavailable: extractUnavailable,
+          ),
+          scanButton: hasInputs ? scanButton : Tooltip(message: l10n.scanNoInputs, child: scanButton),
+        );
+      },
+    );
+  }
+
+  static const _compactWidth = 760.0;
+
+  Widget _row(
+    BuildContext context, {
+    required String subtitle,
+    required Widget Function(MenuController controller) addInputs,
+    required Widget extractButton,
+    required Widget scanButton,
+  }) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
     return Row(
       children: [
         Text(l10n.dashboardTabOverview, style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
@@ -170,16 +272,12 @@ final class _Header extends StatelessWidget {
               child: Text(l10n.workspaceAddFolder),
             ),
           ],
-          builder: (context, controller, child) => OutlinedButton.icon(
-            key: const Key('workspace.addInputs'),
-            // Inputs are fixed while a scan runs.
-            onPressed: job.isActive ? null : () => controller.isOpen ? controller.close() : controller.open(),
-            icon: const Icon(Icons.add, size: 18),
-            label: Text(l10n.workspaceAddInputs),
-          ),
+          builder: (context, controller, child) => addInputs(controller),
         ),
         const SizedBox(width: Spacing.s),
-        if (hasInputs) scanButton else Tooltip(message: l10n.scanNoInputs, child: scanButton),
+        extractButton,
+        const SizedBox(width: Spacing.s),
+        scanButton,
       ],
     );
   }

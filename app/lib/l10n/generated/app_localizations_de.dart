@@ -170,6 +170,57 @@ class AppLocalizationsDe extends AppLocalizations {
       'Scannen Sie die Eingaben, um Archive, verschachtelte Archive und Klassen zu finden. Eingaben werden nur gelesen, nie verändert.';
 
   @override
+  String get extractStart => 'Entpacken';
+
+  @override
+  String get extractNotScanned => 'Scannen Sie die Eingaben vor dem Entpacken.';
+
+  @override
+  String get extractAllDone => 'Alle Archive sind entpackt.';
+
+  @override
+  String get extractJobTitle => 'Entpacken';
+
+  @override
+  String extractProgress(String done, String total, String files, String size, String elapsed) {
+    return '$done / $total Archive · $files Dateien · $size · $elapsed';
+  }
+
+  @override
+  String get extractCancelled => 'Das Entpacken wurde abgebrochen. Bereits entpackte Archive bleiben erhalten.';
+
+  @override
+  String get extractionCardTitle => 'Entpacken';
+
+  @override
+  String get extractionNoneMessage =>
+      'Entpacken Sie die Archive, um ihren Inhalt zu sehen. Jeder Eintrag wird Byte für Byte in den Arbeitsbereich geschrieben und per CRC32 geprüft; die Eingaben werden nie verändert.';
+
+  @override
+  String extractionStatus(String extracted, String total) {
+    return '$extracted von $total eindeutigen Archiven entpackt';
+  }
+
+  @override
+  String extractionFiles(String files, String size) {
+    return '$files Dateien · $size';
+  }
+
+  @override
+  String extractionProblems(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Einträge wurden übersprungen oder haben die Prüfung nicht bestanden (siehe Befunde)',
+      one: '1 Eintrag wurde übersprungen oder hat die Prüfung nicht bestanden (siehe Befunde)',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get extractionFolder => 'Ordner';
+
+  @override
   String overviewLastScan(int count, String date) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -329,6 +380,21 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String errorNestingTooDeep(String path, int maxDepth) {
     return '$path ist tiefer als $maxDepth Ebenen verschachtelt und wurde übersprungen.';
+  }
+
+  @override
+  String errorChecksumMismatch(String path) {
+    return '$path stimmt nicht mit seiner Prüfsumme überein. Der Eintrag wurde genau wie gespeichert entpackt, das Archiv ist aber vermutlich beschädigt.';
+  }
+
+  @override
+  String errorArchiveChanged(String path) {
+    return '$path hat sich seit dem letzten Scan geändert und wurde nicht entpackt. Scannen Sie erneut, um den neuen Inhalt zu übernehmen.';
+  }
+
+  @override
+  String errorEntryWriteFailed(String path) {
+    return '$path konnte nicht in den Arbeitsbereich geschrieben werden.';
   }
 
   @override

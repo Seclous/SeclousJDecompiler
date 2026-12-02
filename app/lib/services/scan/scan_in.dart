@@ -1,3 +1,7 @@
+import 'package:seclous_jdecompiler/services/workspace/finding_kind_in.dart';
+
+export 'package:seclous_jdecompiler/services/workspace/finding_kind_in.dart';
+
 /// A workspace input handed to the scanner.
 final class ScanInputIn {
   final int id;
@@ -6,30 +10,9 @@ final class ScanInputIn {
   const ScanInputIn({required this.id, required this.path});
 }
 
-/// Kind of problem found while scanning (stored as its name in the DB).
-enum ScanFindingKindIn {
-  /// Corrupt, truncated or unreadable archive or entry.
-  archiveCorrupt,
-
-  /// Encrypted entries or unsupported compression methods.
-  unsupportedArchive,
-
-  /// Zip-slip entry name (`..`, absolute path, drive letter).
-  pathTraversal,
-
-  /// Nested deeper than the limit; not scanned.
-  nestingTooDeep,
-
-  /// An input or a file below an input could not be read.
-  permissionDenied,
-
-  /// An input no longer exists.
-  inputNotFound,
-}
-
 /// A per-item problem; the scan continues (arc42 §8.1, item 6).
 final class ScanFindingIn {
-  final ScanFindingKindIn kind;
+  final FindingKindIn kind;
 
   /// Display path of the affected item (`a.ear!/b.war!/x.jar`, or an entry below it).
   final String path;

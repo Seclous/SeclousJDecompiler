@@ -1806,8 +1806,17 @@ class $FindingsTable extends Findings with TableInfo<$FindingsTable, FindingRow>
     type: DriftSqlType.dateTime,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _archiveSha256Meta = const VerificationMeta('archiveSha256');
   @override
-  List<GeneratedColumn> get $columns => [id, source, kind, path, detail, createdAt];
+  late final GeneratedColumn<String> archiveSha256 = GeneratedColumn<String>(
+    'archive_sha256',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, source, kind, path, detail, createdAt, archiveSha256];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -1843,6 +1852,12 @@ class $FindingsTable extends Findings with TableInfo<$FindingsTable, FindingRow>
     } else if (isInserting) {
       context.missing(_createdAtMeta);
     }
+    if (data.containsKey('archive_sha256')) {
+      context.handle(
+        _archiveSha256Meta,
+        archiveSha256.isAcceptableOrUnknown(data['archive_sha256']!, _archiveSha256Meta),
+      );
+    }
     return context;
   }
 
@@ -1858,6 +1873,7 @@ class $FindingsTable extends Findings with TableInfo<$FindingsTable, FindingRow>
       path: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}path'])!,
       detail: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}detail']),
       createdAt: attachedDatabase.typeMapping.read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
+      archiveSha256: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}archive_sha256']),
     );
   }
 
@@ -1878,6 +1894,10 @@ class FindingRow extends DataClass implements Insertable<FindingRow> {
   final String path;
   final String? detail;
   final DateTime createdAt;
+
+  /// SHA-256 of the archive the finding belongs to, if the job tracks it (extraction): a rerun for that
+  /// archive replaces its findings, and findings of archives no longer in the inventory are removed.
+  final String? archiveSha256;
   const FindingRow({
     required this.id,
     required this.source,
@@ -1885,6 +1905,7 @@ class FindingRow extends DataClass implements Insertable<FindingRow> {
     required this.path,
     this.detail,
     required this.createdAt,
+    this.archiveSha256,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1897,6 +1918,9 @@ class FindingRow extends DataClass implements Insertable<FindingRow> {
       map['detail'] = Variable<String>(detail);
     }
     map['created_at'] = Variable<DateTime>(createdAt);
+    if (!nullToAbsent || archiveSha256 != null) {
+      map['archive_sha256'] = Variable<String>(archiveSha256);
+    }
     return map;
   }
 
@@ -1908,6 +1932,7 @@ class FindingRow extends DataClass implements Insertable<FindingRow> {
       path: Value(path),
       detail: detail == null && nullToAbsent ? const Value.absent() : Value(detail),
       createdAt: Value(createdAt),
+      archiveSha256: archiveSha256 == null && nullToAbsent ? const Value.absent() : Value(archiveSha256),
     );
   }
 
@@ -1920,6 +1945,7 @@ class FindingRow extends DataClass implements Insertable<FindingRow> {
       path: serializer.fromJson<String>(json['path']),
       detail: serializer.fromJson<String?>(json['detail']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      archiveSha256: serializer.fromJson<String?>(json['archiveSha256']),
     );
   }
   @override
@@ -1932,6 +1958,7 @@ class FindingRow extends DataClass implements Insertable<FindingRow> {
       'path': serializer.toJson<String>(path),
       'detail': serializer.toJson<String?>(detail),
       'createdAt': serializer.toJson<DateTime>(createdAt),
+      'archiveSha256': serializer.toJson<String?>(archiveSha256),
     };
   }
 
@@ -1942,6 +1969,7 @@ class FindingRow extends DataClass implements Insertable<FindingRow> {
     String? path,
     Value<String?> detail = const Value.absent(),
     DateTime? createdAt,
+    Value<String?> archiveSha256 = const Value.absent(),
   }) => FindingRow(
     id: id ?? this.id,
     source: source ?? this.source,
@@ -1949,6 +1977,7 @@ class FindingRow extends DataClass implements Insertable<FindingRow> {
     path: path ?? this.path,
     detail: detail.present ? detail.value : this.detail,
     createdAt: createdAt ?? this.createdAt,
+    archiveSha256: archiveSha256.present ? archiveSha256.value : this.archiveSha256,
   );
   FindingRow copyWithCompanion(FindingsCompanion data) {
     return FindingRow(
@@ -1958,6 +1987,7 @@ class FindingRow extends DataClass implements Insertable<FindingRow> {
       path: data.path.present ? data.path.value : this.path,
       detail: data.detail.present ? data.detail.value : this.detail,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      archiveSha256: data.archiveSha256.present ? data.archiveSha256.value : this.archiveSha256,
     );
   }
 
@@ -1969,13 +1999,14 @@ class FindingRow extends DataClass implements Insertable<FindingRow> {
           ..write('kind: $kind, ')
           ..write('path: $path, ')
           ..write('detail: $detail, ')
-          ..write('createdAt: $createdAt')
+          ..write('createdAt: $createdAt, ')
+          ..write('archiveSha256: $archiveSha256')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, source, kind, path, detail, createdAt);
+  int get hashCode => Object.hash(id, source, kind, path, detail, createdAt, archiveSha256);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1985,7 +2016,8 @@ class FindingRow extends DataClass implements Insertable<FindingRow> {
           other.kind == this.kind &&
           other.path == this.path &&
           other.detail == this.detail &&
-          other.createdAt == this.createdAt);
+          other.createdAt == this.createdAt &&
+          other.archiveSha256 == this.archiveSha256);
 }
 
 class FindingsCompanion extends UpdateCompanion<FindingRow> {
@@ -1995,6 +2027,7 @@ class FindingsCompanion extends UpdateCompanion<FindingRow> {
   final Value<String> path;
   final Value<String?> detail;
   final Value<DateTime> createdAt;
+  final Value<String?> archiveSha256;
   const FindingsCompanion({
     this.id = const Value.absent(),
     this.source = const Value.absent(),
@@ -2002,6 +2035,7 @@ class FindingsCompanion extends UpdateCompanion<FindingRow> {
     this.path = const Value.absent(),
     this.detail = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.archiveSha256 = const Value.absent(),
   });
   FindingsCompanion.insert({
     this.id = const Value.absent(),
@@ -2010,6 +2044,7 @@ class FindingsCompanion extends UpdateCompanion<FindingRow> {
     required String path,
     this.detail = const Value.absent(),
     required DateTime createdAt,
+    this.archiveSha256 = const Value.absent(),
   }) : source = Value(source),
        kind = Value(kind),
        path = Value(path),
@@ -2021,6 +2056,7 @@ class FindingsCompanion extends UpdateCompanion<FindingRow> {
     Expression<String>? path,
     Expression<String>? detail,
     Expression<DateTime>? createdAt,
+    Expression<String>? archiveSha256,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -2029,6 +2065,7 @@ class FindingsCompanion extends UpdateCompanion<FindingRow> {
       if (path != null) 'path': path,
       if (detail != null) 'detail': detail,
       if (createdAt != null) 'created_at': createdAt,
+      if (archiveSha256 != null) 'archive_sha256': archiveSha256,
     });
   }
 
@@ -2039,6 +2076,7 @@ class FindingsCompanion extends UpdateCompanion<FindingRow> {
     Value<String>? path,
     Value<String?>? detail,
     Value<DateTime>? createdAt,
+    Value<String?>? archiveSha256,
   }) {
     return FindingsCompanion(
       id: id ?? this.id,
@@ -2047,6 +2085,7 @@ class FindingsCompanion extends UpdateCompanion<FindingRow> {
       path: path ?? this.path,
       detail: detail ?? this.detail,
       createdAt: createdAt ?? this.createdAt,
+      archiveSha256: archiveSha256 ?? this.archiveSha256,
     );
   }
 
@@ -2071,6 +2110,9 @@ class FindingsCompanion extends UpdateCompanion<FindingRow> {
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
+    if (archiveSha256.present) {
+      map['archive_sha256'] = Variable<String>(archiveSha256.value);
+    }
     return map;
   }
 
@@ -2082,7 +2124,751 @@ class FindingsCompanion extends UpdateCompanion<FindingRow> {
           ..write('kind: $kind, ')
           ..write('path: $path, ')
           ..write('detail: $detail, ')
-          ..write('createdAt: $createdAt')
+          ..write('createdAt: $createdAt, ')
+          ..write('archiveSha256: $archiveSha256')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ExtractedArchivesTable extends ExtractedArchives with TableInfo<$ExtractedArchivesTable, ExtractedArchiveRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ExtractedArchivesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _sha256Meta = const VerificationMeta('sha256');
+  @override
+  late final GeneratedColumn<String> sha256 = GeneratedColumn<String>(
+    'sha256',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _fileCountMeta = const VerificationMeta('fileCount');
+  @override
+  late final GeneratedColumn<int> fileCount = GeneratedColumn<int>(
+    'file_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _byteCountMeta = const VerificationMeta('byteCount');
+  @override
+  late final GeneratedColumn<int> byteCount = GeneratedColumn<int>(
+    'byte_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _problemCountMeta = const VerificationMeta('problemCount');
+  @override
+  late final GeneratedColumn<int> problemCount = GeneratedColumn<int>(
+    'problem_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _extractedAtMeta = const VerificationMeta('extractedAt');
+  @override
+  late final GeneratedColumn<DateTime> extractedAt = GeneratedColumn<DateTime>(
+    'extracted_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [sha256, fileCount, byteCount, problemCount, extractedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'extracted_archives';
+  @override
+  VerificationContext validateIntegrity(Insertable<ExtractedArchiveRow> instance, {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('sha256')) {
+      context.handle(_sha256Meta, sha256.isAcceptableOrUnknown(data['sha256']!, _sha256Meta));
+    } else if (isInserting) {
+      context.missing(_sha256Meta);
+    }
+    if (data.containsKey('file_count')) {
+      context.handle(_fileCountMeta, fileCount.isAcceptableOrUnknown(data['file_count']!, _fileCountMeta));
+    } else if (isInserting) {
+      context.missing(_fileCountMeta);
+    }
+    if (data.containsKey('byte_count')) {
+      context.handle(_byteCountMeta, byteCount.isAcceptableOrUnknown(data['byte_count']!, _byteCountMeta));
+    } else if (isInserting) {
+      context.missing(_byteCountMeta);
+    }
+    if (data.containsKey('problem_count')) {
+      context.handle(_problemCountMeta, problemCount.isAcceptableOrUnknown(data['problem_count']!, _problemCountMeta));
+    } else if (isInserting) {
+      context.missing(_problemCountMeta);
+    }
+    if (data.containsKey('extracted_at')) {
+      context.handle(_extractedAtMeta, extractedAt.isAcceptableOrUnknown(data['extracted_at']!, _extractedAtMeta));
+    } else if (isInserting) {
+      context.missing(_extractedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {sha256};
+  @override
+  ExtractedArchiveRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ExtractedArchiveRow(
+      sha256: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}sha256'])!,
+      fileCount: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}file_count'])!,
+      byteCount: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}byte_count'])!,
+      problemCount: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}problem_count'])!,
+      extractedAt: attachedDatabase.typeMapping.read(DriftSqlType.dateTime, data['${effectivePrefix}extracted_at'])!,
+    );
+  }
+
+  @override
+  $ExtractedArchivesTable createAlias(String alias) {
+    return $ExtractedArchivesTable(attachedDatabase, alias);
+  }
+}
+
+class ExtractedArchiveRow extends DataClass implements Insertable<ExtractedArchiveRow> {
+  final String sha256;
+  final int fileCount;
+  final int byteCount;
+
+  /// Entries skipped or not matching their checksum.
+  final int problemCount;
+  final DateTime extractedAt;
+  const ExtractedArchiveRow({
+    required this.sha256,
+    required this.fileCount,
+    required this.byteCount,
+    required this.problemCount,
+    required this.extractedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['sha256'] = Variable<String>(sha256);
+    map['file_count'] = Variable<int>(fileCount);
+    map['byte_count'] = Variable<int>(byteCount);
+    map['problem_count'] = Variable<int>(problemCount);
+    map['extracted_at'] = Variable<DateTime>(extractedAt);
+    return map;
+  }
+
+  ExtractedArchivesCompanion toCompanion(bool nullToAbsent) {
+    return ExtractedArchivesCompanion(
+      sha256: Value(sha256),
+      fileCount: Value(fileCount),
+      byteCount: Value(byteCount),
+      problemCount: Value(problemCount),
+      extractedAt: Value(extractedAt),
+    );
+  }
+
+  factory ExtractedArchiveRow.fromJson(Map<String, dynamic> json, {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ExtractedArchiveRow(
+      sha256: serializer.fromJson<String>(json['sha256']),
+      fileCount: serializer.fromJson<int>(json['fileCount']),
+      byteCount: serializer.fromJson<int>(json['byteCount']),
+      problemCount: serializer.fromJson<int>(json['problemCount']),
+      extractedAt: serializer.fromJson<DateTime>(json['extractedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'sha256': serializer.toJson<String>(sha256),
+      'fileCount': serializer.toJson<int>(fileCount),
+      'byteCount': serializer.toJson<int>(byteCount),
+      'problemCount': serializer.toJson<int>(problemCount),
+      'extractedAt': serializer.toJson<DateTime>(extractedAt),
+    };
+  }
+
+  ExtractedArchiveRow copyWith({
+    String? sha256,
+    int? fileCount,
+    int? byteCount,
+    int? problemCount,
+    DateTime? extractedAt,
+  }) => ExtractedArchiveRow(
+    sha256: sha256 ?? this.sha256,
+    fileCount: fileCount ?? this.fileCount,
+    byteCount: byteCount ?? this.byteCount,
+    problemCount: problemCount ?? this.problemCount,
+    extractedAt: extractedAt ?? this.extractedAt,
+  );
+  ExtractedArchiveRow copyWithCompanion(ExtractedArchivesCompanion data) {
+    return ExtractedArchiveRow(
+      sha256: data.sha256.present ? data.sha256.value : this.sha256,
+      fileCount: data.fileCount.present ? data.fileCount.value : this.fileCount,
+      byteCount: data.byteCount.present ? data.byteCount.value : this.byteCount,
+      problemCount: data.problemCount.present ? data.problemCount.value : this.problemCount,
+      extractedAt: data.extractedAt.present ? data.extractedAt.value : this.extractedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ExtractedArchiveRow(')
+          ..write('sha256: $sha256, ')
+          ..write('fileCount: $fileCount, ')
+          ..write('byteCount: $byteCount, ')
+          ..write('problemCount: $problemCount, ')
+          ..write('extractedAt: $extractedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(sha256, fileCount, byteCount, problemCount, extractedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ExtractedArchiveRow &&
+          other.sha256 == this.sha256 &&
+          other.fileCount == this.fileCount &&
+          other.byteCount == this.byteCount &&
+          other.problemCount == this.problemCount &&
+          other.extractedAt == this.extractedAt);
+}
+
+class ExtractedArchivesCompanion extends UpdateCompanion<ExtractedArchiveRow> {
+  final Value<String> sha256;
+  final Value<int> fileCount;
+  final Value<int> byteCount;
+  final Value<int> problemCount;
+  final Value<DateTime> extractedAt;
+  final Value<int> rowid;
+  const ExtractedArchivesCompanion({
+    this.sha256 = const Value.absent(),
+    this.fileCount = const Value.absent(),
+    this.byteCount = const Value.absent(),
+    this.problemCount = const Value.absent(),
+    this.extractedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ExtractedArchivesCompanion.insert({
+    required String sha256,
+    required int fileCount,
+    required int byteCount,
+    required int problemCount,
+    required DateTime extractedAt,
+    this.rowid = const Value.absent(),
+  }) : sha256 = Value(sha256),
+       fileCount = Value(fileCount),
+       byteCount = Value(byteCount),
+       problemCount = Value(problemCount),
+       extractedAt = Value(extractedAt);
+  static Insertable<ExtractedArchiveRow> custom({
+    Expression<String>? sha256,
+    Expression<int>? fileCount,
+    Expression<int>? byteCount,
+    Expression<int>? problemCount,
+    Expression<DateTime>? extractedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (sha256 != null) 'sha256': sha256,
+      if (fileCount != null) 'file_count': fileCount,
+      if (byteCount != null) 'byte_count': byteCount,
+      if (problemCount != null) 'problem_count': problemCount,
+      if (extractedAt != null) 'extracted_at': extractedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ExtractedArchivesCompanion copyWith({
+    Value<String>? sha256,
+    Value<int>? fileCount,
+    Value<int>? byteCount,
+    Value<int>? problemCount,
+    Value<DateTime>? extractedAt,
+    Value<int>? rowid,
+  }) {
+    return ExtractedArchivesCompanion(
+      sha256: sha256 ?? this.sha256,
+      fileCount: fileCount ?? this.fileCount,
+      byteCount: byteCount ?? this.byteCount,
+      problemCount: problemCount ?? this.problemCount,
+      extractedAt: extractedAt ?? this.extractedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (sha256.present) {
+      map['sha256'] = Variable<String>(sha256.value);
+    }
+    if (fileCount.present) {
+      map['file_count'] = Variable<int>(fileCount.value);
+    }
+    if (byteCount.present) {
+      map['byte_count'] = Variable<int>(byteCount.value);
+    }
+    if (problemCount.present) {
+      map['problem_count'] = Variable<int>(problemCount.value);
+    }
+    if (extractedAt.present) {
+      map['extracted_at'] = Variable<DateTime>(extractedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ExtractedArchivesCompanion(')
+          ..write('sha256: $sha256, ')
+          ..write('fileCount: $fileCount, ')
+          ..write('byteCount: $byteCount, ')
+          ..write('problemCount: $problemCount, ')
+          ..write('extractedAt: $extractedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ExtractedEntriesTable extends ExtractedEntries with TableInfo<$ExtractedEntriesTable, ExtractedEntryRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ExtractedEntriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'),
+  );
+  static const VerificationMeta _archiveSha256Meta = const VerificationMeta('archiveSha256');
+  @override
+  late final GeneratedColumn<String> archiveSha256 = GeneratedColumn<String>(
+    'archive_sha256',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('REFERENCES extracted_archives (sha256) ON DELETE CASCADE'),
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _diskPathMeta = const VerificationMeta('diskPath');
+  @override
+  late final GeneratedColumn<String> diskPath = GeneratedColumn<String>(
+    'disk_path',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _isDirectoryMeta = const VerificationMeta('isDirectory');
+  @override
+  late final GeneratedColumn<bool> isDirectory = GeneratedColumn<bool>(
+    'is_directory',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('CHECK ("is_directory" IN (0, 1))'),
+  );
+  static const VerificationMeta _sizeMeta = const VerificationMeta('size');
+  @override
+  late final GeneratedColumn<int> size = GeneratedColumn<int>(
+    'size',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _crc32Meta = const VerificationMeta('crc32');
+  @override
+  late final GeneratedColumn<int> crc32 = GeneratedColumn<int>(
+    'crc32',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _verifiedMeta = const VerificationMeta('verified');
+  @override
+  late final GeneratedColumn<bool> verified = GeneratedColumn<bool>(
+    'verified',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('CHECK ("verified" IN (0, 1))'),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, archiveSha256, name, diskPath, isDirectory, size, crc32, verified];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'extracted_entries';
+  @override
+  VerificationContext validateIntegrity(Insertable<ExtractedEntryRow> instance, {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('archive_sha256')) {
+      context.handle(
+        _archiveSha256Meta,
+        archiveSha256.isAcceptableOrUnknown(data['archive_sha256']!, _archiveSha256Meta),
+      );
+    } else if (isInserting) {
+      context.missing(_archiveSha256Meta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(_nameMeta, name.isAcceptableOrUnknown(data['name']!, _nameMeta));
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('disk_path')) {
+      context.handle(_diskPathMeta, diskPath.isAcceptableOrUnknown(data['disk_path']!, _diskPathMeta));
+    }
+    if (data.containsKey('is_directory')) {
+      context.handle(_isDirectoryMeta, isDirectory.isAcceptableOrUnknown(data['is_directory']!, _isDirectoryMeta));
+    } else if (isInserting) {
+      context.missing(_isDirectoryMeta);
+    }
+    if (data.containsKey('size')) {
+      context.handle(_sizeMeta, size.isAcceptableOrUnknown(data['size']!, _sizeMeta));
+    } else if (isInserting) {
+      context.missing(_sizeMeta);
+    }
+    if (data.containsKey('crc32')) {
+      context.handle(_crc32Meta, crc32.isAcceptableOrUnknown(data['crc32']!, _crc32Meta));
+    } else if (isInserting) {
+      context.missing(_crc32Meta);
+    }
+    if (data.containsKey('verified')) {
+      context.handle(_verifiedMeta, verified.isAcceptableOrUnknown(data['verified']!, _verifiedMeta));
+    } else if (isInserting) {
+      context.missing(_verifiedMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ExtractedEntryRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ExtractedEntryRow(
+      id: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      archiveSha256: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}archive_sha256'])!,
+      name: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}name'])!,
+      diskPath: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}disk_path']),
+      isDirectory: attachedDatabase.typeMapping.read(DriftSqlType.bool, data['${effectivePrefix}is_directory'])!,
+      size: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}size'])!,
+      crc32: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}crc32'])!,
+      verified: attachedDatabase.typeMapping.read(DriftSqlType.bool, data['${effectivePrefix}verified'])!,
+    );
+  }
+
+  @override
+  $ExtractedEntriesTable createAlias(String alias) {
+    return $ExtractedEntriesTable(attachedDatabase, alias);
+  }
+}
+
+class ExtractedEntryRow extends DataClass implements Insertable<ExtractedEntryRow> {
+  final int id;
+  final String archiveSha256;
+
+  /// Original entry name as stored in the archive.
+  final String name;
+
+  /// Path below `extracted/<sha256>/` (`/`-separated) if it differs from [name] (without trailing `/`).
+  final String? diskPath;
+  final bool isDirectory;
+  final int size;
+  final int crc32;
+
+  /// `false` if the bytes don't match the CRC32/size declared in the archive (kept as read).
+  final bool verified;
+  const ExtractedEntryRow({
+    required this.id,
+    required this.archiveSha256,
+    required this.name,
+    this.diskPath,
+    required this.isDirectory,
+    required this.size,
+    required this.crc32,
+    required this.verified,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['archive_sha256'] = Variable<String>(archiveSha256);
+    map['name'] = Variable<String>(name);
+    if (!nullToAbsent || diskPath != null) {
+      map['disk_path'] = Variable<String>(diskPath);
+    }
+    map['is_directory'] = Variable<bool>(isDirectory);
+    map['size'] = Variable<int>(size);
+    map['crc32'] = Variable<int>(crc32);
+    map['verified'] = Variable<bool>(verified);
+    return map;
+  }
+
+  ExtractedEntriesCompanion toCompanion(bool nullToAbsent) {
+    return ExtractedEntriesCompanion(
+      id: Value(id),
+      archiveSha256: Value(archiveSha256),
+      name: Value(name),
+      diskPath: diskPath == null && nullToAbsent ? const Value.absent() : Value(diskPath),
+      isDirectory: Value(isDirectory),
+      size: Value(size),
+      crc32: Value(crc32),
+      verified: Value(verified),
+    );
+  }
+
+  factory ExtractedEntryRow.fromJson(Map<String, dynamic> json, {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ExtractedEntryRow(
+      id: serializer.fromJson<int>(json['id']),
+      archiveSha256: serializer.fromJson<String>(json['archiveSha256']),
+      name: serializer.fromJson<String>(json['name']),
+      diskPath: serializer.fromJson<String?>(json['diskPath']),
+      isDirectory: serializer.fromJson<bool>(json['isDirectory']),
+      size: serializer.fromJson<int>(json['size']),
+      crc32: serializer.fromJson<int>(json['crc32']),
+      verified: serializer.fromJson<bool>(json['verified']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'archiveSha256': serializer.toJson<String>(archiveSha256),
+      'name': serializer.toJson<String>(name),
+      'diskPath': serializer.toJson<String?>(diskPath),
+      'isDirectory': serializer.toJson<bool>(isDirectory),
+      'size': serializer.toJson<int>(size),
+      'crc32': serializer.toJson<int>(crc32),
+      'verified': serializer.toJson<bool>(verified),
+    };
+  }
+
+  ExtractedEntryRow copyWith({
+    int? id,
+    String? archiveSha256,
+    String? name,
+    Value<String?> diskPath = const Value.absent(),
+    bool? isDirectory,
+    int? size,
+    int? crc32,
+    bool? verified,
+  }) => ExtractedEntryRow(
+    id: id ?? this.id,
+    archiveSha256: archiveSha256 ?? this.archiveSha256,
+    name: name ?? this.name,
+    diskPath: diskPath.present ? diskPath.value : this.diskPath,
+    isDirectory: isDirectory ?? this.isDirectory,
+    size: size ?? this.size,
+    crc32: crc32 ?? this.crc32,
+    verified: verified ?? this.verified,
+  );
+  ExtractedEntryRow copyWithCompanion(ExtractedEntriesCompanion data) {
+    return ExtractedEntryRow(
+      id: data.id.present ? data.id.value : this.id,
+      archiveSha256: data.archiveSha256.present ? data.archiveSha256.value : this.archiveSha256,
+      name: data.name.present ? data.name.value : this.name,
+      diskPath: data.diskPath.present ? data.diskPath.value : this.diskPath,
+      isDirectory: data.isDirectory.present ? data.isDirectory.value : this.isDirectory,
+      size: data.size.present ? data.size.value : this.size,
+      crc32: data.crc32.present ? data.crc32.value : this.crc32,
+      verified: data.verified.present ? data.verified.value : this.verified,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ExtractedEntryRow(')
+          ..write('id: $id, ')
+          ..write('archiveSha256: $archiveSha256, ')
+          ..write('name: $name, ')
+          ..write('diskPath: $diskPath, ')
+          ..write('isDirectory: $isDirectory, ')
+          ..write('size: $size, ')
+          ..write('crc32: $crc32, ')
+          ..write('verified: $verified')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, archiveSha256, name, diskPath, isDirectory, size, crc32, verified);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ExtractedEntryRow &&
+          other.id == this.id &&
+          other.archiveSha256 == this.archiveSha256 &&
+          other.name == this.name &&
+          other.diskPath == this.diskPath &&
+          other.isDirectory == this.isDirectory &&
+          other.size == this.size &&
+          other.crc32 == this.crc32 &&
+          other.verified == this.verified);
+}
+
+class ExtractedEntriesCompanion extends UpdateCompanion<ExtractedEntryRow> {
+  final Value<int> id;
+  final Value<String> archiveSha256;
+  final Value<String> name;
+  final Value<String?> diskPath;
+  final Value<bool> isDirectory;
+  final Value<int> size;
+  final Value<int> crc32;
+  final Value<bool> verified;
+  const ExtractedEntriesCompanion({
+    this.id = const Value.absent(),
+    this.archiveSha256 = const Value.absent(),
+    this.name = const Value.absent(),
+    this.diskPath = const Value.absent(),
+    this.isDirectory = const Value.absent(),
+    this.size = const Value.absent(),
+    this.crc32 = const Value.absent(),
+    this.verified = const Value.absent(),
+  });
+  ExtractedEntriesCompanion.insert({
+    this.id = const Value.absent(),
+    required String archiveSha256,
+    required String name,
+    this.diskPath = const Value.absent(),
+    required bool isDirectory,
+    required int size,
+    required int crc32,
+    required bool verified,
+  }) : archiveSha256 = Value(archiveSha256),
+       name = Value(name),
+       isDirectory = Value(isDirectory),
+       size = Value(size),
+       crc32 = Value(crc32),
+       verified = Value(verified);
+  static Insertable<ExtractedEntryRow> custom({
+    Expression<int>? id,
+    Expression<String>? archiveSha256,
+    Expression<String>? name,
+    Expression<String>? diskPath,
+    Expression<bool>? isDirectory,
+    Expression<int>? size,
+    Expression<int>? crc32,
+    Expression<bool>? verified,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (archiveSha256 != null) 'archive_sha256': archiveSha256,
+      if (name != null) 'name': name,
+      if (diskPath != null) 'disk_path': diskPath,
+      if (isDirectory != null) 'is_directory': isDirectory,
+      if (size != null) 'size': size,
+      if (crc32 != null) 'crc32': crc32,
+      if (verified != null) 'verified': verified,
+    });
+  }
+
+  ExtractedEntriesCompanion copyWith({
+    Value<int>? id,
+    Value<String>? archiveSha256,
+    Value<String>? name,
+    Value<String?>? diskPath,
+    Value<bool>? isDirectory,
+    Value<int>? size,
+    Value<int>? crc32,
+    Value<bool>? verified,
+  }) {
+    return ExtractedEntriesCompanion(
+      id: id ?? this.id,
+      archiveSha256: archiveSha256 ?? this.archiveSha256,
+      name: name ?? this.name,
+      diskPath: diskPath ?? this.diskPath,
+      isDirectory: isDirectory ?? this.isDirectory,
+      size: size ?? this.size,
+      crc32: crc32 ?? this.crc32,
+      verified: verified ?? this.verified,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (archiveSha256.present) {
+      map['archive_sha256'] = Variable<String>(archiveSha256.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (diskPath.present) {
+      map['disk_path'] = Variable<String>(diskPath.value);
+    }
+    if (isDirectory.present) {
+      map['is_directory'] = Variable<bool>(isDirectory.value);
+    }
+    if (size.present) {
+      map['size'] = Variable<int>(size.value);
+    }
+    if (crc32.present) {
+      map['crc32'] = Variable<int>(crc32.value);
+    }
+    if (verified.present) {
+      map['verified'] = Variable<bool>(verified.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ExtractedEntriesCompanion(')
+          ..write('id: $id, ')
+          ..write('archiveSha256: $archiveSha256, ')
+          ..write('name: $name, ')
+          ..write('diskPath: $diskPath, ')
+          ..write('isDirectory: $isDirectory, ')
+          ..write('size: $size, ')
+          ..write('crc32: $crc32, ')
+          ..write('verified: $verified')
           ..write(')'))
         .toString();
   }
@@ -2098,9 +2884,15 @@ abstract class _$WorkspaceDatabase extends GeneratedDatabase {
   late final $ArchiveLocationsTable archiveLocations = $ArchiveLocationsTable(this);
   late final $LooseClassesTable looseClasses = $LooseClassesTable(this);
   late final $FindingsTable findings = $FindingsTable(this);
+  late final $ExtractedArchivesTable extractedArchives = $ExtractedArchivesTable(this);
+  late final $ExtractedEntriesTable extractedEntries = $ExtractedEntriesTable(this);
   late final Index archiveLocationsArchiveId = Index(
     'archive_locations_archive_id',
     'CREATE INDEX archive_locations_archive_id ON archive_locations (archive_id)',
+  );
+  late final Index extractedEntriesArchiveName = Index(
+    'extracted_entries_archive_name',
+    'CREATE INDEX extracted_entries_archive_name ON extracted_entries (archive_sha256, name)',
   );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables => allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -2113,7 +2905,10 @@ abstract class _$WorkspaceDatabase extends GeneratedDatabase {
     archiveLocations,
     looseClasses,
     findings,
+    extractedArchives,
+    extractedEntries,
     archiveLocationsArchiveId,
+    extractedEntriesArchiveName,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -2128,6 +2923,10 @@ abstract class _$WorkspaceDatabase extends GeneratedDatabase {
     WritePropagation(
       on: TableUpdateQuery.onTableName('archive_locations', limitUpdateKind: UpdateKind.delete),
       result: [TableUpdate('archive_locations', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName('extracted_archives', limitUpdateKind: UpdateKind.delete),
+      result: [TableUpdate('extracted_entries', kind: UpdateKind.delete)],
     ),
   ]);
   @override
@@ -3750,6 +4549,7 @@ typedef $$FindingsTableCreateCompanionBuilder = FindingsCompanion Function({
   required String path,
   Value<String?> detail,
   required DateTime createdAt,
+  Value<String?> archiveSha256,
 });
 typedef $$FindingsTableUpdateCompanionBuilder = FindingsCompanion Function({
   Value<int> id,
@@ -3758,6 +4558,7 @@ typedef $$FindingsTableUpdateCompanionBuilder = FindingsCompanion Function({
   Value<String> path,
   Value<String?> detail,
   Value<DateTime> createdAt,
+  Value<String?> archiveSha256,
 });
 
 class $$FindingsTableFilterComposer extends Composer<_$WorkspaceDatabase, $FindingsTable> {
@@ -3782,6 +4583,9 @@ class $$FindingsTableFilterComposer extends Composer<_$WorkspaceDatabase, $Findi
 
   ColumnFilters<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get archiveSha256 =>
+      $composableBuilder(column: $table.archiveSha256, builder: (column) => ColumnFilters(column));
 }
 
 class $$FindingsTableOrderingComposer extends Composer<_$WorkspaceDatabase, $FindingsTable> {
@@ -3808,6 +4612,9 @@ class $$FindingsTableOrderingComposer extends Composer<_$WorkspaceDatabase, $Fin
 
   ColumnOrderings<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get archiveSha256 =>
+      $composableBuilder(column: $table.archiveSha256, builder: (column) => ColumnOrderings(column));
 }
 
 class $$FindingsTableAnnotationComposer extends Composer<_$WorkspaceDatabase, $FindingsTable> {
@@ -3829,6 +4636,9 @@ class $$FindingsTableAnnotationComposer extends Composer<_$WorkspaceDatabase, $F
   GeneratedColumn<String> get detail => $composableBuilder(column: $table.detail, builder: (column) => column);
 
   GeneratedColumn<DateTime> get createdAt => $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<String> get archiveSha256 =>
+      $composableBuilder(column: $table.archiveSha256, builder: (column) => column);
 }
 
 class $$FindingsTableTableManager
@@ -3854,14 +4664,24 @@ class $$FindingsTableTableManager
           createFilteringComposer: () => $$FindingsTableFilterComposer($db: db, $table: table),
           createOrderingComposer: () => $$FindingsTableOrderingComposer($db: db, $table: table),
           createComputedFieldComposer: () => $$FindingsTableAnnotationComposer($db: db, $table: table),
-          updateCompanionCallback: ({
-            Value<int> id = const Value.absent(),
-            Value<String> source = const Value.absent(),
-            Value<String> kind = const Value.absent(),
-            Value<String> path = const Value.absent(),
-            Value<String?> detail = const Value.absent(),
-            Value<DateTime> createdAt = const Value.absent(),
-          }) => FindingsCompanion(id: id, source: source, kind: kind, path: path, detail: detail, createdAt: createdAt),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> source = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<String> path = const Value.absent(),
+                Value<String?> detail = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<String?> archiveSha256 = const Value.absent(),
+              }) => FindingsCompanion(
+                id: id,
+                source: source,
+                kind: kind,
+                path: path,
+                detail: detail,
+                createdAt: createdAt,
+                archiveSha256: archiveSha256,
+              ),
           createCompanionCallback:
               ({
                 Value<int> id = const Value.absent(),
@@ -3870,6 +4690,7 @@ class $$FindingsTableTableManager
                 required String path,
                 Value<String?> detail = const Value.absent(),
                 required DateTime createdAt,
+                Value<String?> archiveSha256 = const Value.absent(),
               }) => FindingsCompanion.insert(
                 id: id,
                 source: source,
@@ -3877,6 +4698,7 @@ class $$FindingsTableTableManager
                 path: path,
                 detail: detail,
                 createdAt: createdAt,
+                archiveSha256: archiveSha256,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -3905,6 +4727,556 @@ typedef $$FindingsTableProcessedTableManager =
       FindingRow,
       PrefetchHooks Function()
     >;
+typedef $$ExtractedArchivesTableCreateCompanionBuilder = ExtractedArchivesCompanion Function({
+  required String sha256,
+  required int fileCount,
+  required int byteCount,
+  required int problemCount,
+  required DateTime extractedAt,
+  Value<int> rowid,
+});
+typedef $$ExtractedArchivesTableUpdateCompanionBuilder = ExtractedArchivesCompanion Function({
+  Value<String> sha256,
+  Value<int> fileCount,
+  Value<int> byteCount,
+  Value<int> problemCount,
+  Value<DateTime> extractedAt,
+  Value<int> rowid,
+});
+
+final class $$ExtractedArchivesTableReferences
+    extends BaseReferences<_$WorkspaceDatabase, $ExtractedArchivesTable, ExtractedArchiveRow> {
+  $$ExtractedArchivesTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static MultiTypedResultKey<$ExtractedEntriesTable, List<ExtractedEntryRow>> _extractedEntriesRefsTable(
+    _$WorkspaceDatabase db,
+  ) => MultiTypedResultKey.fromTable(
+    db.extractedEntries,
+    aliasName: 'extracted_archives__sha256__extracted_entries__archive_sha256',
+  );
+
+  $$ExtractedEntriesTableProcessedTableManager get extractedEntriesRefs {
+    final manager = $$ExtractedEntriesTableTableManager(
+      $_db,
+      $_db.extractedEntries,
+    ).filter((f) => f.archiveSha256.sha256.sqlEquals($_itemColumn<String>('sha256')!));
+
+    final cache = $_typedResult.readTableOrNull(_extractedEntriesRefsTable($_db));
+    return ProcessedTableManager(manager.$state.copyWith(prefetchedData: cache));
+  }
+}
+
+class $$ExtractedArchivesTableFilterComposer extends Composer<_$WorkspaceDatabase, $ExtractedArchivesTable> {
+  $$ExtractedArchivesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get sha256 =>
+      $composableBuilder(column: $table.sha256, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get fileCount =>
+      $composableBuilder(column: $table.fileCount, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get byteCount =>
+      $composableBuilder(column: $table.byteCount, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get problemCount =>
+      $composableBuilder(column: $table.problemCount, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get extractedAt =>
+      $composableBuilder(column: $table.extractedAt, builder: (column) => ColumnFilters(column));
+
+  Expression<bool> extractedEntriesRefs(Expression<bool> Function($$ExtractedEntriesTableFilterComposer f) f) {
+    final $$ExtractedEntriesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sha256,
+      referencedTable: $db.extractedEntries,
+      getReferencedColumn: (t) => t.archiveSha256,
+      builder: (joinBuilder, {$addJoinBuilderToRootComposer, $removeJoinBuilderFromRootComposer}) =>
+          $$ExtractedEntriesTableFilterComposer(
+            $db: $db,
+            $table: $db.extractedEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$ExtractedArchivesTableOrderingComposer extends Composer<_$WorkspaceDatabase, $ExtractedArchivesTable> {
+  $$ExtractedArchivesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get sha256 =>
+      $composableBuilder(column: $table.sha256, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get fileCount =>
+      $composableBuilder(column: $table.fileCount, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get byteCount =>
+      $composableBuilder(column: $table.byteCount, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get problemCount =>
+      $composableBuilder(column: $table.problemCount, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get extractedAt =>
+      $composableBuilder(column: $table.extractedAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$ExtractedArchivesTableAnnotationComposer extends Composer<_$WorkspaceDatabase, $ExtractedArchivesTable> {
+  $$ExtractedArchivesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get sha256 => $composableBuilder(column: $table.sha256, builder: (column) => column);
+
+  GeneratedColumn<int> get fileCount => $composableBuilder(column: $table.fileCount, builder: (column) => column);
+
+  GeneratedColumn<int> get byteCount => $composableBuilder(column: $table.byteCount, builder: (column) => column);
+
+  GeneratedColumn<int> get problemCount => $composableBuilder(column: $table.problemCount, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get extractedAt =>
+      $composableBuilder(column: $table.extractedAt, builder: (column) => column);
+
+  Expression<T> extractedEntriesRefs<T extends Object>(
+    Expression<T> Function($$ExtractedEntriesTableAnnotationComposer a) f,
+  ) {
+    final $$ExtractedEntriesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sha256,
+      referencedTable: $db.extractedEntries,
+      getReferencedColumn: (t) => t.archiveSha256,
+      builder: (joinBuilder, {$addJoinBuilderToRootComposer, $removeJoinBuilderFromRootComposer}) =>
+          $$ExtractedEntriesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.extractedEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$ExtractedArchivesTableTableManager
+    extends
+        RootTableManager<
+          _$WorkspaceDatabase,
+          $ExtractedArchivesTable,
+          ExtractedArchiveRow,
+          $$ExtractedArchivesTableFilterComposer,
+          $$ExtractedArchivesTableOrderingComposer,
+          $$ExtractedArchivesTableAnnotationComposer,
+          $$ExtractedArchivesTableCreateCompanionBuilder,
+          $$ExtractedArchivesTableUpdateCompanionBuilder,
+          (ExtractedArchiveRow, $$ExtractedArchivesTableReferences),
+          ExtractedArchiveRow,
+          PrefetchHooks Function({bool extractedEntriesRefs})
+        > {
+  $$ExtractedArchivesTableTableManager(_$WorkspaceDatabase db, $ExtractedArchivesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () => $$ExtractedArchivesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () => $$ExtractedArchivesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () => $$ExtractedArchivesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> sha256 = const Value.absent(),
+                Value<int> fileCount = const Value.absent(),
+                Value<int> byteCount = const Value.absent(),
+                Value<int> problemCount = const Value.absent(),
+                Value<DateTime> extractedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ExtractedArchivesCompanion(
+                sha256: sha256,
+                fileCount: fileCount,
+                byteCount: byteCount,
+                problemCount: problemCount,
+                extractedAt: extractedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String sha256,
+                required int fileCount,
+                required int byteCount,
+                required int problemCount,
+                required DateTime extractedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => ExtractedArchivesCompanion.insert(
+                sha256: sha256,
+                fileCount: fileCount,
+                byteCount: byteCount,
+                problemCount: problemCount,
+                extractedAt: extractedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ExtractedArchivesTable, ExtractedArchiveRow>(table),
+                  $$ExtractedArchivesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({extractedEntriesRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [if (extractedEntriesRefs) db.extractedEntries],
+              addJoins: null,
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (extractedEntriesRefs)
+                    await $_getPrefetchedDataByColumns<
+                      ExtractedArchiveRow,
+                      $ExtractedArchivesTable,
+                      ExtractedEntryRow,
+                      $ExtractedEntriesTable
+                    >(
+                      currentTable: table,
+                      referencedTable: $$ExtractedArchivesTableReferences._extractedEntriesRefsTable(db),
+                      managerFromTypedResult: (p0) =>
+                          $$ExtractedArchivesTableReferences(db, table, p0).extractedEntriesRefs,
+                      currentColumn: 'sha256',
+                      referencedColumn: 'archive_sha256',
+                      typedResults: items,
+                    ),
+                ];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$ExtractedArchivesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$WorkspaceDatabase,
+      $ExtractedArchivesTable,
+      ExtractedArchiveRow,
+      $$ExtractedArchivesTableFilterComposer,
+      $$ExtractedArchivesTableOrderingComposer,
+      $$ExtractedArchivesTableAnnotationComposer,
+      $$ExtractedArchivesTableCreateCompanionBuilder,
+      $$ExtractedArchivesTableUpdateCompanionBuilder,
+      (ExtractedArchiveRow, $$ExtractedArchivesTableReferences),
+      ExtractedArchiveRow,
+      PrefetchHooks Function({bool extractedEntriesRefs})
+    >;
+typedef $$ExtractedEntriesTableCreateCompanionBuilder = ExtractedEntriesCompanion Function({
+  Value<int> id,
+  required String archiveSha256,
+  required String name,
+  Value<String?> diskPath,
+  required bool isDirectory,
+  required int size,
+  required int crc32,
+  required bool verified,
+});
+typedef $$ExtractedEntriesTableUpdateCompanionBuilder = ExtractedEntriesCompanion Function({
+  Value<int> id,
+  Value<String> archiveSha256,
+  Value<String> name,
+  Value<String?> diskPath,
+  Value<bool> isDirectory,
+  Value<int> size,
+  Value<int> crc32,
+  Value<bool> verified,
+});
+
+final class $$ExtractedEntriesTableReferences
+    extends BaseReferences<_$WorkspaceDatabase, $ExtractedEntriesTable, ExtractedEntryRow> {
+  $$ExtractedEntriesTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $ExtractedArchivesTable _archiveSha256Table(_$WorkspaceDatabase db) =>
+      db.extractedArchives.createAlias('extracted_entries__archive_sha256__extracted_archives__sha256');
+
+  $$ExtractedArchivesTableProcessedTableManager get archiveSha256 {
+    final $_column = $_itemColumn<String>('archive_sha256')!;
+
+    final manager = $$ExtractedArchivesTableTableManager(
+      $_db,
+      $_db.extractedArchives,
+    ).filter((f) => f.sha256.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_archiveSha256Table($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(manager.$state.copyWith(prefetchedData: [item]));
+  }
+}
+
+class $$ExtractedEntriesTableFilterComposer extends Composer<_$WorkspaceDatabase, $ExtractedEntriesTable> {
+  $$ExtractedEntriesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get name => $composableBuilder(column: $table.name, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get diskPath =>
+      $composableBuilder(column: $table.diskPath, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get isDirectory =>
+      $composableBuilder(column: $table.isDirectory, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get size => $composableBuilder(column: $table.size, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get crc32 => $composableBuilder(column: $table.crc32, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get verified =>
+      $composableBuilder(column: $table.verified, builder: (column) => ColumnFilters(column));
+
+  $$ExtractedArchivesTableFilterComposer get archiveSha256 {
+    final $$ExtractedArchivesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.archiveSha256,
+      referencedTable: $db.extractedArchives,
+      getReferencedColumn: (t) => t.sha256,
+      builder: (joinBuilder, {$addJoinBuilderToRootComposer, $removeJoinBuilderFromRootComposer}) =>
+          $$ExtractedArchivesTableFilterComposer(
+            $db: $db,
+            $table: $db.extractedArchives,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ExtractedEntriesTableOrderingComposer extends Composer<_$WorkspaceDatabase, $ExtractedEntriesTable> {
+  $$ExtractedEntriesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get diskPath =>
+      $composableBuilder(column: $table.diskPath, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get isDirectory =>
+      $composableBuilder(column: $table.isDirectory, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get size =>
+      $composableBuilder(column: $table.size, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get crc32 =>
+      $composableBuilder(column: $table.crc32, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get verified =>
+      $composableBuilder(column: $table.verified, builder: (column) => ColumnOrderings(column));
+
+  $$ExtractedArchivesTableOrderingComposer get archiveSha256 {
+    final $$ExtractedArchivesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.archiveSha256,
+      referencedTable: $db.extractedArchives,
+      getReferencedColumn: (t) => t.sha256,
+      builder: (joinBuilder, {$addJoinBuilderToRootComposer, $removeJoinBuilderFromRootComposer}) =>
+          $$ExtractedArchivesTableOrderingComposer(
+            $db: $db,
+            $table: $db.extractedArchives,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ExtractedEntriesTableAnnotationComposer extends Composer<_$WorkspaceDatabase, $ExtractedEntriesTable> {
+  $$ExtractedEntriesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id => $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name => $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get diskPath => $composableBuilder(column: $table.diskPath, builder: (column) => column);
+
+  GeneratedColumn<bool> get isDirectory => $composableBuilder(column: $table.isDirectory, builder: (column) => column);
+
+  GeneratedColumn<int> get size => $composableBuilder(column: $table.size, builder: (column) => column);
+
+  GeneratedColumn<int> get crc32 => $composableBuilder(column: $table.crc32, builder: (column) => column);
+
+  GeneratedColumn<bool> get verified => $composableBuilder(column: $table.verified, builder: (column) => column);
+
+  $$ExtractedArchivesTableAnnotationComposer get archiveSha256 {
+    final $$ExtractedArchivesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.archiveSha256,
+      referencedTable: $db.extractedArchives,
+      getReferencedColumn: (t) => t.sha256,
+      builder: (joinBuilder, {$addJoinBuilderToRootComposer, $removeJoinBuilderFromRootComposer}) =>
+          $$ExtractedArchivesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.extractedArchives,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ExtractedEntriesTableTableManager
+    extends
+        RootTableManager<
+          _$WorkspaceDatabase,
+          $ExtractedEntriesTable,
+          ExtractedEntryRow,
+          $$ExtractedEntriesTableFilterComposer,
+          $$ExtractedEntriesTableOrderingComposer,
+          $$ExtractedEntriesTableAnnotationComposer,
+          $$ExtractedEntriesTableCreateCompanionBuilder,
+          $$ExtractedEntriesTableUpdateCompanionBuilder,
+          (ExtractedEntryRow, $$ExtractedEntriesTableReferences),
+          ExtractedEntryRow,
+          PrefetchHooks Function({bool archiveSha256})
+        > {
+  $$ExtractedEntriesTableTableManager(_$WorkspaceDatabase db, $ExtractedEntriesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () => $$ExtractedEntriesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () => $$ExtractedEntriesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () => $$ExtractedEntriesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> archiveSha256 = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String?> diskPath = const Value.absent(),
+                Value<bool> isDirectory = const Value.absent(),
+                Value<int> size = const Value.absent(),
+                Value<int> crc32 = const Value.absent(),
+                Value<bool> verified = const Value.absent(),
+              }) => ExtractedEntriesCompanion(
+                id: id,
+                archiveSha256: archiveSha256,
+                name: name,
+                diskPath: diskPath,
+                isDirectory: isDirectory,
+                size: size,
+                crc32: crc32,
+                verified: verified,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String archiveSha256,
+                required String name,
+                Value<String?> diskPath = const Value.absent(),
+                required bool isDirectory,
+                required int size,
+                required int crc32,
+                required bool verified,
+              }) => ExtractedEntriesCompanion.insert(
+                id: id,
+                archiveSha256: archiveSha256,
+                name: name,
+                diskPath: diskPath,
+                isDirectory: isDirectory,
+                size: size,
+                crc32: crc32,
+                verified: verified,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ExtractedEntriesTable, ExtractedEntryRow>(table),
+                  $$ExtractedEntriesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({archiveSha256 = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (archiveSha256) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.archiveSha256,
+                        referencedTable: $$ExtractedEntriesTableReferences._archiveSha256Table(db),
+                        referencedColumn: $$ExtractedEntriesTableReferences._archiveSha256Table(db).sha256,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$ExtractedEntriesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$WorkspaceDatabase,
+      $ExtractedEntriesTable,
+      ExtractedEntryRow,
+      $$ExtractedEntriesTableFilterComposer,
+      $$ExtractedEntriesTableOrderingComposer,
+      $$ExtractedEntriesTableAnnotationComposer,
+      $$ExtractedEntriesTableCreateCompanionBuilder,
+      $$ExtractedEntriesTableUpdateCompanionBuilder,
+      (ExtractedEntryRow, $$ExtractedEntriesTableReferences),
+      ExtractedEntryRow,
+      PrefetchHooks Function({bool archiveSha256})
+    >;
 
 class $WorkspaceDatabaseManager {
   final _$WorkspaceDatabase _db;
@@ -3918,4 +5290,8 @@ class $WorkspaceDatabaseManager {
       $$ArchiveLocationsTableTableManager(_db, _db.archiveLocations);
   $$LooseClassesTableTableManager get looseClasses => $$LooseClassesTableTableManager(_db, _db.looseClasses);
   $$FindingsTableTableManager get findings => $$FindingsTableTableManager(_db, _db.findings);
+  $$ExtractedArchivesTableTableManager get extractedArchives =>
+      $$ExtractedArchivesTableTableManager(_db, _db.extractedArchives);
+  $$ExtractedEntriesTableTableManager get extractedEntries =>
+      $$ExtractedEntriesTableTableManager(_db, _db.extractedEntries);
 }

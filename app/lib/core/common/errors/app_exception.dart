@@ -40,6 +40,24 @@ final class NestingTooDeep extends AppException {
   final int maxDepth;
 }
 
+/// An extracted entry's CRC32 or size differs from what its archive declares (the bytes are kept as read).
+final class ChecksumMismatch extends AppException {
+  const ChecksumMismatch({required this.entryPath, super.cause, super.stackTrace});
+  final String entryPath;
+}
+
+/// An archive's content changed since the scan (different SHA-256); it needs a rescan.
+final class ArchiveChanged extends AppException {
+  const ArchiveChanged({required this.archivePath, super.cause, super.stackTrace});
+  final String archivePath;
+}
+
+/// An entry could not be written into the workspace.
+final class EntryWriteFailed extends AppException {
+  const EntryWriteFailed({required this.entryPath, super.cause, super.stackTrace});
+  final String entryPath;
+}
+
 /// No usable Java runtime was found.
 final class JavaNotFound extends AppException {
   const JavaNotFound({super.cause, super.stackTrace});

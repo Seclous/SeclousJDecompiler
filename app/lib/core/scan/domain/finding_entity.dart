@@ -16,11 +16,12 @@ final class FindingEntity {
 
   const FindingEntity({required this.problem, required this.path, required this.createdAt, this.detail});
 
-  /// Skipped entries/archives are warnings (the rest of the archive was scanned); unreadable data is an error.
+  /// Skipped entries/archives are warnings (the rest of the archive was scanned), as is an archive that
+  /// changed since the scan (a rescan fixes it); unreadable or wrong data is an error.
   FindingSeverity get severity => severityOf(problem);
 
   static FindingSeverity severityOf(AppException problem) => switch (problem) {
-    PathTraversalRejected() || NestingTooDeep() => FindingSeverity.warning,
+    PathTraversalRejected() || NestingTooDeep() || ArchiveChanged() => FindingSeverity.warning,
     _ => FindingSeverity.error,
   };
 }

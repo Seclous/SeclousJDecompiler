@@ -211,6 +211,10 @@ final class ScanService {
           mode: InsertMode.insertOrReplace,
         );
       });
+      // Findings of other jobs tied to archives that are gone now (e.g. extraction problems).
+      await database.customStatement(
+        'DELETE FROM findings WHERE archive_sha256 IS NOT NULL AND archive_sha256 NOT IN (SELECT sha256 FROM archives)',
+      );
     });
   }
 

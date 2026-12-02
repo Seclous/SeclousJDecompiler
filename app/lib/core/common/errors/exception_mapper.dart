@@ -29,6 +29,10 @@ abstract final class ExceptionMapper {
     };
   }
 
+  /// `true` if [e] means the disk is full (for services that must abort instead of recording a finding).
+  static bool isDiskFull(FileSystemException e, [bool? isWindows]) =>
+      ((isWindows ?? Platform.isWindows) ? _winDiskFull : _posixDiskFull).contains(e.osError?.errorCode);
+
   static AppException _mapSqlite(SqliteException e, StackTrace? stackTrace) {
     // The primary result code is the low byte of the extended code.
     if (e.extendedResultCode & 0xff == _sqliteFull) return StorageFull(cause: e, stackTrace: stackTrace);

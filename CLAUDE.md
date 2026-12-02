@@ -6,7 +6,8 @@ Java archives (jar/war/ear/zip/jmod/…), losing as little original information 
 > **Status:** Scaffolded (theming, l10n EN/DE, settings feature, centralized exception handling, tests) + main-window **dashboard frame**
 > + **workspace feature (F10)**: create/open/close/switch, inputs, recent list, lock, SQLite DB (drift)
 > + **scan feature (F1)**: isolate scanner, own ZIP reader, inventory in DB schema v2, overview with job/stats/chart/lists. Tabs other than the overview are placeholders.
-> No extract/inspect/decompile/… yet.
+> + **extraction feature (F2)**: incremental isolate job → `<ws>/extracted/<sha256>/`, portable escaped names, CRC32 verify, DB schema v3, overview *Extract* button + job/status cards.
+> No inspect/decompile/… yet.
 > Before architectural work, read `docs/arc42/README.md` (especially §5 building blocks, §8 crosscutting concepts).
 
 ## Self-maintenance rules (read first)
@@ -93,6 +94,16 @@ Java archives (jar/war/ear/zip/jmod/…), losing as little original information 
 | 2026-12-02 | `StatusTheme` theme extension (success/warning/danger/chartBar); light warning `#B26A00` (amber has 2.0:1 on white), dark chart bar `#7D93B5` (mockup `#5A6E8F` only 2.8:1) | WCAG 1.4.11 ≥ 3:1 for icons/marks |
 | 2026-12-02 | docs: feature list F1 → done, F10.1 done; arc42 §5.3 `tmp/` folder, §5.2 `jobs` deferred until a second job | User approval |
 | 2026-12-02 | `crypto` added as a direct dependency (SHA-256; Dart team package, no network). Riverpod 3 auto-retries failed providers → test fakes that must keep failing use a persistent flag (`FakeScanRepo.failSummary`) | — |
+| 2026-12-02 | Extraction (F2) is an **explicit** job (*Extract* on the overview), not automatic after a scan; **incremental**: only archives whose SHA-256 isn't extracted yet are written, so reruns/rescans only add what's new; results stored **per archive** as it finishes (cancel keeps finished ones). Scan and extraction never run at the same time (UI disables, `ExtractionJobNotifier` refuses while scanning) | R2 (AV/disk cost) argues against implicit writes; rescans must not redo 1M files |
+| 2026-12-02 | Extracted folder = `<ws>/extracted/<sha256>/` (not `<archive-id>`: ids are reassigned by every rescan). Nested archives are read from their parent's **extracted** file (parents first, by depth) — no temp copies. Folders not in `extracted_archives` are deleted at the start of a run; source SHA-256 is re-checked (changed → `archiveChanged` finding, archive stays pending) | Stable across rescans; dedup for free |
+| 2026-12-02 | On-disk escaping (`services/extraction/DiskNameAllocator`): percent-encode `<>:"\|?*\\`, controls, `%`; `%2E`/`%20` for trailing dot/space and `.`/`..` segments; `%_` empty segment; first letter of Windows device names (`%43ON.class`); case-insensitive collisions + file/dir clashes + duplicates → `%~N` before the extension, dirs differing only in case share the first spelling; segments > 240 UTF-8 bytes → prefix + `%#<crc32-hex>` + ext. Same result on every OS. `extracted_entries.disk_path` is NULL when equal to the name | Portable workspaces (QS2/QS3); mapping in DB is the source of truth |
+| 2026-12-02 | `\\?\` prefix via `LongPath.of` on **every** extraction path on Windows (Dart writes long paths natively but listing/recursive delete fail) | Verified on this machine |
+| 2026-12-02 | Zip-slip, encrypted and unsupported entries are **skipped** during extraction (scan already reported them) but counted in `problem_count`; CRC/size mismatch keeps the bytes as read (`verified = false`) + `checksumMismatch` finding; write failure → `writeFailed`; disk full aborts the run (`ExceptionMapper.isDiskFull`) | Fidelity: never "fix" bytes; no duplicate findings |
+| 2026-12-02 | DB schema **v3**: `extracted_archives` (PK sha256: file/byte/problem counts, time), `extracted_entries` (name, disk_path, is_directory, size, crc32, verified; index (archive_sha256, name)), `findings.archive_sha256` (extraction findings replaced per archive; findings of archives no longer in the inventory deleted by rescan/extraction) | F2.3 mapping; survives rescans |
+| 2026-12-02 | Finding kinds moved to shared `services/workspace/finding_kind_in.dart` (`FindingKindIn`, re-exported by `scan_in.dart`); new kinds checksumMismatch/archiveChanged/writeFailed → new `AppException`s `ChecksumMismatch`, `ArchiveChanged` (warning), `EntryWriteFailed` | Findings table is shared by all jobs |
+| 2026-12-02 | Generic isolate plumbing `services/jobs/runIsolateJob` (cooperative cancel + 2 s kill, messages, original error object rethrown) used by scan + extraction runners. **Isolate bodies must be built in a static function** (a closure in the caller captures its non-sendable callbacks). Job ViewModels stay per feature. UI: generic `JobCard` (keys `<job>` / `<job>.cancel`) | arc42 §5.2 "extract `jobs` once a second job exists" |
+| 2026-12-02 | docs: feature list F2 → in progress (F2.1–F2.3 done, F2.4 open until tree/export); arc42 §5.3 `extracted/<sha256>/`, §5.2 `jobs` = `services/jobs` runner, §8.1 new extraction exceptions | User approval |
+| 2026-12-02 | Overview header on windows < 760 px: *Add inputs* / *Extract* collapse to icon buttons (label in tooltip). Riverpod 3 pauses un-listened providers → tests of providers that depend on other providers must `container.listen` them | Narrow-window overflow; test pitfall |
 
 ## Repository layout
 
@@ -100,16 +111,18 @@ Java archives (jar/war/ear/zip/jmod/…), losing as little original information 
 app/                Flutter app, package `seclous_jdecompiler` (Flutter 3.50.1 pinned in app/.fvmrc)
   lib/config/       theme.dart (AppTheme, CodeTheme), constants.dart (AppColors, Styling, Spacing), routes.dart
   lib/core/common/  errors/ (AppException, ExceptionMapper, guardExceptions, ErrorReporter, global handlers)
-  lib/core/<feat>/  domain/ data/ state/        (existing: settings, workspace, scan)
+  lib/core/<feat>/  domain/ data/ state/        (existing: settings, workspace, scan, extraction)
   lib/presentation/ common/ (errors, format/formatters, l10n, pickers/path_picker, widgets/empty_state_view) + one folder per screen
                     (dashboard, settings, workspace = create dialog)
   lib/services/     storage/ (SharedPreferences client + KeyValueStoreService),
-                    workspace/ (drift WorkspaceDatabase + .g.dart, WorkspaceStoreService, *In models),
-                    zip/ (ByteSource, ZipReader, ZipFormatException/ZipUnsupportedException),
-                    scan/ (ArchiveScanner, ScanIsolateRunner, ScanService = run + store + summary queries, *In models)
+                    workspace/ (drift WorkspaceDatabase + .g.dart, WorkspaceStoreService, FindingKindIn, *In models),
+                    zip/ (ByteSource, ZipReader, Crc32, ZipFormatException/ZipUnsupportedException),
+                    jobs/ (runIsolateJob: generic background-isolate runner),
+                    scan/ (ArchiveScanner, ScanIsolateRunner, ScanService = run + store + summary queries, *In models),
+                    extraction/ (ArchiveExtractor, DiskNameAllocator, LongPath, ExtractionIsolateRunner, ExtractionService)
   lib/l10n/         app_en.arb (template), app_de.arb, generated/ (gen-l10n output, committed)
-  test/             mirrors lib/; helpers/ (pump_app.dart `pumpScreen(..., routes:)`, FakeWorkspaceRepo, FakeScanRepo, FakePathPicker,
-                    zip_builder.dart = independent ZIP writer for fixtures); services/scan/scan_fixtures.dart builds the scan input tree;
+  test/             mirrors lib/; helpers/ (pump_app.dart `pumpScreen(..., routes:)`, FakeWorkspaceRepo, FakeScanRepo, FakeExtractionRepo,
+                    FakePathPicker, zip_builder.dart = independent ZIP writer for fixtures, `crc:` override for corrupt entries); services/scan/scan_fixtures.dart builds the scan input tree;
                     architecture/ + l10n/ rule tests; services tests use real temp dirs + real SQLite
   tool/             check_coverage.dart (skips *.g.dart)
   build.yaml        drift options

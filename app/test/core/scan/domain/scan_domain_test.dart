@@ -52,6 +52,8 @@ void main() {
     expect(FindingEntity.severityOf(const NestingTooDeep(archivePath: 'x', maxDepth: 10)), FindingSeverity.warning);
     expect(FindingEntity.severityOf(const ArchiveCorrupt(archivePath: 'x')), FindingSeverity.error);
     expect(FindingEntity.severityOf(const PermissionDenied(path: 'x')), FindingSeverity.error);
+    expect(FindingEntity.severityOf(const ArchiveChanged(archivePath: 'x')), FindingSeverity.warning);
+    expect(FindingEntity.severityOf(const ChecksumMismatch(entryPath: 'x')), FindingSeverity.error);
   });
 
   test('ScanSummaryEntity totals', () {

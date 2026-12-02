@@ -62,6 +62,9 @@ void main() {
     expect(ScanRepoImpl.problemOf('nestingTooDeep', 'a'), isA<NestingTooDeep>());
     expect(ScanRepoImpl.problemOf('permissionDenied', 'a'), isA<PermissionDenied>());
     expect(ScanRepoImpl.problemOf('inputNotFound', 'a'), isA<InputNotFound>());
+    expect(ScanRepoImpl.problemOf('checksumMismatch', 'a'), isA<ChecksumMismatch>());
+    expect(ScanRepoImpl.problemOf('archiveChanged', 'a'), isA<ArchiveChanged>());
+    expect(ScanRepoImpl.problemOf('writeFailed', 'a'), isA<EntryWriteFailed>());
     expect(ScanRepoImpl.problemOf('fromTheFuture', 'a'), isA<Unexpected>());
   });
 }

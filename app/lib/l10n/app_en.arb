@@ -116,6 +116,49 @@
   "scanNotScannedMessage": "Scan the inputs to find archives, nested archives and classes. Inputs are only read, never changed.",
   "@scanNotScannedMessage": { "description": "Explanation on the overview before the first scan." },
 
+  "extractStart": "Extract",
+  "@extractStart": { "description": "Button: extract the scanned archives that are not extracted yet into the workspace." },
+  "extractNotScanned": "Scan the inputs before extracting.",
+  "@extractNotScanned": { "description": "Tooltip of the disabled extract button before the first scan." },
+  "extractAllDone": "All archives are extracted.",
+  "@extractAllDone": { "description": "Tooltip of the disabled extract button when nothing is left to extract." },
+  "extractJobTitle": "Extraction",
+  "@extractJobTitle": { "description": "Title of the running extraction job card." },
+  "extractProgress": "{done} / {total} archives · {files} files · {size} · {elapsed}",
+  "@extractProgress": {
+    "description": "Progress of a running extraction. All values are preformatted.",
+    "placeholders": {
+      "done": { "type": "String" },
+      "total": { "type": "String" },
+      "files": { "type": "String" },
+      "size": { "type": "String" },
+      "elapsed": { "type": "String" }
+    }
+  },
+  "extractCancelled": "The extraction was cancelled. Archives extracted so far are kept.",
+  "@extractCancelled": { "description": "SnackBar after an extraction was cancelled." },
+  "extractionCardTitle": "Extraction",
+  "@extractionCardTitle": { "description": "Title of the overview card that shows how much of the inventory is extracted." },
+  "extractionNoneMessage": "Extract the archives to look inside them. Every entry is written byte for byte into the workspace and verified with CRC32; the inputs are never changed.",
+  "@extractionNoneMessage": { "description": "Overview extraction card before anything was extracted." },
+  "extractionStatus": "{extracted} of {total} unique archives extracted",
+  "@extractionStatus": {
+    "description": "Overview extraction card: number of extracted archives. Values are preformatted.",
+    "placeholders": { "extracted": { "type": "String" }, "total": { "type": "String" } }
+  },
+  "extractionFiles": "{files} files · {size}",
+  "@extractionFiles": {
+    "description": "Overview extraction card: number and total size of the written files. Values are preformatted.",
+    "placeholders": { "files": { "type": "String" }, "size": { "type": "String" } }
+  },
+  "extractionProblems": "{count, plural, =1{1 entry was skipped or failed verification (see findings)} other{{count} entries were skipped or failed verification (see findings)}}",
+  "@extractionProblems": {
+    "description": "Overview extraction card: entries not extracted or with a checksum mismatch.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "extractionFolder": "Folder",
+  "@extractionFolder": { "description": "Label before the path of the folder that holds the extracted archives." },
+
   "overviewLastScan": "{count, plural, =0{No inputs} =1{1 input} other{{count} inputs}} · last scan {date}",
   "@overviewLastScan": {
     "description": "Subtitle of the overview header after a scan: number of inputs and time of the last scan.",
@@ -232,6 +275,21 @@
   "@errorNestingTooDeep": {
     "description": "Error: nesting depth limit exceeded.",
     "placeholders": { "path": { "type": "String" }, "maxDepth": { "type": "int" } }
+  },
+  "errorChecksumMismatch": "{path} does not match its checksum. It was extracted exactly as stored, but the archive is probably damaged.",
+  "@errorChecksumMismatch": {
+    "description": "Error/finding: an extracted entry's CRC32 or size differs from the value declared in its archive.",
+    "placeholders": { "path": { "type": "String" } }
+  },
+  "errorArchiveChanged": "{path} has changed since the last scan and was not extracted. Rescan to pick up the new content.",
+  "@errorArchiveChanged": {
+    "description": "Error/finding: an archive file no longer matches the SHA-256 recorded by the scan (or was removed).",
+    "placeholders": { "path": { "type": "String" } }
+  },
+  "errorEntryWriteFailed": "{path} could not be written to the workspace.",
+  "@errorEntryWriteFailed": {
+    "description": "Error/finding: an archive entry could not be written to disk during extraction.",
+    "placeholders": { "path": { "type": "String" } }
   },
   "errorJavaNotFound": "No Java runtime found. Decompiling requires Java 17 or newer.",
   "@errorJavaNotFound": { "description": "Error: no Java found." },

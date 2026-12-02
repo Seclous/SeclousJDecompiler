@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:seclous_jdecompiler/config/routes.dart';
 import 'package:seclous_jdecompiler/core/common/errors/app_exception.dart';
+import 'package:seclous_jdecompiler/core/extraction/data/extraction_repo_impl.dart';
+import 'package:seclous_jdecompiler/core/extraction/domain/extraction_summary_entity.dart';
 import 'package:seclous_jdecompiler/core/scan/data/scan_repo_impl.dart';
 import 'package:seclous_jdecompiler/core/workspace/data/workspace_repo_impl.dart';
 import 'package:seclous_jdecompiler/core/workspace/domain/recent_workspace_entity.dart';
@@ -14,6 +16,7 @@ import 'package:seclous_jdecompiler/presentation/dashboard/dashboard_screen.dart
 import 'package:seclous_jdecompiler/presentation/dashboard/dashboard_tab.dart';
 import 'package:seclous_jdecompiler/presentation/settings/settings_screen.dart';
 
+import '../../helpers/fake_extraction_repo.dart';
 import '../../helpers/fake_path_picker.dart';
 import '../../helpers/fake_scan_repo.dart';
 import '../../helpers/fake_workspace_repo.dart';
@@ -34,11 +37,13 @@ void main() {
   late FakeWorkspaceRepo repo;
   late FakePathPicker picker;
   late FakeScanRepo scanRepo;
+  late FakeExtractionRepo extractionRepo;
 
   setUp(() {
     repo = FakeWorkspaceRepo(workspaces: {_wsPath: _acme()});
     picker = FakePathPicker();
     scanRepo = FakeScanRepo();
+    extractionRepo = FakeExtractionRepo();
   });
 
   Future<void> pumpDashboard(
@@ -57,6 +62,7 @@ void main() {
         workspaceRepoProvider.overrideWithValue(repo),
         pathPickerProvider.overrideWithValue(picker),
         scanRepoProvider.overrideWithValue(scanRepo),
+        extractionRepoProvider.overrideWithValue(extractionRepo),
       ],
       themeMode: themeMode,
       locale: locale ?? const Locale('en'),
@@ -420,6 +426,114 @@ void main() {
 
       expect(tester.widget<FilledButton>(find.byKey(const Key('scan.start'))).onPressed, isNull);
       expect(find.byTooltip('Add inputs to scan.'), findsOneWidget);
+    });
+  });
+
+  group('extraction', () {
+    VoidCallback? extractPressed(WidgetTester tester) =>
+        tester.widget<OutlinedButton>(find.byKey(const Key('extract.start'))).onPressed;
+
+    for (final themeMode in [ThemeMode.light, ThemeMode.dark]) {
+      for (final locale in const [Locale('en'), Locale('de')]) {
+        testWidgets('renders the extraction state in ${themeMode.name} / ${locale.languageCode}', (tester) async {
+          scanRepo.summary = FakeScanRepo.scannedSummary();
+          extractionRepo.summary = FakeExtractionRepo.doneSummary;
+          await pumpDashboard(tester, themeMode: themeMode, locale: locale);
+          await openAcme(tester);
+
+          final de = locale.languageCode == 'de';
+          expect(find.byKey(const Key('overview.extraction')), findsOneWidget);
+          expect(
+            find.text(
+              de ? '1.203 von 1.203 eindeutigen Archiven entpackt' : '1,203 of 1,203 unique archives extracted',
+            ),
+            findsOneWidget,
+          );
+          expect(find.text(de ? '912.405 Dateien · 3 GB' : '912,405 files · 3 GB'), findsOneWidget);
+          expect(find.textContaining(de ? '2 Einträge wurden übersprungen' : '2 entries were skipped'), findsOneWidget);
+          expect(find.text(FakeExtractionRepo.directory), findsOneWidget);
+          expect(extractPressed(tester), isNull);
+          expect(find.byTooltip(de ? 'Alle Archive sind entpackt.' : 'All archives are extracted.'), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+
+    testWidgets('before the first scan, Extract is disabled with a reason', (tester) async {
+      extractionRepo.summary = const ExtractionSummaryEntity(directory: FakeExtractionRepo.directory);
+      await pumpDashboard(tester);
+      await openAcme(tester);
+
+      expect(extractPressed(tester), isNull);
+      expect(find.byTooltip('Scan the inputs before extracting.'), findsOneWidget);
+      expect(find.byKey(const Key('overview.extraction')), findsNothing);
+    });
+
+    testWidgets('after a scan, the card explains extraction and Extract is enabled', (tester) async {
+      scanRepo.summary = FakeScanRepo.scannedSummary();
+      await pumpDashboard(tester);
+      await openAcme(tester);
+
+      expect(find.textContaining('Extract the archives to look inside them'), findsOneWidget);
+      expect(extractPressed(tester), isNotNull);
+    });
+
+    testWidgets('a running extraction shows progress, blocks Scan and can be cancelled', (tester) async {
+      scanRepo.summary = FakeScanRepo.scannedSummary();
+      extractionRepo.release = Completer<void>();
+      await pumpDashboard(tester);
+      await openAcme(tester);
+
+      await tester.tap(find.byKey(const Key('extract.start')));
+      await tester.pump();
+
+      expect(find.byKey(const Key('extractionJob')), findsOneWidget);
+      expect(find.textContaining('2 / 8 archives · 1,500 files · 3 MB'), findsOneWidget);
+      expect(find.text('/data/app.ear!/lib/core.jar'), findsOneWidget);
+      expect(find.byKey(const Key('overview.extraction')), findsNothing);
+      expect(extractPressed(tester), isNull);
+      expect(tester.widget<FilledButton>(find.byKey(const Key('scan.start'))).onPressed, isNull);
+      expect(tester.widget<OutlinedButton>(find.byKey(const Key('workspace.addInputs'))).onPressed, isNull);
+
+      await tester.tap(find.byKey(const Key('extractionJob.cancel')));
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.byKey(const Key('extractionJob')), findsNothing);
+      expect(find.text('The extraction was cancelled. Archives extracted so far are kept.'), findsOneWidget);
+    });
+
+    testWidgets('a finished extraction updates the card', (tester) async {
+      scanRepo.summary = FakeScanRepo.scannedSummary();
+      await pumpDashboard(tester);
+      await openAcme(tester);
+
+      await tapAndSettle(tester, find.byKey(const Key('extract.start')));
+
+      expect(extractionRepo.calls, contains('extract'));
+      expect(find.text('1,203 of 1,203 unique archives extracted'), findsOneWidget);
+      expect(extractPressed(tester), isNull);
+    });
+
+    testWidgets('a failing extraction is shown as a SnackBar', (tester) async {
+      scanRepo.summary = FakeScanRepo.scannedSummary();
+      await pumpDashboard(tester);
+      await openAcme(tester);
+
+      extractionRepo.failNext = const StorageFull();
+      await tapAndSettle(tester, find.byKey(const Key('extract.start')));
+
+      expect(find.text('There is not enough free disk space.'), findsOneWidget);
+    });
+
+    testWidgets('the extraction card fits a narrow window', (tester) async {
+      scanRepo.summary = FakeScanRepo.scannedSummary();
+      extractionRepo.summary = FakeExtractionRepo.doneSummary;
+      await pumpDashboard(tester, size: const Size(640, 480));
+      await openAcme(tester);
+      await tester.drag(find.byKey(const Key('overview.scroll')), const Offset(0, -2000));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
     });
   });
 }
