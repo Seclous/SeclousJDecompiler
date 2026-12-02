@@ -48,6 +48,8 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  integration_test:
+    sdk: flutter
 
   # The "flutter_lints" package below contains a set of recommended lints to
   # encourage good coding practices. The lint set provided by the package is
@@ -69,6 +71,11 @@ flutter:
   # the material Icons class.
   uses-material-design: true
   generate: true
+
+  # Decompiler bridge (F4.6): built by tool/build_bridge.dart; the vendored libraries sit in lib/.
+  assets:
+    - assets/bridge/
+    - assets/bridge/lib/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

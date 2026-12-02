@@ -7,4 +7,7 @@ abstract interface class SettingsRepo {
 
   /// `null` means "follow the system language".
   Future<void> saveLanguageCode(String? value);
+
+  /// `null` means "detect Java automatically".
+  Future<void> saveJavaPath(String? value);
 }

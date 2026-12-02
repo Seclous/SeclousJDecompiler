@@ -11,16 +11,17 @@ import 'package:seclous_jdecompiler/l10n/generated/app_localizations.dart';
 import 'package:seclous_jdecompiler/presentation/archives/archives_route.dart';
 import 'package:seclous_jdecompiler/presentation/archives/widgets/archive_nav.dart';
 import 'package:seclous_jdecompiler/presentation/archives/widgets/entry_tree_view.dart';
+import 'package:seclous_jdecompiler/presentation/archives/widgets/source_view.dart';
 import 'package:seclous_jdecompiler/presentation/common/errors/app_error_view.dart';
 import 'package:seclous_jdecompiler/presentation/common/format/formatters.dart';
 import 'package:seclous_jdecompiler/presentation/common/l10n/l10n_extension.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/hex_view.dart';
 
-enum _ClassTab { outline, hex }
+enum _ClassTab { outline, source, hex }
 
 /// Class view inside the Archives tab (`mockups/d3-class-view.html`, F3.2): the archive's classes as
-/// a package tree, opened classes as tabs (outline · hex; source and bytecode come with the
-/// decompiler), and a side panel with class info and members.
+/// a package tree, opened classes as tabs (outline · source (F4) · hex; bytecode comes with the code
+/// viewer), and a side panel with class info and members.
 final class ClassView extends ConsumerStatefulWidget {
   final ClassViewRoute route;
   final String backLabel;
@@ -258,7 +259,7 @@ final class _SubTabs extends StatelessWidget {
         spacing: Spacing.s,
         children: [
           chip(l10n.classViewOutline, value: _ClassTab.outline),
-          chip(l10n.classViewSource, unavailable: l10n.classViewNeedsDecompiler),
+          chip(l10n.classViewSource, value: _ClassTab.source),
           chip(l10n.classViewBytecode, unavailable: l10n.classViewNeedsDecompiler),
           chip(l10n.classViewHex, value: _ClassTab.hex),
         ],
@@ -278,6 +279,8 @@ final class _ClassBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final key = (sha256: sha256, entry: entry);
     switch (tab) {
+      case _ClassTab.source:
+        return SourceView(sha256: sha256, entry: entry);
       case _ClassTab.hex:
         final state = ref.watch(entryContentProvider(key));
         return state.when(

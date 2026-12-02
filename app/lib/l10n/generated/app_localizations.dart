@@ -446,6 +446,91 @@ abstract class AppLocalizations {
   /// **'Folder'**
   String get extractionFolder;
 
+  /// Button: decompile every class that is not decompiled yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Decompile'**
+  String get decompileStart;
+
+  /// Tooltip of the disabled decompile button before the first scan.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan the inputs before decompiling.'**
+  String get decompileNotScanned;
+
+  /// Tooltip of the disabled decompile button when nothing is left to decompile.
+  ///
+  /// In en, this message translates to:
+  /// **'All archives are decompiled.'**
+  String get decompileAllDone;
+
+  /// Title of the running decompilation job card.
+  ///
+  /// In en, this message translates to:
+  /// **'Decompilation'**
+  String get decompileJobTitle;
+
+  /// Progress of a running decompilation. All values are preformatted.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} / {total} classes · {archives} / {archivesTotal} archives · {failed} failed · {elapsed}'**
+  String decompileProgress(
+    String done,
+    String total,
+    String archives,
+    String archivesTotal,
+    String failed,
+    String elapsed,
+  );
+
+  /// SnackBar after a decompilation was cancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'The decompilation was cancelled. Classes decompiled so far are kept.'**
+  String get decompileCancelled;
+
+  /// Button in the archive detail: decompile all classes of this archive.
+  ///
+  /// In en, this message translates to:
+  /// **'Decompile archive'**
+  String get decompileArchive;
+
+  /// Tooltip of a disabled decompile button while a scan or decompilation runs.
+  ///
+  /// In en, this message translates to:
+  /// **'Another job is running.'**
+  String get decompileBusy;
+
+  /// Title of the overview card that shows how much is decompiled.
+  ///
+  /// In en, this message translates to:
+  /// **'Decompilation'**
+  String get decompilationCardTitle;
+
+  /// Overview decompilation card before anything was decompiled.
+  ///
+  /// In en, this message translates to:
+  /// **'Classes are decompiled when you open them (Vineflower, CFR as fallback), or all at once with Decompile. Needs Java 17 or newer.'**
+  String get decompilationNoneMessage;
+
+  /// Overview decompilation card: archives a batch run finished. Values are preformatted.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} of {total} archives completely decompiled'**
+  String decompilationStatus(String done, String total);
+
+  /// Overview decompilation card: cached classes and how many the CFR fallback produced. Values are preformatted.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} classes cached · {fallback} via CFR'**
+  String decompilationClasses(String count, String fallback);
+
+  /// Overview decompilation card: classes both decompilers failed on.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 class could not be decompiled (see findings)} other{{count} classes could not be decompiled (see findings)}}'**
+  String decompilationFailed(int count);
+
   /// Subtitle of the overview header after a scan: number of inputs and time of the last scan.
   ///
   /// In en, this message translates to:
@@ -674,6 +759,90 @@ abstract class AppLocalizations {
   /// **'System'**
   String get settingsLanguageSystem;
 
+  /// Settings section: Java runtime used by the decompiler.
+  ///
+  /// In en, this message translates to:
+  /// **'Java for the decompiler'**
+  String get settingsJavaLabel;
+
+  /// Help text of the Java path setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Java 17 or newer. Enter a Java home, its bin folder or the java executable — or leave it empty to use JAVA_HOME, then PATH.'**
+  String get settingsJavaHelp;
+
+  /// Label of the Java path text field.
+  ///
+  /// In en, this message translates to:
+  /// **'Java path'**
+  String get settingsJavaPath;
+
+  /// Hint of the empty Java path field.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic (JAVA_HOME, then PATH)'**
+  String get settingsJavaAutomatic;
+
+  /// Button: pick the Java folder.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse…'**
+  String get settingsJavaBrowse;
+
+  /// Button: save the typed Java path.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get settingsJavaApply;
+
+  /// Button: clear the Java path and detect Java automatically.
+  ///
+  /// In en, this message translates to:
+  /// **'Detect automatically'**
+  String get settingsJavaReset;
+
+  /// Button: run the Java detection again (e.g. after installing Java).
+  ///
+  /// In en, this message translates to:
+  /// **'Detect again'**
+  String get settingsJavaRedetect;
+
+  /// Java status while the detection runs.
+  ///
+  /// In en, this message translates to:
+  /// **'Looking for Java…'**
+  String get settingsJavaDetecting;
+
+  /// Java status: detected version and where it was found.
+  ///
+  /// In en, this message translates to:
+  /// **'Java {version} ({source})'**
+  String settingsJavaFound(String version, String source);
+
+  /// Java found at the configured path.
+  ///
+  /// In en, this message translates to:
+  /// **'configured path'**
+  String get settingsJavaSourceConfigured;
+
+  /// Java found via the JAVA_HOME environment variable.
+  ///
+  /// In en, this message translates to:
+  /// **'from JAVA_HOME'**
+  String get settingsJavaSourceJavaHome;
+
+  /// Java found on the PATH.
+  ///
+  /// In en, this message translates to:
+  /// **'from PATH'**
+  String get settingsJavaSourcePath;
+
+  /// Java status note when javap is missing.
+  ///
+  /// In en, this message translates to:
+  /// **'No javap found (a JRE, not a JDK): the bytecode view will not be available.'**
+  String get settingsJavaNoJavap;
+
   /// Error: an archive could not be read.
   ///
   /// In en, this message translates to:
@@ -745,6 +914,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Decompiling {className} took longer than {seconds} seconds and was stopped.'**
   String errorDecompilerTimeout(String className, int seconds);
+
+  /// Error: the decompiler bridge process could not be started.
+  ///
+  /// In en, this message translates to:
+  /// **'The decompiler could not be started. Check the Java setting.'**
+  String get errorDecompilerUnavailable;
 
   /// Error: workspace in use.
   ///
@@ -1256,11 +1431,77 @@ abstract class AppLocalizations {
   /// **'Hex'**
   String get classViewHex;
 
-  /// Tooltip of disabled source/bytecode tabs.
+  /// Tooltip of the disabled bytecode tab.
   ///
   /// In en, this message translates to:
-  /// **'Available once the decompiler is integrated.'**
+  /// **'Coming with the code viewer.'**
   String get classViewNeedsDecompiler;
+
+  /// Source view header: the engine that produced the source.
+  ///
+  /// In en, this message translates to:
+  /// **'Decompiled with Vineflower'**
+  String get sourceByVineflower;
+
+  /// Source view header: the CFR fallback produced the source.
+  ///
+  /// In en, this message translates to:
+  /// **'Decompiled with CFR (Vineflower failed)'**
+  String get sourceByCfr;
+
+  /// Source view header when a nested class was opened: its top-level class is shown.
+  ///
+  /// In en, this message translates to:
+  /// **'Shown as part of {className}'**
+  String sourceNestedNote(String className);
+
+  /// Source view while the class is being decompiled.
+  ///
+  /// In en, this message translates to:
+  /// **'Decompiling…'**
+  String get sourceDecompiling;
+
+  /// Source view when Vineflower and CFR both failed.
+  ///
+  /// In en, this message translates to:
+  /// **'This class could not be decompiled'**
+  String get sourceFailedTitle;
+
+  /// Source view when both decompilers failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Vineflower and CFR both failed. The outline and hex views still work.'**
+  String get sourceFailedMessage;
+
+  /// Button: decompile the class again, ignoring the cached result.
+  ///
+  /// In en, this message translates to:
+  /// **'Decompile again'**
+  String get sourceRetry;
+
+  /// Tooltip: copy the decompiled source.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy source'**
+  String get sourceCopy;
+
+  /// Expandable section with the raw decompiler errors.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get sourceDetails;
+
+  /// Button: pick the Java home folder the decompiler should use.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose Java…'**
+  String get sourceChooseJava;
+
+  /// Button: open the settings (Java section).
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get sourceOpenSettings;
 
   /// Class kind.
   ///

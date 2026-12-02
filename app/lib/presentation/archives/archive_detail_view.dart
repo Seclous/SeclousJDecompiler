@@ -2,10 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:seclous_jdecompiler/config/constants.dart';
 import 'package:seclous_jdecompiler/config/theme.dart';
+import 'package:seclous_jdecompiler/core/decompilation/state/decompilation_provider.dart';
 import 'package:seclous_jdecompiler/core/inspection/domain/archive_content_entity.dart';
 import 'package:seclous_jdecompiler/core/inspection/domain/archive_detail_entity.dart';
 import 'package:seclous_jdecompiler/core/inspection/domain/entry_tree.dart';
 import 'package:seclous_jdecompiler/core/inspection/state/inspection_provider.dart';
+import 'package:seclous_jdecompiler/core/scan/state/scan_provider.dart';
 import 'package:seclous_jdecompiler/presentation/archives/archives_route.dart';
 import 'package:seclous_jdecompiler/presentation/archives/widgets/archive_nav.dart';
 import 'package:seclous_jdecompiler/presentation/archives/widgets/entry_tree_view.dart';
@@ -109,7 +111,18 @@ final class ArchiveDetailView extends ConsumerWidget {
         children: [
           ...header,
           const SizedBox(height: Spacing.s),
-          _Header(route: route, detail: detail, content: content),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: _Header(route: route, detail: detail, content: content),
+              ),
+              if (detail.classCount > 0) ...[
+                const SizedBox(width: Spacing.s),
+                _DecompileArchiveAction(sha256: route.sha256),
+              ],
+            ],
+          ),
           const SizedBox(height: Spacing.m),
           _Stats(detail: detail, content: content),
           const SizedBox(height: Spacing.m),
@@ -634,5 +647,69 @@ final class _FindingsTab extends StatelessWidget {
         itemBuilder: (context, index) => FindingRow(finding: detail.findings[index], showPath: true),
       ),
     );
+  }
+}
+
+/// *Decompile archive* (F4.3): a batch run limited to this archive; while it runs, its progress and a
+/// cancel button. Disabled while a scan or another decompilation runs.
+final class _DecompileArchiveAction extends ConsumerWidget {
+  final String sha256;
+
+  const _DecompileArchiveAction({required this.sha256});
+
+  Future<void> _start(BuildContext context, WidgetRef ref) async {
+    await ref.read(decompileJobProvider.notifier).start(sha256: sha256);
+    if (!context.mounted) return;
+    final job = ref.read(decompileJobProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    if (job.error != null) {
+      showAppError(messenger, context, job.error!);
+    } else if (job.cancelled) {
+      messenger.showSnackBar(SnackBar(content: Text(context.l10n.decompileCancelled)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final job = ref.watch(decompileJobProvider);
+    final scanning = ref.watch(scanJobProvider.select((s) => s.isActive));
+
+    if (job.isActive && job.sha256 == sha256) {
+      final progress = job.progress;
+      return Row(
+        key: const Key('archive.decompile.running'),
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox.square(
+            dimension: 18,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              value: job.status == DecompileJobStatus.cancelling ? null : progress?.fraction,
+            ),
+          ),
+          const SizedBox(width: Spacing.s),
+          if (progress != null)
+            Text('${progress.classesDone} / ${progress.classesTotal}', style: Theme.of(context).textTheme.bodySmall),
+          const SizedBox(width: Spacing.s),
+          OutlinedButton(
+            key: const Key('archive.decompile.cancel'),
+            onPressed: job.status == DecompileJobStatus.cancelling
+                ? null
+                : () => ref.read(decompileJobProvider.notifier).cancel(),
+            child: Text(l10n.commonCancel),
+          ),
+        ],
+      );
+    }
+
+    final busy = job.isActive || scanning;
+    final button = OutlinedButton.icon(
+      key: const Key('archive.decompile'),
+      onPressed: busy ? null : () => _start(context, ref),
+      icon: const Icon(Icons.code, size: 18),
+      label: Text(l10n.decompileArchive),
+    );
+    return busy ? Tooltip(message: l10n.decompileBusy, child: button) : button;
   }
 }

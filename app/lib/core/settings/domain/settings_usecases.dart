@@ -27,3 +27,15 @@ final class ChangeLanguageUseCase {
     return _repo.saveLanguageCode(languageCode);
   }
 }
+
+final class ChangeJavaPathUseCase {
+  final SettingsRepo _repo;
+  const ChangeJavaPathUseCase(this._repo);
+
+  /// Blank or `null` switches back to automatic detection.
+  Future<String?> call(String? javaPath) async {
+    final value = javaPath == null || javaPath.trim().isEmpty ? null : javaPath.trim();
+    await _repo.saveJavaPath(value);
+    return value;
+  }
+}

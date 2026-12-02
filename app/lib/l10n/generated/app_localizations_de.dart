@@ -218,6 +218,68 @@ class AppLocalizationsDe extends AppLocalizations {
   String get extractionFolder => 'Ordner';
 
   @override
+  String get decompileStart => 'Dekompilieren';
+
+  @override
+  String get decompileNotScanned => 'Scannen Sie die Eingaben vor dem Dekompilieren.';
+
+  @override
+  String get decompileAllDone => 'Alle Archive sind dekompiliert.';
+
+  @override
+  String get decompileJobTitle => 'Dekompilierung';
+
+  @override
+  String decompileProgress(
+    String done,
+    String total,
+    String archives,
+    String archivesTotal,
+    String failed,
+    String elapsed,
+  ) {
+    return '$done / $total Klassen · $archives / $archivesTotal Archive · $failed fehlgeschlagen · $elapsed';
+  }
+
+  @override
+  String get decompileCancelled =>
+      'Die Dekompilierung wurde abgebrochen. Bisher dekompilierte Klassen bleiben erhalten.';
+
+  @override
+  String get decompileArchive => 'Archiv dekompilieren';
+
+  @override
+  String get decompileBusy => 'Ein anderer Vorgang läuft gerade.';
+
+  @override
+  String get decompilationCardTitle => 'Dekompilierung';
+
+  @override
+  String get decompilationNoneMessage =>
+      'Klassen werden beim Öffnen dekompiliert (Vineflower, CFR als Rückfall) oder alle auf einmal mit „Dekompilieren“. Benötigt Java 17 oder neuer.';
+
+  @override
+  String decompilationStatus(String done, String total) {
+    return '$done von $total Archiven vollständig dekompiliert';
+  }
+
+  @override
+  String decompilationClasses(String count, String fallback) {
+    return '$count Klassen zwischengespeichert · $fallback per CFR';
+  }
+
+  @override
+  String decompilationFailed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Klassen konnten nicht dekompiliert werden (siehe Befunde)',
+      one: '1 Klasse konnte nicht dekompiliert werden (siehe Befunde)',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String overviewLastScan(int count, String date) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -360,6 +422,52 @@ class AppLocalizationsDe extends AppLocalizations {
   String get settingsLanguageSystem => 'System';
 
   @override
+  String get settingsJavaLabel => 'Java für den Decompiler';
+
+  @override
+  String get settingsJavaHelp =>
+      'Java 17 oder neuer. Geben Sie ein Java-Home, dessen bin-Ordner oder die java-Datei an – oder lassen Sie das Feld leer, um JAVA_HOME und danach PATH zu verwenden.';
+
+  @override
+  String get settingsJavaPath => 'Java-Pfad';
+
+  @override
+  String get settingsJavaAutomatic => 'Automatisch (JAVA_HOME, dann PATH)';
+
+  @override
+  String get settingsJavaBrowse => 'Durchsuchen …';
+
+  @override
+  String get settingsJavaApply => 'Übernehmen';
+
+  @override
+  String get settingsJavaReset => 'Automatisch erkennen';
+
+  @override
+  String get settingsJavaRedetect => 'Erneut suchen';
+
+  @override
+  String get settingsJavaDetecting => 'Java wird gesucht …';
+
+  @override
+  String settingsJavaFound(String version, String source) {
+    return 'Java $version ($source)';
+  }
+
+  @override
+  String get settingsJavaSourceConfigured => 'konfigurierter Pfad';
+
+  @override
+  String get settingsJavaSourceJavaHome => 'aus JAVA_HOME';
+
+  @override
+  String get settingsJavaSourcePath => 'aus PATH';
+
+  @override
+  String get settingsJavaNoJavap =>
+      'Kein javap gefunden (eine JRE, kein JDK): Die Bytecode-Ansicht wird nicht verfügbar sein.';
+
+  @override
   String errorArchiveCorrupt(String path) {
     return 'Das Archiv $path ist beschädigt oder unvollständig.';
   }
@@ -417,6 +525,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String errorDecompilerTimeout(String className, int seconds) {
     return 'Das Dekompilieren von $className dauerte länger als $seconds Sekunden und wurde abgebrochen.';
   }
+
+  @override
+  String get errorDecompilerUnavailable =>
+      'Der Decompiler konnte nicht gestartet werden. Prüfen Sie die Java-Einstellung.';
 
   @override
   String errorWorkspaceLocked(String path) {
@@ -742,7 +854,43 @@ class AppLocalizationsDe extends AppLocalizations {
   String get classViewHex => 'Hex';
 
   @override
-  String get classViewNeedsDecompiler => 'Verfügbar, sobald der Decompiler eingebunden ist.';
+  String get classViewNeedsDecompiler => 'Kommt mit dem Code-Viewer.';
+
+  @override
+  String get sourceByVineflower => 'Mit Vineflower dekompiliert';
+
+  @override
+  String get sourceByCfr => 'Mit CFR dekompiliert (Vineflower ist gescheitert)';
+
+  @override
+  String sourceNestedNote(String className) {
+    return 'Angezeigt als Teil von $className';
+  }
+
+  @override
+  String get sourceDecompiling => 'Wird dekompiliert …';
+
+  @override
+  String get sourceFailedTitle => 'Diese Klasse konnte nicht dekompiliert werden';
+
+  @override
+  String get sourceFailedMessage =>
+      'Vineflower und CFR sind beide gescheitert. Gliederung und Hex-Ansicht funktionieren weiterhin.';
+
+  @override
+  String get sourceRetry => 'Erneut dekompilieren';
+
+  @override
+  String get sourceCopy => 'Quelltext kopieren';
+
+  @override
+  String get sourceDetails => 'Details';
+
+  @override
+  String get sourceChooseJava => 'Java auswählen …';
+
+  @override
+  String get sourceOpenSettings => 'Einstellungen';
 
   @override
   String get classKindClass => 'Klasse';

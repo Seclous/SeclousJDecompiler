@@ -17,6 +17,9 @@ final class _FailingSettingsRepo implements SettingsRepo {
 
   @override
   Future<void> saveLanguageCode(String? value) async => throw const StorageFull();
+
+  @override
+  Future<void> saveJavaPath(String? value) async => throw const StorageFull();
 }
 
 void main() {
@@ -46,6 +49,18 @@ void main() {
     await container.read(settingsProvider.notifier).changeLanguage('de');
 
     expect(container.read(settingsProvider).value?.languageCode, 'de');
+  });
+
+  test('changeJavaPath updates state and persists; blank resets to automatic', () async {
+    final container = ProviderContainer.test(overrides: await defaultTestOverrides());
+    await container.read(settingsProvider.future);
+
+    await container.read(settingsProvider.notifier).changeJavaPath(' /opt/jdk-21 ');
+    expect(container.read(settingsProvider).value?.javaPath, '/opt/jdk-21');
+    expect((await container.read(settingsRepoProvider).load()).javaPath, '/opt/jdk-21');
+
+    await container.read(settingsProvider.notifier).changeJavaPath('');
+    expect(container.read(settingsProvider).value?.javaPath, isNull);
   });
 
   test('a failing save results in an AsyncError carrying the AppException', () async {

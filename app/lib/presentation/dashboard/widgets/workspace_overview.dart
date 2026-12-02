@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:seclous_jdecompiler/config/constants.dart';
 import 'package:seclous_jdecompiler/config/theme.dart';
+import 'package:seclous_jdecompiler/core/decompilation/domain/decompilation_summary_entity.dart';
+import 'package:seclous_jdecompiler/core/decompilation/state/decompilation_provider.dart';
 import 'package:seclous_jdecompiler/core/extraction/domain/extraction_summary_entity.dart';
 import 'package:seclous_jdecompiler/core/extraction/state/extraction_provider.dart';
 import 'package:seclous_jdecompiler/core/scan/domain/archive_summary_entity.dart';
@@ -11,6 +13,7 @@ import 'package:seclous_jdecompiler/core/workspace/domain/workspace_entity.dart'
 import 'package:seclous_jdecompiler/presentation/common/errors/app_error_view.dart';
 import 'package:seclous_jdecompiler/presentation/common/format/formatters.dart';
 import 'package:seclous_jdecompiler/presentation/common/l10n/l10n_extension.dart';
+import 'package:seclous_jdecompiler/presentation/dashboard/widgets/decompilation_cards.dart';
 import 'package:seclous_jdecompiler/presentation/dashboard/widgets/extraction_cards.dart';
 import 'package:seclous_jdecompiler/presentation/dashboard/widgets/java_version_chart.dart';
 import 'package:seclous_jdecompiler/presentation/dashboard/widgets/largest_archives_card.dart';
@@ -34,12 +37,18 @@ final class WorkspaceOverview extends StatelessWidget {
   /// Stored extraction state (`null` while loading or on error).
   final ExtractionSummaryEntity? extraction;
   final ExtractionJobState extractionJob;
+
+  /// Stored decompilation state (`null` while loading or on error).
+  final DecompilationSummaryEntity? decompilation;
+  final DecompileJobState decompileJob;
   final VoidCallback onAddFiles;
   final VoidCallback onAddFolder;
   final VoidCallback onScan;
   final VoidCallback onCancelScan;
   final VoidCallback onExtract;
   final VoidCallback onCancelExtract;
+  final VoidCallback onDecompile;
+  final VoidCallback onCancelDecompile;
   final VoidCallback onRetrySummary;
 
   /// Opens an archive in the Archives tab / shows the tab (`null` hides the links).
@@ -52,12 +61,16 @@ final class WorkspaceOverview extends StatelessWidget {
     required this.job,
     required this.extraction,
     required this.extractionJob,
+    required this.decompilation,
+    required this.decompileJob,
     required this.onAddFiles,
     required this.onAddFolder,
     required this.onScan,
     required this.onCancelScan,
     required this.onExtract,
     required this.onCancelExtract,
+    required this.onDecompile,
+    required this.onCancelDecompile,
     required this.onRetrySummary,
     this.summaryError,
     this.onOpenArchive,
@@ -81,10 +94,13 @@ final class WorkspaceOverview extends StatelessWidget {
           job: job,
           extraction: extraction,
           extractionJob: extractionJob,
+          decompilation: decompilation,
+          decompileJob: decompileJob,
           onAddFiles: onAddFiles,
           onAddFolder: onAddFolder,
           onScan: onScan,
           onExtract: onExtract,
+          onDecompile: onDecompile,
         ),
         const SizedBox(height: Spacing.l),
         Expanded(
@@ -112,6 +128,15 @@ final class WorkspaceOverview extends StatelessWidget {
                     ),
                     const SizedBox(height: Spacing.l),
                   ],
+                  if (decompileJob.isActive) ...[
+                    DecompileJobCard(
+                      progress: decompileJob.progress,
+                      startedAt: decompileJob.startedAt ?? DateTime.now(),
+                      cancelling: decompileJob.status == DecompileJobStatus.cancelling,
+                      onCancel: onCancelDecompile,
+                    ),
+                    const SizedBox(height: Spacing.l),
+                  ],
                   if (summaryError != null)
                     Card(
                       margin: EdgeInsets.zero,
@@ -122,6 +147,10 @@ final class WorkspaceOverview extends StatelessWidget {
                     const SizedBox(height: Spacing.l),
                     if (extraction case final extraction? when !extractionJob.isActive) ...[
                       ExtractionStatusCard(summary: extraction),
+                      const SizedBox(height: Spacing.l),
+                    ],
+                    if (decompilation case final decompilation? when !decompileJob.isActive) ...[
+                      DecompilationStatusCard(summary: decompilation),
                       const SizedBox(height: Spacing.l),
                     ],
                     _Pair(
@@ -162,10 +191,13 @@ final class _Header extends StatelessWidget {
   final ScanJobState job;
   final ExtractionSummaryEntity? extraction;
   final ExtractionJobState extractionJob;
+  final DecompilationSummaryEntity? decompilation;
+  final DecompileJobState decompileJob;
   final VoidCallback onAddFiles;
   final VoidCallback onAddFolder;
   final VoidCallback onScan;
   final VoidCallback onExtract;
+  final VoidCallback onDecompile;
 
   const _Header({
     required this.workspace,
@@ -173,10 +205,13 @@ final class _Header extends StatelessWidget {
     required this.job,
     required this.extraction,
     required this.extractionJob,
+    required this.decompilation,
+    required this.decompileJob,
     required this.onAddFiles,
     required this.onAddFolder,
     required this.onScan,
     required this.onExtract,
+    required this.onDecompile,
   });
 
   @override
@@ -188,7 +223,8 @@ final class _Header extends StatelessWidget {
         ? l10n.overviewLastScan(workspace.inputs.length, Formatters.dateTime(lastScanAt, locale))
         : l10n.workspaceSummary(workspace.inputs.length, Formatters.dateTime(workspace.createdAt, locale));
     final hasInputs = workspace.inputs.isNotEmpty;
-    final busy = job.isActive || extractionJob.isActive;
+    // The scan replaces the inventory that extraction and decompilation read.
+    final busy = job.isActive || extractionJob.isActive || decompileJob.isActive;
     final scanButton = FilledButton.icon(
       key: const Key('scan.start'),
       onPressed: hasInputs && !busy ? onScan : null,
@@ -203,6 +239,16 @@ final class _Header extends StatelessWidget {
         : extraction == null
         ? null
         : l10n.extractAllDone;
+    final canDecompile = lastScanAt != null && (decompilation?.hasPending ?? false);
+    final decompileUnavailable = job.isActive || decompileJob.isActive
+        ? l10n.decompileBusy
+        : canDecompile
+        ? null
+        : lastScanAt == null
+        ? l10n.decompileNotScanned
+        : decompilation == null
+        ? null
+        : l10n.decompileAllDone;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -245,6 +291,13 @@ final class _Header extends StatelessWidget {
             onPressed: canExtract && !busy ? onExtract : null,
             unavailable: extractUnavailable,
           ),
+          decompileButton: secondary(
+            key: const Key('decompile.start'),
+            icon: Icons.code,
+            label: l10n.decompileStart,
+            onPressed: canDecompile && !job.isActive && !decompileJob.isActive ? onDecompile : null,
+            unavailable: decompileUnavailable,
+          ),
           scanButton: hasInputs ? scanButton : Tooltip(message: l10n.scanNoInputs, child: scanButton),
         );
       },
@@ -258,6 +311,7 @@ final class _Header extends StatelessWidget {
     required String subtitle,
     required Widget Function(MenuController controller) addInputs,
     required Widget extractButton,
+    required Widget decompileButton,
     required Widget scanButton,
   }) {
     final l10n = context.l10n;
@@ -287,6 +341,8 @@ final class _Header extends StatelessWidget {
         ),
         const SizedBox(width: Spacing.s),
         extractButton,
+        const SizedBox(width: Spacing.s),
+        decompileButton,
         const SizedBox(width: Spacing.s),
         scanButton,
       ],

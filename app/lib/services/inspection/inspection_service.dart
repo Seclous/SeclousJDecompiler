@@ -203,6 +203,15 @@ final class InspectionService {
     return _guard(target.displayPath, name, () => Isolate.run(_classTask(target, index, name)));
   }
 
+  /// Runs [read] on the archive [sha256] in a background isolate and returns its result with the
+  /// archive's display path. [read] is sent to the isolate, so build it in a static function.
+  Future<({String displayPath, T result})> readArchive<T>(String sha256, T Function(ZipReader reader) read) async {
+    final (:database, path: _) = _open();
+    final target = await _target(database, sha256);
+    final result = await _guard(target.displayPath, null, () => Isolate.run(_readTask(target, read)));
+    return (displayPath: target.displayPath, result: result);
+  }
+
   // ----- archive resolution -----
 
   static Future<ArchiveRow> _archiveRow(WorkspaceDatabase database, String sha256) async {
@@ -308,6 +317,9 @@ final class InspectionService {
         if (entry.uncompressedSize > maxClassBytes) throw const ClassFileFormatException('Too large');
         return ClassFileParser.parse(reader.readAll(entry));
       });
+
+  static T Function() _readTask<T>(_Target target, T Function(ZipReader reader) read) =>
+      () => ArchiveOpener(tempDirectory: target.tempDirectory).read(target.source, read);
 
   static ZipEntryIn _entryAt(ZipReader reader, int index, String name) {
     final entry = index >= 0 && index < reader.entries.length ? reader.entries[index] : null;

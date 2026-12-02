@@ -7,6 +7,7 @@ import 'package:seclous_jdecompiler/services/storage/key_value_store_service.dar
 final class SettingsRepoImpl implements SettingsRepo {
   static const themePreferenceKey = 'settings.themePreference';
   static const languageCodeKey = 'settings.languageCode';
+  static const javaPathKey = 'settings.javaPath';
 
   final KeyValueStoreService _store;
   const SettingsRepoImpl(this._store);
@@ -16,6 +17,7 @@ final class SettingsRepoImpl implements SettingsRepo {
     return AppSettingsEntity(
       themePreference: _parseThemePreference(_store.getString(themePreferenceKey)),
       languageCode: _parseLanguageCode(_store.getString(languageCodeKey)),
+      javaPath: _store.getString(javaPathKey),
     );
   });
 
@@ -29,6 +31,15 @@ final class SettingsRepoImpl implements SettingsRepo {
       await _store.remove(languageCodeKey);
     } else {
       await _store.setString(languageCodeKey, value);
+    }
+  });
+
+  @override
+  Future<void> saveJavaPath(String? value) => guardExceptions(() async {
+    if (value == null) {
+      await _store.remove(javaPathKey);
+    } else {
+      await _store.setString(javaPathKey, value);
     }
   });
 

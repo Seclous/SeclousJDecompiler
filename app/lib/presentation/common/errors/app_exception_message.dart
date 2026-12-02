@@ -21,6 +21,7 @@ String appExceptionMessage(Object error, AppLocalizations l10n) {
     JavaTooOld(:final foundVersion, :final requiredVersion) => l10n.errorJavaTooOld(foundVersion, requiredVersion),
     DecompilerFailed(:final className) => l10n.errorDecompilerFailed(className),
     DecompilerTimeout(:final className, :final timeout) => l10n.errorDecompilerTimeout(className, timeout.inSeconds),
+    DecompilerUnavailable() => l10n.errorDecompilerUnavailable,
     WorkspaceLocked(:final workspacePath) => l10n.errorWorkspaceLocked(workspacePath),
     WorkspaceSchemaMismatch(:final foundVersion, :final expectedVersion) => l10n.errorWorkspaceSchemaMismatch(
       foundVersion,

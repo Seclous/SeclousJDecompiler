@@ -3093,6 +3093,640 @@ class ExtractedEntriesCompanion extends UpdateCompanion<ExtractedEntryRow> {
   }
 }
 
+class $DecompiledClassesTable extends DecompiledClasses with TableInfo<$DecompiledClassesTable, DecompiledClassRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $DecompiledClassesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _archiveSha256Meta = const VerificationMeta('archiveSha256');
+  @override
+  late final GeneratedColumn<String> archiveSha256 = GeneratedColumn<String>(
+    'archive_sha256',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _entryNameMeta = const VerificationMeta('entryName');
+  @override
+  late final GeneratedColumn<String> entryName = GeneratedColumn<String>(
+    'entry_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _engineMeta = const VerificationMeta('engine');
+  @override
+  late final GeneratedColumn<String> engine = GeneratedColumn<String>(
+    'engine',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sourceMeta = const VerificationMeta('source');
+  @override
+  late final GeneratedColumn<String> source = GeneratedColumn<String>(
+    'source',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _errorMeta = const VerificationMeta('error');
+  @override
+  late final GeneratedColumn<String> error = GeneratedColumn<String>(
+    'error',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _decompiledAtMeta = const VerificationMeta('decompiledAt');
+  @override
+  late final GeneratedColumn<DateTime> decompiledAt = GeneratedColumn<DateTime>(
+    'decompiled_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [archiveSha256, entryName, engine, source, error, decompiledAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'decompiled_classes';
+  @override
+  VerificationContext validateIntegrity(Insertable<DecompiledClassRow> instance, {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('archive_sha256')) {
+      context.handle(
+        _archiveSha256Meta,
+        archiveSha256.isAcceptableOrUnknown(data['archive_sha256']!, _archiveSha256Meta),
+      );
+    } else if (isInserting) {
+      context.missing(_archiveSha256Meta);
+    }
+    if (data.containsKey('entry_name')) {
+      context.handle(_entryNameMeta, entryName.isAcceptableOrUnknown(data['entry_name']!, _entryNameMeta));
+    } else if (isInserting) {
+      context.missing(_entryNameMeta);
+    }
+    if (data.containsKey('engine')) {
+      context.handle(_engineMeta, engine.isAcceptableOrUnknown(data['engine']!, _engineMeta));
+    } else if (isInserting) {
+      context.missing(_engineMeta);
+    }
+    if (data.containsKey('source')) {
+      context.handle(_sourceMeta, source.isAcceptableOrUnknown(data['source']!, _sourceMeta));
+    }
+    if (data.containsKey('error')) {
+      context.handle(_errorMeta, error.isAcceptableOrUnknown(data['error']!, _errorMeta));
+    }
+    if (data.containsKey('decompiled_at')) {
+      context.handle(_decompiledAtMeta, decompiledAt.isAcceptableOrUnknown(data['decompiled_at']!, _decompiledAtMeta));
+    } else if (isInserting) {
+      context.missing(_decompiledAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {archiveSha256, entryName};
+  @override
+  DecompiledClassRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DecompiledClassRow(
+      archiveSha256: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}archive_sha256'])!,
+      entryName: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}entry_name'])!,
+      engine: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}engine'])!,
+      source: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}source']),
+      error: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}error']),
+      decompiledAt: attachedDatabase.typeMapping.read(DriftSqlType.dateTime, data['${effectivePrefix}decompiled_at'])!,
+    );
+  }
+
+  @override
+  $DecompiledClassesTable createAlias(String alias) {
+    return $DecompiledClassesTable(attachedDatabase, alias);
+  }
+}
+
+class DecompiledClassRow extends DataClass implements Insertable<DecompiledClassRow> {
+  final String archiveSha256;
+
+  /// Entry name of the top-level class (`com/acme/Foo.class`).
+  final String entryName;
+
+  /// `vineflower`, `cfr` (fallback) or `none` (both failed; [source] is null).
+  final String engine;
+  final String? source;
+
+  /// Why Vineflower (and CFR) failed, if they did.
+  final String? error;
+  final DateTime decompiledAt;
+  const DecompiledClassRow({
+    required this.archiveSha256,
+    required this.entryName,
+    required this.engine,
+    this.source,
+    this.error,
+    required this.decompiledAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['archive_sha256'] = Variable<String>(archiveSha256);
+    map['entry_name'] = Variable<String>(entryName);
+    map['engine'] = Variable<String>(engine);
+    if (!nullToAbsent || source != null) {
+      map['source'] = Variable<String>(source);
+    }
+    if (!nullToAbsent || error != null) {
+      map['error'] = Variable<String>(error);
+    }
+    map['decompiled_at'] = Variable<DateTime>(decompiledAt);
+    return map;
+  }
+
+  DecompiledClassesCompanion toCompanion(bool nullToAbsent) {
+    return DecompiledClassesCompanion(
+      archiveSha256: Value(archiveSha256),
+      entryName: Value(entryName),
+      engine: Value(engine),
+      source: source == null && nullToAbsent ? const Value.absent() : Value(source),
+      error: error == null && nullToAbsent ? const Value.absent() : Value(error),
+      decompiledAt: Value(decompiledAt),
+    );
+  }
+
+  factory DecompiledClassRow.fromJson(Map<String, dynamic> json, {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DecompiledClassRow(
+      archiveSha256: serializer.fromJson<String>(json['archiveSha256']),
+      entryName: serializer.fromJson<String>(json['entryName']),
+      engine: serializer.fromJson<String>(json['engine']),
+      source: serializer.fromJson<String?>(json['source']),
+      error: serializer.fromJson<String?>(json['error']),
+      decompiledAt: serializer.fromJson<DateTime>(json['decompiledAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'archiveSha256': serializer.toJson<String>(archiveSha256),
+      'entryName': serializer.toJson<String>(entryName),
+      'engine': serializer.toJson<String>(engine),
+      'source': serializer.toJson<String?>(source),
+      'error': serializer.toJson<String?>(error),
+      'decompiledAt': serializer.toJson<DateTime>(decompiledAt),
+    };
+  }
+
+  DecompiledClassRow copyWith({
+    String? archiveSha256,
+    String? entryName,
+    String? engine,
+    Value<String?> source = const Value.absent(),
+    Value<String?> error = const Value.absent(),
+    DateTime? decompiledAt,
+  }) => DecompiledClassRow(
+    archiveSha256: archiveSha256 ?? this.archiveSha256,
+    entryName: entryName ?? this.entryName,
+    engine: engine ?? this.engine,
+    source: source.present ? source.value : this.source,
+    error: error.present ? error.value : this.error,
+    decompiledAt: decompiledAt ?? this.decompiledAt,
+  );
+  DecompiledClassRow copyWithCompanion(DecompiledClassesCompanion data) {
+    return DecompiledClassRow(
+      archiveSha256: data.archiveSha256.present ? data.archiveSha256.value : this.archiveSha256,
+      entryName: data.entryName.present ? data.entryName.value : this.entryName,
+      engine: data.engine.present ? data.engine.value : this.engine,
+      source: data.source.present ? data.source.value : this.source,
+      error: data.error.present ? data.error.value : this.error,
+      decompiledAt: data.decompiledAt.present ? data.decompiledAt.value : this.decompiledAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DecompiledClassRow(')
+          ..write('archiveSha256: $archiveSha256, ')
+          ..write('entryName: $entryName, ')
+          ..write('engine: $engine, ')
+          ..write('source: $source, ')
+          ..write('error: $error, ')
+          ..write('decompiledAt: $decompiledAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(archiveSha256, entryName, engine, source, error, decompiledAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DecompiledClassRow &&
+          other.archiveSha256 == this.archiveSha256 &&
+          other.entryName == this.entryName &&
+          other.engine == this.engine &&
+          other.source == this.source &&
+          other.error == this.error &&
+          other.decompiledAt == this.decompiledAt);
+}
+
+class DecompiledClassesCompanion extends UpdateCompanion<DecompiledClassRow> {
+  final Value<String> archiveSha256;
+  final Value<String> entryName;
+  final Value<String> engine;
+  final Value<String?> source;
+  final Value<String?> error;
+  final Value<DateTime> decompiledAt;
+  final Value<int> rowid;
+  const DecompiledClassesCompanion({
+    this.archiveSha256 = const Value.absent(),
+    this.entryName = const Value.absent(),
+    this.engine = const Value.absent(),
+    this.source = const Value.absent(),
+    this.error = const Value.absent(),
+    this.decompiledAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  DecompiledClassesCompanion.insert({
+    required String archiveSha256,
+    required String entryName,
+    required String engine,
+    this.source = const Value.absent(),
+    this.error = const Value.absent(),
+    required DateTime decompiledAt,
+    this.rowid = const Value.absent(),
+  }) : archiveSha256 = Value(archiveSha256),
+       entryName = Value(entryName),
+       engine = Value(engine),
+       decompiledAt = Value(decompiledAt);
+  static Insertable<DecompiledClassRow> custom({
+    Expression<String>? archiveSha256,
+    Expression<String>? entryName,
+    Expression<String>? engine,
+    Expression<String>? source,
+    Expression<String>? error,
+    Expression<DateTime>? decompiledAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (archiveSha256 != null) 'archive_sha256': archiveSha256,
+      if (entryName != null) 'entry_name': entryName,
+      if (engine != null) 'engine': engine,
+      if (source != null) 'source': source,
+      if (error != null) 'error': error,
+      if (decompiledAt != null) 'decompiled_at': decompiledAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  DecompiledClassesCompanion copyWith({
+    Value<String>? archiveSha256,
+    Value<String>? entryName,
+    Value<String>? engine,
+    Value<String?>? source,
+    Value<String?>? error,
+    Value<DateTime>? decompiledAt,
+    Value<int>? rowid,
+  }) {
+    return DecompiledClassesCompanion(
+      archiveSha256: archiveSha256 ?? this.archiveSha256,
+      entryName: entryName ?? this.entryName,
+      engine: engine ?? this.engine,
+      source: source ?? this.source,
+      error: error ?? this.error,
+      decompiledAt: decompiledAt ?? this.decompiledAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (archiveSha256.present) {
+      map['archive_sha256'] = Variable<String>(archiveSha256.value);
+    }
+    if (entryName.present) {
+      map['entry_name'] = Variable<String>(entryName.value);
+    }
+    if (engine.present) {
+      map['engine'] = Variable<String>(engine.value);
+    }
+    if (source.present) {
+      map['source'] = Variable<String>(source.value);
+    }
+    if (error.present) {
+      map['error'] = Variable<String>(error.value);
+    }
+    if (decompiledAt.present) {
+      map['decompiled_at'] = Variable<DateTime>(decompiledAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DecompiledClassesCompanion(')
+          ..write('archiveSha256: $archiveSha256, ')
+          ..write('entryName: $entryName, ')
+          ..write('engine: $engine, ')
+          ..write('source: $source, ')
+          ..write('error: $error, ')
+          ..write('decompiledAt: $decompiledAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $DecompiledArchivesTable extends DecompiledArchives
+    with TableInfo<$DecompiledArchivesTable, DecompiledArchiveRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $DecompiledArchivesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _sha256Meta = const VerificationMeta('sha256');
+  @override
+  late final GeneratedColumn<String> sha256 = GeneratedColumn<String>(
+    'sha256',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _classCountMeta = const VerificationMeta('classCount');
+  @override
+  late final GeneratedColumn<int> classCount = GeneratedColumn<int>(
+    'class_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _failedCountMeta = const VerificationMeta('failedCount');
+  @override
+  late final GeneratedColumn<int> failedCount = GeneratedColumn<int>(
+    'failed_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _decompiledAtMeta = const VerificationMeta('decompiledAt');
+  @override
+  late final GeneratedColumn<DateTime> decompiledAt = GeneratedColumn<DateTime>(
+    'decompiled_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [sha256, classCount, failedCount, decompiledAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'decompiled_archives';
+  @override
+  VerificationContext validateIntegrity(Insertable<DecompiledArchiveRow> instance, {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('sha256')) {
+      context.handle(_sha256Meta, sha256.isAcceptableOrUnknown(data['sha256']!, _sha256Meta));
+    } else if (isInserting) {
+      context.missing(_sha256Meta);
+    }
+    if (data.containsKey('class_count')) {
+      context.handle(_classCountMeta, classCount.isAcceptableOrUnknown(data['class_count']!, _classCountMeta));
+    } else if (isInserting) {
+      context.missing(_classCountMeta);
+    }
+    if (data.containsKey('failed_count')) {
+      context.handle(_failedCountMeta, failedCount.isAcceptableOrUnknown(data['failed_count']!, _failedCountMeta));
+    } else if (isInserting) {
+      context.missing(_failedCountMeta);
+    }
+    if (data.containsKey('decompiled_at')) {
+      context.handle(_decompiledAtMeta, decompiledAt.isAcceptableOrUnknown(data['decompiled_at']!, _decompiledAtMeta));
+    } else if (isInserting) {
+      context.missing(_decompiledAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {sha256};
+  @override
+  DecompiledArchiveRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DecompiledArchiveRow(
+      sha256: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}sha256'])!,
+      classCount: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}class_count'])!,
+      failedCount: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}failed_count'])!,
+      decompiledAt: attachedDatabase.typeMapping.read(DriftSqlType.dateTime, data['${effectivePrefix}decompiled_at'])!,
+    );
+  }
+
+  @override
+  $DecompiledArchivesTable createAlias(String alias) {
+    return $DecompiledArchivesTable(attachedDatabase, alias);
+  }
+}
+
+class DecompiledArchiveRow extends DataClass implements Insertable<DecompiledArchiveRow> {
+  final String sha256;
+
+  /// Top-level classes and how many of them failed.
+  final int classCount;
+  final int failedCount;
+  final DateTime decompiledAt;
+  const DecompiledArchiveRow({
+    required this.sha256,
+    required this.classCount,
+    required this.failedCount,
+    required this.decompiledAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['sha256'] = Variable<String>(sha256);
+    map['class_count'] = Variable<int>(classCount);
+    map['failed_count'] = Variable<int>(failedCount);
+    map['decompiled_at'] = Variable<DateTime>(decompiledAt);
+    return map;
+  }
+
+  DecompiledArchivesCompanion toCompanion(bool nullToAbsent) {
+    return DecompiledArchivesCompanion(
+      sha256: Value(sha256),
+      classCount: Value(classCount),
+      failedCount: Value(failedCount),
+      decompiledAt: Value(decompiledAt),
+    );
+  }
+
+  factory DecompiledArchiveRow.fromJson(Map<String, dynamic> json, {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DecompiledArchiveRow(
+      sha256: serializer.fromJson<String>(json['sha256']),
+      classCount: serializer.fromJson<int>(json['classCount']),
+      failedCount: serializer.fromJson<int>(json['failedCount']),
+      decompiledAt: serializer.fromJson<DateTime>(json['decompiledAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'sha256': serializer.toJson<String>(sha256),
+      'classCount': serializer.toJson<int>(classCount),
+      'failedCount': serializer.toJson<int>(failedCount),
+      'decompiledAt': serializer.toJson<DateTime>(decompiledAt),
+    };
+  }
+
+  DecompiledArchiveRow copyWith({String? sha256, int? classCount, int? failedCount, DateTime? decompiledAt}) =>
+      DecompiledArchiveRow(
+        sha256: sha256 ?? this.sha256,
+        classCount: classCount ?? this.classCount,
+        failedCount: failedCount ?? this.failedCount,
+        decompiledAt: decompiledAt ?? this.decompiledAt,
+      );
+  DecompiledArchiveRow copyWithCompanion(DecompiledArchivesCompanion data) {
+    return DecompiledArchiveRow(
+      sha256: data.sha256.present ? data.sha256.value : this.sha256,
+      classCount: data.classCount.present ? data.classCount.value : this.classCount,
+      failedCount: data.failedCount.present ? data.failedCount.value : this.failedCount,
+      decompiledAt: data.decompiledAt.present ? data.decompiledAt.value : this.decompiledAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DecompiledArchiveRow(')
+          ..write('sha256: $sha256, ')
+          ..write('classCount: $classCount, ')
+          ..write('failedCount: $failedCount, ')
+          ..write('decompiledAt: $decompiledAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(sha256, classCount, failedCount, decompiledAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DecompiledArchiveRow &&
+          other.sha256 == this.sha256 &&
+          other.classCount == this.classCount &&
+          other.failedCount == this.failedCount &&
+          other.decompiledAt == this.decompiledAt);
+}
+
+class DecompiledArchivesCompanion extends UpdateCompanion<DecompiledArchiveRow> {
+  final Value<String> sha256;
+  final Value<int> classCount;
+  final Value<int> failedCount;
+  final Value<DateTime> decompiledAt;
+  final Value<int> rowid;
+  const DecompiledArchivesCompanion({
+    this.sha256 = const Value.absent(),
+    this.classCount = const Value.absent(),
+    this.failedCount = const Value.absent(),
+    this.decompiledAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  DecompiledArchivesCompanion.insert({
+    required String sha256,
+    required int classCount,
+    required int failedCount,
+    required DateTime decompiledAt,
+    this.rowid = const Value.absent(),
+  }) : sha256 = Value(sha256),
+       classCount = Value(classCount),
+       failedCount = Value(failedCount),
+       decompiledAt = Value(decompiledAt);
+  static Insertable<DecompiledArchiveRow> custom({
+    Expression<String>? sha256,
+    Expression<int>? classCount,
+    Expression<int>? failedCount,
+    Expression<DateTime>? decompiledAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (sha256 != null) 'sha256': sha256,
+      if (classCount != null) 'class_count': classCount,
+      if (failedCount != null) 'failed_count': failedCount,
+      if (decompiledAt != null) 'decompiled_at': decompiledAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  DecompiledArchivesCompanion copyWith({
+    Value<String>? sha256,
+    Value<int>? classCount,
+    Value<int>? failedCount,
+    Value<DateTime>? decompiledAt,
+    Value<int>? rowid,
+  }) {
+    return DecompiledArchivesCompanion(
+      sha256: sha256 ?? this.sha256,
+      classCount: classCount ?? this.classCount,
+      failedCount: failedCount ?? this.failedCount,
+      decompiledAt: decompiledAt ?? this.decompiledAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (sha256.present) {
+      map['sha256'] = Variable<String>(sha256.value);
+    }
+    if (classCount.present) {
+      map['class_count'] = Variable<int>(classCount.value);
+    }
+    if (failedCount.present) {
+      map['failed_count'] = Variable<int>(failedCount.value);
+    }
+    if (decompiledAt.present) {
+      map['decompiled_at'] = Variable<DateTime>(decompiledAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DecompiledArchivesCompanion(')
+          ..write('sha256: $sha256, ')
+          ..write('classCount: $classCount, ')
+          ..write('failedCount: $failedCount, ')
+          ..write('decompiledAt: $decompiledAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$WorkspaceDatabase extends GeneratedDatabase {
   _$WorkspaceDatabase(QueryExecutor e) : super(e);
   $WorkspaceDatabaseManager get managers => $WorkspaceDatabaseManager(this);
@@ -3105,6 +3739,8 @@ abstract class _$WorkspaceDatabase extends GeneratedDatabase {
   late final $FindingsTable findings = $FindingsTable(this);
   late final $ExtractedArchivesTable extractedArchives = $ExtractedArchivesTable(this);
   late final $ExtractedEntriesTable extractedEntries = $ExtractedEntriesTable(this);
+  late final $DecompiledClassesTable decompiledClasses = $DecompiledClassesTable(this);
+  late final $DecompiledArchivesTable decompiledArchives = $DecompiledArchivesTable(this);
   late final Index archiveLocationsArchiveId = Index(
     'archive_locations_archive_id',
     'CREATE INDEX archive_locations_archive_id ON archive_locations (archive_id)',
@@ -3126,6 +3762,8 @@ abstract class _$WorkspaceDatabase extends GeneratedDatabase {
     findings,
     extractedArchives,
     extractedEntries,
+    decompiledClasses,
+    decompiledArchives,
     archiveLocationsArchiveId,
     extractedEntriesArchiveName,
   ];
@@ -5567,6 +6205,341 @@ typedef $$ExtractedEntriesTableProcessedTableManager =
       ExtractedEntryRow,
       PrefetchHooks Function({bool archiveSha256})
     >;
+typedef $$DecompiledClassesTableCreateCompanionBuilder = DecompiledClassesCompanion Function({
+  required String archiveSha256,
+  required String entryName,
+  required String engine,
+  Value<String?> source,
+  Value<String?> error,
+  required DateTime decompiledAt,
+  Value<int> rowid,
+});
+typedef $$DecompiledClassesTableUpdateCompanionBuilder = DecompiledClassesCompanion Function({
+  Value<String> archiveSha256,
+  Value<String> entryName,
+  Value<String> engine,
+  Value<String?> source,
+  Value<String?> error,
+  Value<DateTime> decompiledAt,
+  Value<int> rowid,
+});
+
+class $$DecompiledClassesTableFilterComposer extends Composer<_$WorkspaceDatabase, $DecompiledClassesTable> {
+  $$DecompiledClassesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get archiveSha256 =>
+      $composableBuilder(column: $table.archiveSha256, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get entryName =>
+      $composableBuilder(column: $table.entryName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get engine =>
+      $composableBuilder(column: $table.engine, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get source =>
+      $composableBuilder(column: $table.source, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get error =>
+      $composableBuilder(column: $table.error, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get decompiledAt =>
+      $composableBuilder(column: $table.decompiledAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$DecompiledClassesTableOrderingComposer extends Composer<_$WorkspaceDatabase, $DecompiledClassesTable> {
+  $$DecompiledClassesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get archiveSha256 =>
+      $composableBuilder(column: $table.archiveSha256, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get entryName =>
+      $composableBuilder(column: $table.entryName, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get engine =>
+      $composableBuilder(column: $table.engine, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get source =>
+      $composableBuilder(column: $table.source, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get error =>
+      $composableBuilder(column: $table.error, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get decompiledAt =>
+      $composableBuilder(column: $table.decompiledAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$DecompiledClassesTableAnnotationComposer extends Composer<_$WorkspaceDatabase, $DecompiledClassesTable> {
+  $$DecompiledClassesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get archiveSha256 =>
+      $composableBuilder(column: $table.archiveSha256, builder: (column) => column);
+
+  GeneratedColumn<String> get entryName => $composableBuilder(column: $table.entryName, builder: (column) => column);
+
+  GeneratedColumn<String> get engine => $composableBuilder(column: $table.engine, builder: (column) => column);
+
+  GeneratedColumn<String> get source => $composableBuilder(column: $table.source, builder: (column) => column);
+
+  GeneratedColumn<String> get error => $composableBuilder(column: $table.error, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get decompiledAt =>
+      $composableBuilder(column: $table.decompiledAt, builder: (column) => column);
+}
+
+class $$DecompiledClassesTableTableManager
+    extends
+        RootTableManager<
+          _$WorkspaceDatabase,
+          $DecompiledClassesTable,
+          DecompiledClassRow,
+          $$DecompiledClassesTableFilterComposer,
+          $$DecompiledClassesTableOrderingComposer,
+          $$DecompiledClassesTableAnnotationComposer,
+          $$DecompiledClassesTableCreateCompanionBuilder,
+          $$DecompiledClassesTableUpdateCompanionBuilder,
+          (DecompiledClassRow, BaseReferences<_$WorkspaceDatabase, $DecompiledClassesTable, DecompiledClassRow>),
+          DecompiledClassRow,
+          PrefetchHooks Function()
+        > {
+  $$DecompiledClassesTableTableManager(_$WorkspaceDatabase db, $DecompiledClassesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () => $$DecompiledClassesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () => $$DecompiledClassesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () => $$DecompiledClassesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> archiveSha256 = const Value.absent(),
+                Value<String> entryName = const Value.absent(),
+                Value<String> engine = const Value.absent(),
+                Value<String?> source = const Value.absent(),
+                Value<String?> error = const Value.absent(),
+                Value<DateTime> decompiledAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => DecompiledClassesCompanion(
+                archiveSha256: archiveSha256,
+                entryName: entryName,
+                engine: engine,
+                source: source,
+                error: error,
+                decompiledAt: decompiledAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String archiveSha256,
+                required String entryName,
+                required String engine,
+                Value<String?> source = const Value.absent(),
+                Value<String?> error = const Value.absent(),
+                required DateTime decompiledAt,
+                Value<int> rowid = const Value.absent(),
+              }) => DecompiledClassesCompanion.insert(
+                archiveSha256: archiveSha256,
+                entryName: entryName,
+                engine: engine,
+                source: source,
+                error: error,
+                decompiledAt: decompiledAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$DecompiledClassesTable, DecompiledClassRow>(table),
+                  BaseReferences<_$WorkspaceDatabase, $DecompiledClassesTable, DecompiledClassRow>(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$DecompiledClassesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$WorkspaceDatabase,
+      $DecompiledClassesTable,
+      DecompiledClassRow,
+      $$DecompiledClassesTableFilterComposer,
+      $$DecompiledClassesTableOrderingComposer,
+      $$DecompiledClassesTableAnnotationComposer,
+      $$DecompiledClassesTableCreateCompanionBuilder,
+      $$DecompiledClassesTableUpdateCompanionBuilder,
+      (DecompiledClassRow, BaseReferences<_$WorkspaceDatabase, $DecompiledClassesTable, DecompiledClassRow>),
+      DecompiledClassRow,
+      PrefetchHooks Function()
+    >;
+typedef $$DecompiledArchivesTableCreateCompanionBuilder = DecompiledArchivesCompanion Function({
+  required String sha256,
+  required int classCount,
+  required int failedCount,
+  required DateTime decompiledAt,
+  Value<int> rowid,
+});
+typedef $$DecompiledArchivesTableUpdateCompanionBuilder = DecompiledArchivesCompanion Function({
+  Value<String> sha256,
+  Value<int> classCount,
+  Value<int> failedCount,
+  Value<DateTime> decompiledAt,
+  Value<int> rowid,
+});
+
+class $$DecompiledArchivesTableFilterComposer extends Composer<_$WorkspaceDatabase, $DecompiledArchivesTable> {
+  $$DecompiledArchivesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get sha256 =>
+      $composableBuilder(column: $table.sha256, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get classCount =>
+      $composableBuilder(column: $table.classCount, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get failedCount =>
+      $composableBuilder(column: $table.failedCount, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get decompiledAt =>
+      $composableBuilder(column: $table.decompiledAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$DecompiledArchivesTableOrderingComposer extends Composer<_$WorkspaceDatabase, $DecompiledArchivesTable> {
+  $$DecompiledArchivesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get sha256 =>
+      $composableBuilder(column: $table.sha256, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get classCount =>
+      $composableBuilder(column: $table.classCount, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get failedCount =>
+      $composableBuilder(column: $table.failedCount, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get decompiledAt =>
+      $composableBuilder(column: $table.decompiledAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$DecompiledArchivesTableAnnotationComposer extends Composer<_$WorkspaceDatabase, $DecompiledArchivesTable> {
+  $$DecompiledArchivesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get sha256 => $composableBuilder(column: $table.sha256, builder: (column) => column);
+
+  GeneratedColumn<int> get classCount => $composableBuilder(column: $table.classCount, builder: (column) => column);
+
+  GeneratedColumn<int> get failedCount => $composableBuilder(column: $table.failedCount, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get decompiledAt =>
+      $composableBuilder(column: $table.decompiledAt, builder: (column) => column);
+}
+
+class $$DecompiledArchivesTableTableManager
+    extends
+        RootTableManager<
+          _$WorkspaceDatabase,
+          $DecompiledArchivesTable,
+          DecompiledArchiveRow,
+          $$DecompiledArchivesTableFilterComposer,
+          $$DecompiledArchivesTableOrderingComposer,
+          $$DecompiledArchivesTableAnnotationComposer,
+          $$DecompiledArchivesTableCreateCompanionBuilder,
+          $$DecompiledArchivesTableUpdateCompanionBuilder,
+          (DecompiledArchiveRow, BaseReferences<_$WorkspaceDatabase, $DecompiledArchivesTable, DecompiledArchiveRow>),
+          DecompiledArchiveRow,
+          PrefetchHooks Function()
+        > {
+  $$DecompiledArchivesTableTableManager(_$WorkspaceDatabase db, $DecompiledArchivesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () => $$DecompiledArchivesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () => $$DecompiledArchivesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () => $$DecompiledArchivesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> sha256 = const Value.absent(),
+                Value<int> classCount = const Value.absent(),
+                Value<int> failedCount = const Value.absent(),
+                Value<DateTime> decompiledAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => DecompiledArchivesCompanion(
+                sha256: sha256,
+                classCount: classCount,
+                failedCount: failedCount,
+                decompiledAt: decompiledAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String sha256,
+                required int classCount,
+                required int failedCount,
+                required DateTime decompiledAt,
+                Value<int> rowid = const Value.absent(),
+              }) => DecompiledArchivesCompanion.insert(
+                sha256: sha256,
+                classCount: classCount,
+                failedCount: failedCount,
+                decompiledAt: decompiledAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$DecompiledArchivesTable, DecompiledArchiveRow>(table),
+                  BaseReferences<_$WorkspaceDatabase, $DecompiledArchivesTable, DecompiledArchiveRow>(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$DecompiledArchivesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$WorkspaceDatabase,
+      $DecompiledArchivesTable,
+      DecompiledArchiveRow,
+      $$DecompiledArchivesTableFilterComposer,
+      $$DecompiledArchivesTableOrderingComposer,
+      $$DecompiledArchivesTableAnnotationComposer,
+      $$DecompiledArchivesTableCreateCompanionBuilder,
+      $$DecompiledArchivesTableUpdateCompanionBuilder,
+      (DecompiledArchiveRow, BaseReferences<_$WorkspaceDatabase, $DecompiledArchivesTable, DecompiledArchiveRow>),
+      DecompiledArchiveRow,
+      PrefetchHooks Function()
+    >;
 
 class $WorkspaceDatabaseManager {
   final _$WorkspaceDatabase _db;
@@ -5584,4 +6557,8 @@ class $WorkspaceDatabaseManager {
       $$ExtractedArchivesTableTableManager(_db, _db.extractedArchives);
   $$ExtractedEntriesTableTableManager get extractedEntries =>
       $$ExtractedEntriesTableTableManager(_db, _db.extractedEntries);
+  $$DecompiledClassesTableTableManager get decompiledClasses =>
+      $$DecompiledClassesTableTableManager(_db, _db.decompiledClasses);
+  $$DecompiledArchivesTableTableManager get decompiledArchives =>
+      $$DecompiledArchivesTableTableManager(_db, _db.decompiledArchives);
 }

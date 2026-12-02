@@ -38,4 +38,15 @@ void main() {
     await repo.saveLanguageCode(null);
     expect((await repo.load()).languageCode, isNull);
   });
+
+  test('the Java path is stored, loaded and removed', () async {
+    final repo = await createRepo({SettingsRepoImpl.javaPathKey: '/opt/jdk-17'});
+    expect((await repo.load()).javaPath, '/opt/jdk-17');
+
+    await repo.saveJavaPath('/opt/jdk-21');
+    expect((await repo.load()).javaPath, '/opt/jdk-21');
+
+    await repo.saveJavaPath(null);
+    expect((await repo.load()).javaPath, isNull);
+  });
 }

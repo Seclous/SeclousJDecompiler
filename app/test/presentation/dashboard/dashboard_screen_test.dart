@@ -19,6 +19,7 @@ import 'package:seclous_jdecompiler/presentation/dashboard/dashboard_screen.dart
 import 'package:seclous_jdecompiler/presentation/dashboard/dashboard_tab.dart';
 import 'package:seclous_jdecompiler/presentation/settings/settings_screen.dart';
 
+import '../../helpers/fake_decompilation_repo.dart';
 import '../../helpers/fake_extraction_repo.dart';
 import '../../helpers/fake_inspection_repo.dart';
 import '../../helpers/fake_path_picker.dart';
@@ -42,12 +43,14 @@ void main() {
   late FakePathPicker picker;
   late FakeScanRepo scanRepo;
   late FakeExtractionRepo extractionRepo;
+  late FakeDecompilationRepo decompilationRepo;
 
   setUp(() {
     repo = FakeWorkspaceRepo(workspaces: {_wsPath: _acme()});
     picker = FakePathPicker();
     scanRepo = FakeScanRepo();
     extractionRepo = FakeExtractionRepo();
+    decompilationRepo = FakeDecompilationRepo();
   });
 
   Future<void> pumpDashboard(
@@ -62,7 +65,7 @@ void main() {
     await tester.pumpScreen(
       const DashboardScreen(),
       overrides: [
-        ...await defaultTestOverrides(),
+        ...await defaultTestOverrides(const {}, null, decompilationRepo),
         workspaceRepoProvider.overrideWithValue(repo),
         pathPickerProvider.overrideWithValue(picker),
         scanRepoProvider.overrideWithValue(scanRepo),
@@ -576,6 +579,108 @@ void main() {
       await pumpDashboard(tester, size: const Size(640, 480));
       await openAcme(tester);
       await tester.drag(find.byKey(const Key('overview.scroll')), const Offset(0, -2000));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('decompilation (F4.3)', () {
+    VoidCallback? decompilePressed(WidgetTester tester) =>
+        tester.widget<OutlinedButton>(find.byKey(const Key('decompile.start'))).onPressed;
+
+    for (final themeMode in [ThemeMode.light, ThemeMode.dark]) {
+      for (final locale in const [Locale('en'), Locale('de')]) {
+        testWidgets('renders the decompilation state in ${themeMode.name} / ${locale.languageCode}', (tester) async {
+          scanRepo.summary = FakeScanRepo.scannedSummary();
+          decompilationRepo.summary = FakeDecompilationRepo.doneSummary;
+          await pumpDashboard(tester, themeMode: themeMode, locale: locale);
+          await openAcme(tester);
+
+          final de = locale.languageCode == 'de';
+          await tester.ensureVisible(find.byKey(const Key('overview.decompilation')));
+          expect(find.byKey(const Key('overview.decompilation')), findsOneWidget);
+          expect(find.textContaining(de ? '4 von 4' : '4 of 4'), findsOneWidget);
+          expect(decompilePressed(tester), isNull);
+          expect(
+            find.byTooltip(de ? 'Alle Archive sind dekompiliert.' : 'All archives are decompiled.'),
+            findsOneWidget,
+          );
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+
+    testWidgets('before the first scan, Decompile is disabled with a reason', (tester) async {
+      await pumpDashboard(tester);
+      await openAcme(tester);
+      expect(decompilePressed(tester), isNull);
+      expect(find.byTooltip('Scan the inputs before decompiling.'), findsOneWidget);
+      expect(find.byKey(const Key('overview.decompilation')), findsNothing);
+    });
+
+    testWidgets('after a scan, the card explains decompilation and Decompile is enabled', (tester) async {
+      scanRepo.summary = FakeScanRepo.scannedSummary();
+      await pumpDashboard(tester);
+      await openAcme(tester);
+      expect(find.textContaining('Classes are decompiled when you open them'), findsOneWidget);
+      expect(decompilePressed(tester), isNotNull);
+    });
+
+    testWidgets('a running decompilation shows progress, blocks Scan and Extract, and can be cancelled', (
+      tester,
+    ) async {
+      scanRepo.summary = FakeScanRepo.scannedSummary();
+      decompilationRepo.release = Completer<void>();
+      await pumpDashboard(tester);
+      await openAcme(tester);
+
+      await tester.tap(find.byKey(const Key('decompile.start')));
+      await tester.pump();
+
+      expect(find.byKey(const Key('decompileJob')), findsOneWidget);
+      expect(find.textContaining('120 / 480 classes · 1 / 4 archives · 1 failed'), findsOneWidget);
+      expect(find.byKey(const Key('overview.decompilation')), findsNothing);
+      expect(decompilePressed(tester), isNull);
+      expect(tester.widget<FilledButton>(find.byKey(const Key('scan.start'))).onPressed, isNull);
+      expect(tester.widget<OutlinedButton>(find.byKey(const Key('extract.start'))).onPressed, isNull);
+
+      await tester.tap(find.byKey(const Key('decompileJob.cancel')));
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.byKey(const Key('decompileJob')), findsNothing);
+      expect(find.text('The decompilation was cancelled. Classes decompiled so far are kept.'), findsOneWidget);
+    });
+
+    testWidgets('a finished decompilation updates the card', (tester) async {
+      scanRepo.summary = FakeScanRepo.scannedSummary();
+      await pumpDashboard(tester);
+      await openAcme(tester);
+
+      await tapAndSettle(tester, find.byKey(const Key('decompile.start')));
+
+      expect(decompilationRepo.calls, contains('batch:all'));
+      expect(find.text('4 of 4 archives completely decompiled'), findsOneWidget);
+      expect(find.textContaining('300 classes cached · 3 via CFR'), findsOneWidget);
+      expect(find.textContaining('2 classes could not be decompiled'), findsOneWidget);
+    });
+
+    testWidgets('missing Java is shown as a SnackBar', (tester) async {
+      scanRepo.summary = FakeScanRepo.scannedSummary();
+      await pumpDashboard(tester);
+      await openAcme(tester);
+
+      decompilationRepo.failure = const JavaNotFound();
+      await tapAndSettle(tester, find.byKey(const Key('decompile.start')));
+      expect(find.byType(SnackBar), findsOneWidget);
+    });
+
+    testWidgets('the decompilation card fits a narrow window', (tester) async {
+      scanRepo.summary = FakeScanRepo.scannedSummary();
+      decompilationRepo.summary = FakeDecompilationRepo.doneSummary;
+      await pumpDashboard(tester, size: const Size(640, 480));
+      await openAcme(tester);
+      await tester.drag(find.byKey(const Key('overview.scroll')), const Offset(0, -3000));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     });

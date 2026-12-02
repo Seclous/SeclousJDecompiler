@@ -8,8 +8,9 @@ Java archives (jar/war/ear/zip/jmod/…), losing as little original information 
 > + **scan feature (F1)**: isolate scanner, own ZIP reader, inventory in DB schema v2, overview with job/stats/chart/lists. Tabs other than the overview are placeholders.
 > + **extraction feature (F2)**: incremental isolate job → `<ws>/extracted/<sha256>/`, portable escaped names, CRC32 verify, DB schema v3, overview *Extract* button + job/status cards.
 > + **inspect feature (F3)**: own class-file parser, archives read in place (input / parent's extracted copy / nested chain), DB schema v4 (GAV + flags),
-> **Archives tab** (list d1, archive detail d2, class view d3 with outline · hex, entry hex/text view).
-> No decompile/xref/search yet; Classes/Dependencies/Findings tabs are placeholders.
+> **Archives tab** (list d1, archive detail d2, class view d3 with outline · source · hex, entry hex/text view).
+> + **decompile feature (F4)**: Java detection + settings, long-lived JVM bridge (Vineflower → CFR), lazy cached source view, batch job, DB schema v5.
+> No code viewer (highlighting)/bytecode/xref/search yet; Classes/Dependencies/Findings tabs are placeholders.
 > Before architectural work, read `docs/arc42/README.md` (especially §5 building blocks, §8 crosscutting concepts).
 
 ## Self-maintenance rules (read first)
@@ -116,6 +117,18 @@ Java archives (jar/war/ear/zip/jmod/…), losing as little original information 
 | 2026-12-02 | Shared widgets in `presentation/common/widgets/`: `HexView` (virtualized, 16 B/line), `CopyButton`, `MiddleEllipsisText`, `FindingRow` (also used by *Latest findings*), `ArchiveKindBadge`. Domain class `ArchiveListing` (not `ArchiveListView`: that name is the widget) | Reuse across d1–d6 |
 | 2026-12-02 | docs: feature list F3 → done, F2.4 UI part done (export open); arc42 §5.3 `tmp/inspect`, §8.1 `ClassFileCorrupt` | User gave full permission for F3 ("implement the whole thing full permission") |
 | 2026-12-02 | Edit files with the Edit tool or Git-Bash `sed`, **never** PowerShell `Get-Content`/`Set-Content` round trips (5.1 reads UTF-8 without BOM as ANSI → mojibake, writes a BOM) | Corrupted `–`/`…`/`§` once |
+| 2026-12-02 | Third-party bridge jars **vendored** in `app/assets/bridge/lib/` (verified against Maven Central SHA-1), notices in `app/assets/bridge/THIRD_PARTY_NOTICES.txt`. SHA-256: vineflower-1.12.0 `1dfcfe97…548b9d`, cfr-0.152 `f686e8f3…8765b2`, asm-9.11.1 `ae4e6e10…fb566c`, asm-commons-9.11.1 `6a5095ec…bfa661`, asm-tree-9.11.1 `2b15c3c1…83154a`. Upgrades: replace jar + notice + this row | User decision; no network at build or run time |
+| 2026-12-02 | Bridge = `bridge/src/com/seclous/jdecompiler/bridge/*.java` → `app/assets/bridge/sjd-bridge.jar` (built by `tool/build_bridge.dart`, **committed**; reproducible `--date`). `Launcher` compiled `--release 8` so old JVMs print `{"event":"error","error":"javaTooOld",…}` + exit 3 (→ `JavaTooOld`); the rest `--release 17`. Protocol: JSON lines, ready event `{"event":"ready","protocol":1,…}`, ops `libraries` / `decompile` (classes base64) / `shutdown`; stdout reserved for protocol (System.out → stderr); worker thread with 512 MB stack; exits on stdin EOF | One JVM for all requests (F4.6); clean old-Java error |
+| 2026-12-02 | Java detection (`services/java/JavaRuntimeService`): configured path (home, `bin/` or executable) is the **only** candidate when set; otherwise `JAVA_HOME` then each `PATH` entry, first ≥ 17 wins, else `JavaTooOld` for the first found, else `JavaNotFound`. Results cached per configured path, failures not cached. Setting `settings.javaPath` (shared_preferences) edited in Settings (path, Browse, Apply, Reset, Detect again) and from the Source view's Java prompt | F4.1; user asked for a settings field for the JDK/JRE path |
+| 2026-12-02 | Timeouts on the **Dart side** (`BridgeProcessClient`): 30 s per decompile (`DecompilationLimits.timeout`) → kill + restart the JVM (Vineflower can't be interrupted), then CFR, then placeholder + `decompilerFailed` / `decompilerTimeout` finding (source `decompile`). One request per JVM at a time; cancel removes a queued request or kills the JVM running it. JVM restarts when the Java executable changes | F4.5; QS10 cancel |
+| 2026-12-02 | Decompiled sources stored in the workspace DB (schema **v5**: `decompiled_classes` PK (archive_sha256, entry_name) with engine/source/error; `decompiled_archives` per finished batch archive), not as files under `decompiled/` (arc42 §5.3). Nested classes (`A$B`) are decompiled with their top-level class (shortest existing `$`-prefix, `ClassGroups`) and cached under it. Library context = all file-addressable archives with classes except jmods (inputs + extracted nested), JDK classes from the bridge's platform class loader; set re-sent when its key (ws path · last scan · extracted count) changes | Fewer files (AV/disk, R2); one row per class; correct imports for Vineflower (F4.4) |
+| 2026-12-02 | New `AppException` `DecompilerUnavailable` (bridge can't start: missing jar / java not runnable) — shown with the Java prompt like `JavaNotFound`/`JavaTooOld` | Distinct message |
+| 2026-12-02 | Tests needing a real JVM are tagged `java` (`dart_test.yaml`, 3× timeout) and skip without one; `test/helpers/test_java.dart` finds a modern (≥ 17) and an old (< 17) Java via `SJD_TEST_JAVA_HOME` / `SJD_TEST_OLD_JAVA_HOME` or the usual install folders (`release` file). Old-Java tests check both detection and the bridge launcher refuse < 17. Fixture jars + sources in `test/fixtures/decompile/` (compiled `--release 17`). `defaultTestOverrides([prefs, java, decompilation])` also fakes Java detection and decompilation (real detection would start processes in widget tests). Provider tests that expect errors use `ProviderContainer.test(retry: (_, _) => null)` | User asked for < 17 tests; deterministic widget tests |
+| 2026-12-02 | Dev machine: JDK 21 at `C:\Program Files\Eclipse Adoptium\jdk-21.0.13.10002-hotspot` (not on PATH), JRE 11 at `…\jre-11.0.33.10001-hotspot` (installed via winget for the < 17 tests; on the machine PATH) | Needed to build the bridge and run `java` tests |
+| 2026-12-02 | docs: feature list F4 → done (F3.3 class view now outline · source · hex); arc42 §5.3 decompiled sources in `workspace.db` instead of `decompiled/`; §8.1 `DecompilerUnavailable` | User approval |
+| 2026-12-02 | Decompile speed: `BridgeProcessClient` = **pool of JVMs**: `batchWorkers` (= logical CPUs / 2, 1–4) slots for batch/background requests **+ 1 slot reserved for interactive** ones; queue order interactive → batch → background; warm slot (same Java + library key) preferred; extra JVMs shut down after 60 s idle; each JVM `-XX:MaxRAMPercentage` = 50 / pool size. `DecompilationService` keeps `DecompilerClient.parallelism` requests in flight per archive (workers share a read-ahead of `batchChunk` groups). **Prefetch**: opening a class (fresh or cached) decompiles the rest of its archive at `background` priority — one archive at a time (opening another moves it), stopped by a batch / workspace switch / close, skipped for archives marked done (`prefetch: false` disables it). Measured on this machine (6 cores): whole 5-jar workspace 2,205 classes 77 s → 44 s with 4 workers; warm bridge alone scales 2.4×; per-JVM JIT warm-up limits the rest. `-XX:TieredStopAtLevel=1` tried and rejected (no gain with 4 workers, 1.7× slower with 1) | User asked for faster decompilation (options 1 + 2) |
+| 2026-12-02 | docs: arc42 §4 decompilation strategy = pool of long-lived JVMs (was one JVM) | User approval |
+| 2026-12-02 | `integration_test` (SDK package) added; `integration_test/decompile_flow_test.dart` runs the decompile flows (overview batch, archive batch with the overview hidden, source view, tab switching during a batch) on the real Windows engine with semantics on, using the test fakes. Windows "Failed to update ui::AXTree … will not be in the tree and is not the new root" logs (reported by the user after a decompile) could not be reproduced this way: the engine's accessibility bridge only works while an assistive client (UI Automation) is attached. Real app driven via MSAA (`AccessibleObjectFromWindow` on the `FLUTTERVIEW` child; managed UIA only sees the Win32 proxy) with the user's workspace: still no AXTree log | Investigating the user's AXTree log |
 
 ## Repository layout
 
@@ -123,7 +136,7 @@ Java archives (jar/war/ear/zip/jmod/…), losing as little original information 
 app/                Flutter app, package `seclous_jdecompiler` (Flutter 3.50.1 pinned in app/.fvmrc)
   lib/config/       theme.dart (AppTheme, CodeTheme), constants.dart (AppColors, Styling, Spacing), routes.dart
   lib/core/common/  errors/ (AppException, ExceptionMapper, guardExceptions, ErrorReporter, global handlers)
-  lib/core/<feat>/  domain/ data/ state/        (existing: settings, workspace, scan, extraction, inspection)
+  lib/core/<feat>/  domain/ data/ state/        (existing: settings, workspace, scan, extraction, inspection, java_runtime, decompilation)
   lib/presentation/ common/ (errors, format/formatters, l10n, pickers/path_picker, widgets/: empty_state_view, hex_view, copy_button,
                     middle_ellipsis_text, finding_row, archive_kind_badge) + one folder per screen
                     (dashboard, archives = Archives tab + drill-down, settings, workspace = create dialog)
@@ -133,14 +146,20 @@ app/                Flutter app, package `seclous_jdecompiler` (Flutter 3.50.1 p
                     jobs/ (runIsolateJob: generic background-isolate runner),
                     scan/ (ArchiveScanner, ScanIsolateRunner, ScanService = run + store + summary queries, *In models),
                     extraction/ (ArchiveExtractor, DiskNameAllocator, LongPath, ExtractionIsolateRunner, ExtractionService),
-                    classfile/ (ClassFileParser, ClassFileIn), inspection/ (InspectionService, ArchiveOpener, ArchiveMetadata, *In models)
+                    classfile/ (ClassFileParser, ClassFileIn), inspection/ (InspectionService, ArchiveOpener, ArchiveMetadata, *In models),
+                    java/ (JavaRuntimeService), decompilation/ (DecompilerClient + BridgeProcessClient, BridgeLocator, ClassGroups,
+                    DecompilationService = lazy + batch + cache + findings)
+  assets/bridge/    sjd-bridge.jar (built, committed), lib/ (vendored Vineflower, CFR, ASM), THIRD_PARTY_NOTICES.txt
   lib/l10n/         app_en.arb (template), app_de.arb, generated/ (gen-l10n output, committed)
-  test/             mirrors lib/; helpers/ (pump_app.dart `pumpScreen(..., routes:)`, FakeWorkspaceRepo, FakeScanRepo, FakeExtractionRepo, FakeInspectionRepo,
+  test/             mirrors lib/; helpers/ (pump_app.dart `pumpScreen(..., routes:)`, FakeWorkspaceRepo, FakeScanRepo, FakeExtractionRepo, FakeInspectionRepo, FakeJavaRuntimeRepo, FakeDecompilationRepo, FakeDecompilerClient, test_java.dart,
                     class_file_builder.dart = class-file writer for fixtures,
                     FakePathPicker, zip_builder.dart = independent ZIP writer for fixtures, `crc:` override for corrupt entries); services/scan/scan_fixtures.dart builds the scan input tree; services/inspection/inspection_fixtures.dart the ear → war → jar tree;
                     architecture/ + l10n/ rule tests; services tests use real temp dirs + real SQLite
-  tool/             check_coverage.dart (skips *.g.dart)
+  integration_test/ decompile_flow_test.dart (desktop smoke tests, fakes)
+  tool/             check_coverage.dart (skips *.g.dart), build_bridge.dart
+  dart_test.yaml    test tags (`java`)
   build.yaml        drift options
+bridge/src/         Java sources of the decompiler bridge (Launcher, Bridge, Json, ClassLookup, LibraryIndex, Vineflower/CfrEngine)
 docs/               arc42/, feature-list.md, ui-guidelines.md (all approved; changes via /propose-doc-change);
                     TODO.md (open work, Claude-maintained, no approval needed)
 mockups/            static HTML layout concepts 1–6 (index.html); **3-dashboard.html is the chosen main-window layout**;
@@ -207,6 +226,9 @@ Run from `app/`. `fvm` is installed user-locally at `%LOCALAPPDATA%\fvm-cli\fvm\
 | Format / lint | `fvm dart format .` · `fvm flutter analyze` (must be "No issues found!") |
 | Apply automated migrations | `fvm dart fix --apply` |
 | Tests + coverage gate | `fvm flutter test --coverage` then `fvm dart run tool/check_coverage.dart` (≥ 80 %) |
+| Build the decompiler bridge (after editing `bridge/`; commit the jar) | `fvm dart run tool/build_bridge.dart [--jdk <JDK 17+ home>]` (default: `JAVA_HOME`, then `PATH`) |
+| Only the tests that need Java / skip them | `fvm flutter test --tags java` · `--exclude-tags java` |
+| Integration (smoke) tests on the real desktop engine | `fvm flutter test integration_test -d windows` (builds the app; `integration_test/decompile_flow_test.dart`) |
 | Run app | `fvm flutter run -d windows` / `-d linux` (Windows build needs VS 2022 C++ workload — Build Tools 2022 installed here 2026-12-02); debug exe: `build\windows\x64\runner\Debug\seclous_jdecompiler.exe` |
 
 Definition of done for any change: format + analyze clean, all tests green, coverage gate passes, CLAUDE.md + `docs/TODO.md` updated.

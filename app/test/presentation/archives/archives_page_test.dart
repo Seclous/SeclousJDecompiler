@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:seclous_jdecompiler/core/common/errors/app_exception.dart';
+import 'package:seclous_jdecompiler/core/decompilation/state/decompilation_provider.dart';
 import 'package:seclous_jdecompiler/core/extraction/data/extraction_repo_impl.dart';
 import 'package:seclous_jdecompiler/core/inspection/data/inspection_repo_impl.dart';
 import 'package:seclous_jdecompiler/core/scan/data/scan_repo_impl.dart';
@@ -15,6 +18,7 @@ import 'package:seclous_jdecompiler/presentation/archives/entry_view.dart';
 import 'package:seclous_jdecompiler/presentation/common/errors/app_error_view.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/hex_view.dart';
 
+import '../../helpers/fake_decompilation_repo.dart';
 import '../../helpers/fake_extraction_repo.dart';
 import '../../helpers/fake_inspection_repo.dart';
 import '../../helpers/fake_scan_repo.dart';
@@ -48,8 +52,12 @@ const _ear = ArchiveDetailRoute(sha256: FakeInspectionRepo.earSha, path: FakeIns
 
 void main() {
   late FakeInspectionRepo repo;
+  late FakeDecompilationRepo decompilation;
 
-  setUp(() => repo = FakeInspectionRepo());
+  setUp(() {
+    repo = FakeInspectionRepo();
+    decompilation = FakeDecompilationRepo();
+  });
 
   Future<void> pumpPage(
     WidgetTester tester, {
@@ -65,7 +73,7 @@ void main() {
     await tester.pumpScreen(
       _Host(stack),
       overrides: [
-        ...await defaultTestOverrides(),
+        ...await defaultTestOverrides(const {}, null, decompilation),
         inspectionRepoProvider.overrideWithValue(repo),
         scanRepoProvider.overrideWithValue(FakeScanRepo(summary: FakeScanRepo.scannedSummary())),
         extractionRepoProvider.overrideWithValue(FakeExtractionRepo()),
@@ -261,6 +269,9 @@ void main() {
 
     await tap(tester, find.byKey(const Key('classView.sub.hex')));
     expect(find.byType(HexView), findsOneWidget);
+    await tap(tester, find.byKey(const Key('classView.sub.source')));
+    expect(find.byKey(const Key('source.text')), findsOneWidget);
+    expect(find.textContaining('Decompiled with Vineflower'), findsOneWidget);
     await tap(tester, find.byKey(const Key('classView.sub.outline')));
 
     await tap(tester, find.byKey(const Key('classView.tree.e:4')));
@@ -329,5 +340,44 @@ void main() {
     );
     expect(ArchivesPage.labelOf(const ClassViewRoute(sha256: 's', path: r'C:\in\a.jar')), 'a.jar');
     expect(ArchivesRoute.nameOf('/'), '/');
+  });
+
+  group('decompile archive (F4.3)', () {
+    testWidgets('runs a batch job for this archive with progress and cancel', (tester) async {
+      decompilation.release = Completer<void>();
+      await pumpPage(tester, stack: const [_core]);
+
+      await tester.tap(find.byKey(const Key('archive.decompile')));
+      await tester.pump();
+      expect(find.byKey(const Key('archive.decompile.running')), findsOneWidget);
+      expect(find.text('120 / 480'), findsOneWidget);
+      expect(decompilation.calls, contains('batch:${FakeInspectionRepo.coreSha}'));
+
+      await tester.tap(find.byKey(const Key('archive.decompile.cancel')));
+      await tester.pump();
+      await tester.pump();
+      expect(find.byKey(const Key('archive.decompile')), findsOneWidget);
+      expect(find.text('The decompilation was cancelled. Classes decompiled so far are kept.'), findsOneWidget);
+    });
+
+    testWidgets('a job for another archive disables the button with a reason', (tester) async {
+      decompilation.release = Completer<void>();
+      await pumpPage(tester, stack: const [_core]);
+      final container = ProviderScope.containerOf(tester.element(find.byType(ArchivesPage)));
+      unawaited(container.read(decompileJobProvider.notifier).start(sha256: 'other'));
+      await tester.pump();
+
+      expect(tester.widget<OutlinedButton>(find.byKey(const Key('archive.decompile'))).onPressed, isNull);
+      expect(find.byTooltip('Another job is running.'), findsOneWidget);
+      decompilation.release!.complete();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('a failing run is shown as a SnackBar', (tester) async {
+      decompilation.failure = const JavaTooOld(foundVersion: 11, requiredVersion: 17);
+      await pumpPage(tester, stack: const [_core]);
+      await tap(tester, find.byKey(const Key('archive.decompile')));
+      expect(find.byType(SnackBar), findsOneWidget);
+    });
   });
 }
