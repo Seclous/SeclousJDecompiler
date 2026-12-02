@@ -1,0 +1,49 @@
+import 'package:material_ui/material_ui.dart';
+
+// Colors used to create the App-Theme (palette taken over from the reference repo).
+abstract final class AppColors {
+  // Brand (amber and slate accents)
+  static const brand = Color(0xFFF5A622);
+  static const onBrand = Color(0xFF000000);
+  static const brandAccent = Color(0xFF3A4A63);
+  static const onBrandAccent = Color(0xFFFFFFFF);
+
+  // Light neutrals
+  static const lightBg = Color(0xFFF5F3EF); // Cream background
+  static const lightSurface = Color(0xFFFFFFFF); // White surface
+  static const lightTextPrimary = Color(0xFF1A2234); // Dark navy
+  static const lightTextSecondary = Color(0xFF3A4A63); // Slate blue
+
+  // Dark neutrals
+  static const darkBg = Color(0xFF0E1420); // Deepest navy
+  static const darkSurface = Color(0xFF1F293B); // Dark surface
+  static const darkTextPrimary = Color(0xFFE2E8F0); // Light cool gray
+  // Deviates from the reference (0xFF2C3D57), which had too little contrast on the dark background.
+  static const darkTextSecondary = Color(0xFF94A3B8); // Muted slate
+
+  // Semantic
+  static const success = Color(0xFF30C880); // Green
+  static const warning = Color(0xFFF5A622); // Amber
+  static const danger = Color(0xFFEF6060); // Red
+  static const onDanger = Color(0xFFFFFFFF);
+}
+
+abstract final class Styling {
+  static const headlineMediumFontWeight = FontWeight.w700;
+
+  static const cardElevation = 0.0;
+  static final cardShape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(16));
+
+  static const codeFontFamily = 'monospace';
+  static const codeFontFallback = ['Cascadia Mono', 'Consolas', 'DejaVu Sans Mono', 'Liberation Mono'];
+}
+
+/// 4-px spacing grid (see docs/ui-guidelines.md).
+abstract final class Spacing {
+  static const xs = 4.0;
+  static const s = 8.0;
+  static const m = 12.0;
+  static const l = 16.0;
+  static const xl = 24.0;
+  static const xxl = 32.0;
+}

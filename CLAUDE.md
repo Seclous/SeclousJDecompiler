@@ -1,0 +1,142 @@
+# CLAUDE.md — SeclousJDecompiler
+
+Flutter desktop app (Windows + Linux x64) to recursively find, extract, inspect and decompile
+Java archives (jar/war/ear/zip/jmod/…), losing as little original information as possible.
+
+> **Status:** Scaffolded (app shell, theming, l10n EN/DE, settings feature, centralized exception handling, tests).
+> No domain features (scan/extract/…) yet.
+> Before architectural work, read `docs/arc42/README.md` (especially §5 building blocks, §8 crosscutting concepts).
+
+## Self-maintenance rules (read first)
+
+1. **This file is self-updated by Claude.** Whenever a decision is made, a convention is
+   established, a command/script is added, or something here becomes wrong, update this file
+   in the same change. No approval needed. Keep it short: facts and rules, not prose.
+2. **Everything else under `docs/` (arc42, feature list, quality requirements, UI guidelines,
+   ADRs) changes only after explicit user approval.** Propose the change (diff or summary)
+   first, apply after "approved".
+3. Record every resolved decision in the *Decision log* below (date, decision, short why).
+   When a decision becomes an ADR in `docs/`, link it here.
+4. Never put secrets, credentials or customer data into the repo or into this file.
+
+## Decision log
+
+| Date       | Decision | Why |
+|------------|----------|-----|
+| 2026-12-02 | Repo `SeclousJDecompiler`; Flutter desktop; targets Windows x64 + Linux x64 | User requirement |
+| 2026-12-02 | `CLAUDE.md` self-updated; other docs only after user approval | User requirement |
+| 2026-12-02 | Desktop app only (no server, no CLI); Flutter pinned via **fvm** | User decision |
+| 2026-12-02 | Java: detect system Java; if missing or < 17, prompt user for a Java home path (persisted in settings). No bundled/downloaded JRE | User decision; minimal setup without large installer |
+| 2026-12-02 | **No network access, ever.** Vineflower + CFR jars are bundled in the app | Offline tool; confidentiality of analysed jars |
+| 2026-12-02 | Sources-jar lookup dropped (needed network) | User decision |
+| 2026-12-02 | Bytecode tab uses `javap -c -p` from the configured Java if present (JDK), otherwise hidden | User decision |
+| 2026-12-02 | MVP = scan + extract + inspect, decompile + code viewer, cross-reference index | User decision |
+| 2026-12-02 | Persistence: user-chosen workspace dir (files mirror nesting) + SQLite DB inside it (inventory, hashes, xref) | Reopen without rescan |
+| 2026-12-02 | Architecture mirrors github.com/Avdiji/flutter_supabase_login (see *Architecture conventions*) | User decision |
+| 2026-12-02 | Riverpod **3.x without codegen** | Current major, same patterns as reference |
+| 2026-12-02 | i18n via gen-l10n/ARB: English (template) + German | User decision |
+| 2026-12-02 | Legal caveat in docs only, no in-app dialog | User decision |
+| 2026-12-02 | Release artifacts: Windows portable `.zip`, Linux `.tar.gz` | User decision |
+| 2026-12-02 | On-disk names: reversible escaping for case collisions / reserved / illegal names on **all** OSes, original↔disk mapping in SQLite, UI shows originals; `\\?\` long paths on Windows | Lossless + portable workspaces |
+| 2026-12-02 | Scale target: ~5k archives / ~1M classes (streaming, isolates, virtualized UI, batched DB writes) | User decision |
+| 2026-12-02 | Tests: unit + widget + golden (light/dark) + integration_test on Win/Linux; coverage ≥ 80% on `lib/core` + `lib/services`; fixture jars checked in | User decision |
+| 2026-12-02 | Agentic workflow: project skills in `.claude/skills/` (scaffold feature, propose doc change, …) | User decision |
+| 2026-12-02 | Decompilation lazy on open (cached) + explicit batch job with progress/cancel | User decision |
+| 2026-12-02 | MVP extras: search (names via index + full-text over decompiled sources), inventory export (JSON/CSV), ProGuard/R8 `mapping.txt` support. Archive diff → backlog | User decision |
+| 2026-12-02 | Theme: reference palette (amber/slate/navy), Material 3, `ThemeMode.system` + persisted Light/Dark/System toggle | User decision |
+| 2026-12-02 | License: proprietary / internal. Ship Vineflower (Apache-2.0) + CFR (MIT) notices | User decision |
+| 2026-12-02 | Language of docs, comments, commits: English | User decision |
+| 2026-12-02 | Min OS: Windows 11 x64, Ubuntu 24.04+ x64 | User decision |
+| 2026-12-02 | **No zip-bomb protection** (assume benign archives). Zip-slip rejection, nesting depth limit and SHA-256 dedup stay | User decision; zip-slip is a path-safety bug, not a resource limit |
+| 2026-12-02 | Flutter: latest **stable** release at scaffolding time, pinned in `.fvmrc` (Flutter has no LTS channel) | User asked for "latest LTS" |
+| 2026-12-02 | Own streaming ZIP central-directory reader (`RandomAccessFile` + raw `ZLibDecoder`), not `package:archive` | Memory at 1M classes, jmod offset, ZIP64 |
+| 2026-12-02 | Long-lived Java **bridge jar** (Java sources in repo) hosting Vineflower + CFR + ASM, JSON-lines over stdio; mappings applied via ASM `ClassRemapper` in memory | No JVM startup per lazy decompile; correct mapping application |
+| 2026-12-02 | DB: `drift` over `sqlite3`, FTS5 for full-text search | Typed queries, migrations |
+| 2026-12-02 | Quality targets: scan 5k/1M ≤ 15 min, lazy decompile ≤ 2 s p95, name search ≤ 200 ms, decompiler timeout 30 s → CFR | Approved in arc42 §10 |
+| 2026-12-02 | arc42 §1–5, 8, 10–12 approved → `docs/arc42/` | User approval |
+| 2026-12-02 | Scaffold: Flutter app in `app/` (package `seclous_jdecompiler`, org `com.seclous`), Flutter **3.50.1** / Dart 3.14; platforms windows + linux only | Keeps docs/tooling (and later the Java bridge) beside the app, like the reference repo's subfolder |
+| 2026-12-02 | Material via `material_ui` package (Flutter 3.50 template default) + its localization delegates | Material decoupled from framework |
+| 2026-12-02 | App-level settings (theme, language) in `shared_preferences`; workspace data will live in the workspace SQLite DB | Settings aren't workspace-bound |
+| 2026-12-02 | Dark-mode secondary text `#94A3B8` instead of reference `#2C3D57` | Reference value unreadable on `#0E1420` (WCAG) |
+| 2026-12-02 | Architecture + offline rules enforced by tests (`test/architecture/`), ARB parity by `test/l10n/` | Self-enforcing conventions |
+| 2026-12-02 | No `final` on parameters | Dart 3.14 `extraneous_modifier`; `dart fix` removes them |
+| 2026-12-02 | docs: README, feature list, UI guidelines approved; arc42 CV3 updated (no `final` params) | User approval |
+
+## Repository layout
+
+```
+app/                Flutter app, package `seclous_jdecompiler` (Flutter 3.50.1 pinned in app/.fvmrc)
+  lib/config/       theme.dart (AppTheme, CodeTheme), constants.dart (AppColors, Styling, Spacing), routes.dart
+  lib/core/common/  errors/ (AppException, ExceptionMapper, guardExceptions, ErrorReporter, global handlers)
+  lib/core/<feat>/  domain/ data/ state/        (existing: settings)
+  lib/presentation/ common/ (errors, l10n, widgets) + one folder per screen (home, settings)
+  lib/services/     storage/ (SharedPreferences client + KeyValueStoreService)
+  lib/l10n/         app_en.arb (template), app_de.arb, generated/ (gen-l10n output, committed)
+  test/             mirrors lib/; helpers/pump_app.dart; architecture/ + l10n/ rule tests
+  tool/             check_coverage.dart
+docs/               arc42/, feature-list.md, ui-guidelines.md (all approved; changes via /propose-doc-change)
+README.md           project README (approved doc)
+.claude/skills/     new-feature, propose-doc-change
+```
+
+## Architecture conventions (from reference repo)
+
+- Layout: `lib/config/`, `lib/core/<feature>/{domain,data,state}/`, `lib/presentation/<screen>/` +
+  `lib/presentation/common/`, `lib/services/` (low-level I/O clients). Scaffold new features with `/new-feature`.
+- `domain/`: pure Dart (no Flutter/Riverpod imports). `abstract interface class XRepo`, entities
+  (`final class XEntity`, immutable), use cases (`final class XUseCase` with `call`).
+- `data/`: `XRepoImpl implements XRepo` + its `Provider<XRepo>` in the same file; every public method
+  body wrapped in `guardExceptions(...)`.
+- `state/`: ViewModels as `Notifier`/`AsyncNotifier` + provider; `AsyncValue.guard` for async actions;
+  use cases created with `ref.read(repoProvider)` inside the action.
+- `services/`: wrappers around external things; service models suffixed `In`. Async-initialized
+  singletons: provider throws `UnimplementedError`, overridden in `main.dart` (e.g. `sharedPreferencesProvider`).
+- Presentation imports Material from **`package:material_ui/material_ui.dart`**, not `package:flutter/material.dart`
+  (Material was decoupled from the framework in Flutter 3.50).
+- MaterialApp uses `appLocalizationsDelegates` / `appSupportedLocales`
+  (`presentation/common/l10n/app_localizations_delegates.dart`), **not** `AppLocalizations.localizationsDelegates`
+  (gen-l10n still emits `flutter_localizations` delegates, which don't serve `material_ui` widgets → missing DE Material strings).
+- Strings via `context.l10n.<key>`; ARB keys lowerCamelCase with screen prefix (`settingsThemeLabel`, `commonDismiss`, `error<Type>`).
+- Colors/styles only from the theme; code/monospace text via `Theme.of(context).extension<CodeTheme>()!.textStyle`; spacing via `Spacing`.
+- Style: `final class` by default, `final` locals, `const` everywhere possible. **No `final` on parameters**
+  (Dart 3.14 reports `extraneous_modifier`; deviates from the reference repo). Package imports only; page width 120.
+
+## Exception handling (arc42 §8.1)
+
+- Services throw low-level errors → data layer `guardExceptions` → `ExceptionMapper.map` → sealed `AppException`.
+- ViewModels: `AsyncValue.guard`. UI: `AppErrorView` (inline) / `showAppError` (SnackBar), message via
+  exhaustive `appExceptionMessage` switch. New subtype ⇒ add ARB keys (EN+DE) + switch case + test list entry
+  in `test/presentation/common/errors/app_exception_message_test.dart`.
+- Unhandled errors: `installGlobalErrorHandlers` (main.dart) → `ErrorReporter` → SnackBar in `app.dart`.
+
+## Open questions
+
+- **Main window layout**: deliberately deferred by user (2026-12-02). Don't assume a layout in docs or code.
+- **GitHub CI / branching / release workflow**: deferred by user (2026-12-02) to a later stage.
+
+## Domain notes (from initial brief)
+
+- Archive detection by magic bytes `PK\x03\x04`, independent of extension; `.jmod` has a 4-byte header.
+- Recurse into nested archives (EAR → WAR/JAR, `WEB-INF/lib`, `BOOT-INF/lib`, `META-INF/versions/<N>`).
+- Output mirrors nesting: `app.ear!/web.war!/WEB-INF/lib/core.jar!/…`; one folder per archive.
+- Extraction is pure Dart, lossless, never modifies class files, verifies CRC32.
+- Decompilation needs a JVM (Vineflower primary, CFR fallback; `javap -c -p` for bytecode).
+- Safety: zip-slip rejection, nesting depth ~10, SHA-256 dedup (no zip-bomb limits, see decision log).
+- Class file major version at bytes 6–7 (52=Java 8, 61=17, 65=21, 69=25).
+- Legal: decompiling third-party code may be license-restricted (EU Software Directive Art. 6).
+
+## Commands
+
+Run from `app/`. `fvm` is installed user-locally at `%LOCALAPPDATA%\fvm-cli\fvm\fvm.exe` on this machine
+(not on PATH; in Git Bash: `/c/Users/Seclous/AppData/Local/fvm-cli/fvm/fvm.exe`).
+
+| Task | Command |
+|------|---------|
+| Install pinned SDK / deps | `fvm install` · `fvm flutter pub get` |
+| Regenerate l10n (after ARB edits) | `fvm flutter gen-l10n` |
+| Format / lint | `fvm dart format .` · `fvm flutter analyze` (must be "No issues found!") |
+| Apply automated migrations | `fvm dart fix --apply` |
+| Tests + coverage gate | `fvm flutter test --coverage` then `fvm dart run tool/check_coverage.dart` (≥ 80 %) |
+| Run app | `fvm flutter run -d windows` / `-d linux` (Windows build needs VS 2022 C++ workload — not installed here) |
+
+Definition of done for any change: format + analyze clean, all tests green, coverage gate passes, CLAUDE.md updated.

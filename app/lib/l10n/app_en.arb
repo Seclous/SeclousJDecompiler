@@ -1,0 +1,90 @@
+{
+  "@@locale": "en",
+
+  "appTitle": "SeclousJDecompiler",
+  "@appTitle": { "description": "Application name, shown in the window title and app bar." },
+
+  "commonSettings": "Settings",
+  "@commonSettings": { "description": "Label/tooltip for opening the settings." },
+  "commonDismiss": "Dismiss",
+  "@commonDismiss": { "description": "Closes a message." },
+  "commonDetails": "Details",
+  "@commonDetails": { "description": "Expands technical details of an error." },
+  "commonRetry": "Retry",
+  "@commonRetry": { "description": "Retries a failed action." },
+
+  "homeEmptyTitle": "No workspace open",
+  "@homeEmptyTitle": { "description": "Title of the empty state on the home screen." },
+  "homeEmptyMessage": "Open or create a workspace to start analysing Java archives.",
+  "@homeEmptyMessage": { "description": "Explanation in the empty state on the home screen." },
+
+  "settingsThemeLabel": "Appearance",
+  "@settingsThemeLabel": { "description": "Section title for the theme setting." },
+  "settingsThemeSystem": "System",
+  "@settingsThemeSystem": { "description": "Theme option: follow the operating system." },
+  "settingsThemeLight": "Light",
+  "@settingsThemeLight": { "description": "Theme option: light." },
+  "settingsThemeDark": "Dark",
+  "@settingsThemeDark": { "description": "Theme option: dark." },
+  "settingsLanguageLabel": "Language",
+  "@settingsLanguageLabel": { "description": "Section title for the language setting." },
+  "settingsLanguageSystem": "System",
+  "@settingsLanguageSystem": { "description": "Language option: follow the operating system." },
+
+  "errorArchiveCorrupt": "The archive {path} is corrupt or truncated.",
+  "@errorArchiveCorrupt": {
+    "description": "Error: an archive could not be read.",
+    "placeholders": { "path": { "type": "String" } }
+  },
+  "errorUnsupportedArchive": "The file {path} uses an unsupported archive format.",
+  "@errorUnsupportedArchive": {
+    "description": "Error: archive format/feature not supported (e.g. encryption).",
+    "placeholders": { "path": { "type": "String" } }
+  },
+  "errorPathTraversalRejected": "The entry {entry} was skipped because it points outside its archive.",
+  "@errorPathTraversalRejected": {
+    "description": "Error: zip-slip entry rejected.",
+    "placeholders": { "entry": { "type": "String" } }
+  },
+  "errorNestingTooDeep": "{path} is nested deeper than {maxDepth} levels and was skipped.",
+  "@errorNestingTooDeep": {
+    "description": "Error: nesting depth limit exceeded.",
+    "placeholders": { "path": { "type": "String" }, "maxDepth": { "type": "int" } }
+  },
+  "errorJavaNotFound": "No Java runtime found. Decompiling requires Java 17 or newer.",
+  "@errorJavaNotFound": { "description": "Error: no Java found." },
+  "errorJavaTooOld": "Java {found} was found, but decompiling requires Java {required} or newer.",
+  "@errorJavaTooOld": {
+    "description": "Error: Java version too old.",
+    "placeholders": { "found": { "type": "int" }, "required": { "type": "int" } }
+  },
+  "errorDecompilerFailed": "{className} could not be decompiled.",
+  "@errorDecompilerFailed": {
+    "description": "Error: decompilation failed.",
+    "placeholders": { "className": { "type": "String" } }
+  },
+  "errorDecompilerTimeout": "Decompiling {className} took longer than {seconds} seconds and was stopped.",
+  "@errorDecompilerTimeout": {
+    "description": "Error: decompiler timeout.",
+    "placeholders": { "className": { "type": "String" }, "seconds": { "type": "int" } }
+  },
+  "errorWorkspaceLocked": "The workspace {path} is already open in another window.",
+  "@errorWorkspaceLocked": {
+    "description": "Error: workspace in use.",
+    "placeholders": { "path": { "type": "String" } }
+  },
+  "errorWorkspaceSchemaMismatch": "This workspace was created by an incompatible version (format {found}, expected {expected}).",
+  "@errorWorkspaceSchemaMismatch": {
+    "description": "Error: workspace DB schema version mismatch.",
+    "placeholders": { "found": { "type": "int" }, "expected": { "type": "int" } }
+  },
+  "errorStorageFull": "There is not enough free disk space.",
+  "@errorStorageFull": { "description": "Error: disk full." },
+  "errorPermissionDenied": "Access to {path} was denied.",
+  "@errorPermissionDenied": {
+    "description": "Error: OS denied access.",
+    "placeholders": { "path": { "type": "String" } }
+  },
+  "errorUnexpected": "An unexpected error occurred.",
+  "@errorUnexpected": { "description": "Error: anything without a more specific message." }
+}

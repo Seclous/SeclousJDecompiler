@@ -1,0 +1,69 @@
+# 5. Building Block View
+
+> Status: **Approved** (2026-12-02)
+> The UI layout is intentionally not specified yet.
+
+## 5.1 Level 1: layers
+
+Mirrors `Avdiji/flutter_supabase_login`, MVVM(ish):
+
+```
+lib/
+├── main.dart                 bootstrap: global error handlers, async init, ProviderScope overrides
+├── app.dart                  MaterialApp: theme, darkTheme, themeMode, localizations, routes
+├── config/                   theme.dart, constants.dart (AppColors, Styling), routes.dart, adaptives.dart
+├── l10n/                     app_en.arb (template), app_de.arb
+├── core/
+│   ├── common/               shared: errors/ (AppException, ExceptionMapper), result & job types, logging
+│   └── <feature>/
+│       ├── domain/           entities, abstract interface repos, use cases       (pure Dart, no Flutter)
+│       ├── data/             repo implementations + their Provider<Repo>
+│       └── state/            ViewModels: Notifier/AsyncNotifier + providers
+├── presentation/
+│   ├── common/widgets/       reusable widgets (theme-driven, l10n only)
+│   └── <screen>/             screens; ConsumerWidgets that watch ViewModels only
+└── services/                 low-level adapters: filesystem, zip, class-file parser, sqlite, java process, isolates
+```
+
+**Dependency rule:** `presentation → state → domain ← data → services`.
+`domain` depends on nothing; `presentation` never touches `data` or `services` directly.
+
+| Layer | Responsibility | Reference repo example |
+|-------|----------------|------------------------|
+| View (`presentation/`) | Rendering, user input, navigation; no logic beyond formatting | `login_screen.dart` |
+| ViewModel (`core/*/state/`) | UI state as `AsyncValue`, calls use cases, `AsyncValue.guard` | `AuthNotifier` |
+| Domain (`core/*/domain/`) | Entities, repo interfaces, use cases (`call()`) | `LoginUseCase`, `AuthRepo` |
+| Data (`core/*/data/`) | Implements repos, maps service models (`…In`) to entities, maps exceptions | `AuthRepoImpl` |
+| Services (`services/`) | Raw I/O, no domain knowledge | `SupabaseAuthClientService` |
+
+## 5.2 Level 2: feature modules (`core/<feature>`)
+
+| Feature | Responsibility | Main services used |
+|---------|----------------|--------------------|
+| `workspace` | Create/open/close a workspace, schema migrations, workspace-level settings | sqlite, filesystem |
+| `scan` | Walk inputs, detect archives by magic bytes, recurse into nesting, SHA-256 dedup, nesting-depth limit, zip-slip rejection | filesystem, zip, isolates |
+| `extraction` | Write entries byte-identically, CRC32 check, reversible name escaping + mapping | zip, filesystem, sqlite |
+| `inspection` | Manifest, `pom.properties`, multi-release info, hashes; class header/version/flags | class-file parser |
+| `xref` | Constant-pool index: class → referenced classes/members; used-by; archive dependency graph | class-file parser, sqlite |
+| `decompilation` | Lazy + batch decompile, context libraries, cache, fallback, timeouts | java process (bridge), filesystem |
+| `bytecode` | `javap` disassembly if available | java process |
+| `java_runtime` | Detect/validate Java (version ≥ 17, `javap` presence), persist the user-chosen path | process, filesystem |
+| `search` | Name search (index) + full-text search (FTS5 over decompiled sources) | sqlite |
+| `mapping` | Parse ProGuard/R8 `mapping.txt`, provide original↔obfuscated lookups | filesystem |
+| `export` | Inventory to JSON/CSV | filesystem |
+| `settings` | Theme mode, locale, Java path (app-level, outside workspaces) | shared_preferences / file |
+| `jobs` | Long-running background jobs (progress stream, cancellation, findings) used by scan/decompile/index | isolates |
+
+## 5.3 Level 2: workspace on disk
+
+```
+<workspace>/
+├── workspace.db                 SQLite: inputs, archives, entries, name mapping, classes, refs, findings, FTS
+├── extracted/<archive-id>/…     one folder per unique archive (SHA-256), mirroring entry paths (escaped)
+├── decompiled/<archive-id>/…    .java output per archive
+├── exports/
+└── logs/
+```
+
+The tree shown to the user is built from the DB (`app.ear!/web.war!/WEB-INF/lib/core.jar!/…`).
+Duplicate archives (same SHA-256) are extracted once and appear at every location.

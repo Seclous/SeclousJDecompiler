@@ -1,0 +1,73 @@
+# Feature List
+
+> Status: **Approved** (2026-12-02)
+>
+> Status values: `planned` → `in progress` → `done`. IDs match arc42 §1.2 (F1–F11).
+
+## MVP
+
+### F1 Scan · planned · no Java
+- F1.1 Select one or more files and/or directories as inputs.
+- F1.2 Walk directories recursively; detect archives by magic bytes `PK\x03\x04`, independent of file extension.
+- F1.3 Detect `.jmod` (4-byte `JM` header) and loose `.class` files (`0xCAFEBABE`).
+- F1.4 Recurse into nested archives (EAR → WAR/JAR, `WEB-INF/lib`, `BOOT-INF/lib`, …) up to a nesting depth of 10.
+- F1.5 Deduplicate archives by SHA-256; list every location of a duplicate.
+- F1.6 Reject zip-slip entry names (`..`, absolute paths, drive letters) and record them as findings.
+- F1.7 Corrupt, truncated or encrypted archives produce a finding; the scan continues.
+- F1.8 Runs as a background job with progress and cancellation.
+
+### F2 Extract · planned · no Java
+- F2.1 Byte-identical extraction into the workspace, one folder per unique archive.
+- F2.2 CRC32 verification of every entry.
+- F2.3 Reversible escaping of names the filesystem can't hold (case collisions, reserved names, illegal characters, long paths); the original↔disk mapping is stored in the DB.
+- F2.4 The UI and exports always show original names and archive paths (`a.ear!/b.war!/…`).
+
+### F3 Inspect · planned · no Java
+- F3.1 Archive details: size, entry count, SHA-256, `MANIFEST.MF`, `pom.properties` (GAV), multi-release versions, nesting path.
+- F3.2 Class details: major/minor version → Java version, access flags, super class, interfaces, fields and methods.
+- F3.3 Raw/hex view of any entry; text view of text entries.
+
+### F4 Decompile · planned · Java ≥ 17
+- F4.1 Detect Java (configured path → `JAVA_HOME` → `PATH`); if it's missing or < 17, ask for a Java home directory and persist it.
+- F4.2 Lazy decompilation when a class is opened; results cached in the workspace.
+- F4.3 Batch decompilation per archive or for the whole workspace, as a cancellable job.
+- F4.4 Vineflower first, with all workspace archives (or the dependency closure) as library context.
+- F4.5 Per-class timeout (30 s) → CFR fallback → placeholder with the error as a finding.
+- F4.6 Long-lived JVM bridge process (Vineflower + CFR + ASM).
+
+### F5 Code viewer · planned
+- F5.1 Read-only Java source with syntax highlighting (light/dark).
+- F5.2 Bytecode view via `javap -c -p` if the configured Java has `javap`; hidden otherwise.
+- F5.3 Clickable type references that navigate to the referenced class (via the xref index).
+
+### F6 Cross-reference index · planned · no Java
+- F6.1 Index built from constant pools (Class, Methodref, InterfaceMethodref, Fieldref).
+- F6.2 "Used by" for classes, methods and fields.
+- F6.3 Dependencies between archives (which archive uses which).
+
+### F7 Search · planned
+- F7.1 Class/member name search from the index (≤ 200 ms on 1M classes).
+- F7.2 Full-text search over decompiled sources (SQLite FTS5).
+
+### F8 Inventory export · planned · no Java
+- F8.1 Export all archives (archive path, file path, SHA-256, size, class-version range, manifest attributes, GAV, findings) as JSON and CSV.
+
+### F9 ProGuard/R8 mappings · planned
+- F9.1 Load a `mapping.txt` per workspace or per archive.
+- F9.2 Show deobfuscated names in the tree, details and xrefs.
+- F9.3 Decompile with mappings applied (in-memory ASM remapping; originals untouched).
+
+### F10 Workspaces · planned
+- F10.1 Create a workspace (choose a directory and inputs) and reopen it without rescanning.
+- F10.2 The workspace is portable between Windows and Linux.
+
+### F11 Look & language · in progress
+- F11.1 Light/dark/system theme, persisted.
+- F11.2 English and German UI, persisted language choice (default: system).
+- F11.3 Centralized, localized error messages.
+
+## Backlog
+
+- B1 Archive diff (two versions of a jar: added/removed/changed classes, source diff).
+- B2 Main-window layout (to be decided).
+- B3 CI/CD pipeline and release automation (to be decided).

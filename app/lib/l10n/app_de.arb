@@ -1,0 +1,34 @@
+{
+  "@@locale": "de",
+
+  "appTitle": "SeclousJDecompiler",
+
+  "commonSettings": "Einstellungen",
+  "commonDismiss": "Schließen",
+  "commonDetails": "Details",
+  "commonRetry": "Erneut versuchen",
+
+  "homeEmptyTitle": "Kein Arbeitsbereich geöffnet",
+  "homeEmptyMessage": "Öffne oder erstelle einen Arbeitsbereich, um Java-Archive zu analysieren.",
+
+  "settingsThemeLabel": "Darstellung",
+  "settingsThemeSystem": "System",
+  "settingsThemeLight": "Hell",
+  "settingsThemeDark": "Dunkel",
+  "settingsLanguageLabel": "Sprache",
+  "settingsLanguageSystem": "System",
+
+  "errorArchiveCorrupt": "Das Archiv {path} ist beschädigt oder unvollständig.",
+  "errorUnsupportedArchive": "Die Datei {path} verwendet ein nicht unterstütztes Archivformat.",
+  "errorPathTraversalRejected": "Der Eintrag {entry} wurde übersprungen, weil er aus seinem Archiv hinauszeigt.",
+  "errorNestingTooDeep": "{path} ist tiefer als {maxDepth} Ebenen verschachtelt und wurde übersprungen.",
+  "errorJavaNotFound": "Keine Java-Laufzeitumgebung gefunden. Zum Dekompilieren wird Java 17 oder neuer benötigt.",
+  "errorJavaTooOld": "Java {found} wurde gefunden, zum Dekompilieren wird aber Java {required} oder neuer benötigt.",
+  "errorDecompilerFailed": "{className} konnte nicht dekompiliert werden.",
+  "errorDecompilerTimeout": "Das Dekompilieren von {className} dauerte länger als {seconds} Sekunden und wurde abgebrochen.",
+  "errorWorkspaceLocked": "Der Arbeitsbereich {path} ist bereits in einem anderen Fenster geöffnet.",
+  "errorWorkspaceSchemaMismatch": "Dieser Arbeitsbereich wurde mit einer inkompatiblen Version erstellt (Format {found}, erwartet {expected}).",
+  "errorStorageFull": "Es ist nicht genügend freier Speicherplatz vorhanden.",
+  "errorPermissionDenied": "Der Zugriff auf {path} wurde verweigert.",
+  "errorUnexpected": "Ein unerwarteter Fehler ist aufgetreten."
+}

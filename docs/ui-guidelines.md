@@ -1,0 +1,71 @@
+# UI Guidelines
+
+> Status: **Approved** (2026-12-02). The main-window layout is intentionally not defined yet.
+
+## 1. Principles
+
+1. **Desktop first.** Mouse + keyboard, resizable windows, dense information. No mobile patterns
+   (bottom nav bars, giant touch targets, pull-to-refresh).
+2. **Never block the UI.** Anything that can take > 100 ms runs as a background job with visible
+   progress and a cancel action.
+3. **Show original data.** Display original entry names and archive paths (`a.ear!/b.war!/…`), never
+   escaped on-disk names.
+4. **Errors are information, not crashes.** Per-item problems are findings, shown inline and in a
+   findings list. Errors that block an action use the shared error widgets.
+
+## 2. Theme and colors
+
+- Material 3 via the `material_ui` package (import `package:material_ui/material_ui.dart`), built only in `app/lib/config/theme.dart` from `AppColors` in `app/lib/config/constants.dart`
+  (reference palette: amber brand `#F5A622`, slate accent `#3A4A63`, navy dark background `#0E1420`).
+- Widgets **never** hard-code colors or text styles; use `Theme.of(context).colorScheme` / `textTheme`.
+- Semantic colors: success (green), warning (amber), danger (red), always paired with an icon or text,
+  never color alone.
+- Every screen must work in light **and** dark mode (widget tests run in both).
+- Minimum contrast: WCAG AA (4.5:1 for body text, 3:1 for large text and icons).
+
+## 3. Typography
+
+- UI text: the platform default font via the Material text theme.
+- Code, bytecode, hashes, archive paths: the **monospace** style from the `CodeTheme` theme extension (`Theme.of(context).extension<CodeTheme>()!.textStyle`).
+- Long paths are truncated in the middle (`app.ear!/…/core.jar!/Foo.class`); the full value is shown in a tooltip and is copyable.
+
+## 4. Spacing and sizing
+
+- 4-px grid; use the `Spacing` constants (`xs 4, s 8, m 12, l 16, xl 24, xxl 32`).
+- Icons are 16 px in dense lists and trees, 20–24 px in toolbars.
+- Lists and trees with potentially thousands of items must be **virtualized**/lazy (`ListView.builder`
+  and the like); never build all children at once.
+
+## 5. Text and localization
+
+- All user-visible strings come from ARB (`context.l10n.<key>`); EN is the template, DE must be complete.
+- Key naming: lowerCamelCase with a screen prefix, e.g. `settingsThemeLabel`; generic ones use `common…` (`commonDismiss`); errors use `error<Type>` (`errorJavaNotFound`).
+- No string concatenation for sentences; use ARB placeholders and plurals.
+- Numbers, dates and sizes are formatted locale-aware (`intl`).
+- Tone: short, neutral, technical. Name the object and the action: "Java 17 or newer is required for decompiling."
+
+## 6. Feedback states
+
+| State | Pattern |
+|-------|---------|
+| Loading (< 1 s expected) | Inline `CircularProgressIndicator` (small) |
+| Long job | Determinate progress (done/total), elapsed time, cancel button |
+| Empty | Short explanation + primary action (e.g. "Open workspace") |
+| Error (blocking) | `AppErrorView` with localized message, optional details, retry if possible |
+| Error (global/unexpected) | SnackBar via `showAppError` |
+| Feature unavailable (e.g. no `javap`) | Hide it or disable it with a tooltip explaining why |
+
+## 7. Interaction
+
+- Clickable elements show `SystemMouseCursors.click`; every icon-only button has a tooltip.
+- Full keyboard navigation (Tab/arrow keys); visible focus indicators.
+- Shortcuts follow platform conventions (`Ctrl+F` search, `Ctrl+W` close tab, `Ctrl+,` settings).
+  Each shortcut is listed in the UI (tooltip or menu).
+- Right-click context menus for tree/list items (copy path, copy hash, open in file manager, …).
+- Destructive actions (delete a workspace) need confirmation; nothing ever touches input files.
+
+## 8. Components
+
+- Reusable widgets live in `app/lib/presentation/common/widgets/`, take data and callbacks only,
+  never read providers, and contain no business logic.
+- Screens (`app/lib/presentation/<screen>/`) are `ConsumerWidget`s that watch ViewModels from `core/*/state`.
