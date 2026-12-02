@@ -129,7 +129,7 @@ final class ArchiveScanner {
           try {
             children = Directory(dir).listSync(followLinks: false)..sort((a, b) => a.path.compareTo(b.path));
           } on FileSystemException catch (e) {
-            _addFinding(ScanFindingKindIn.permissionDenied, dir, e.toString());
+            _addFinding(FindingKindIn.permissionDenied, dir, e.toString());
             continue;
           }
           // Depth-first in name order (reverse push so that the first name is processed first).
@@ -149,7 +149,7 @@ final class ArchiveScanner {
           await _checkpoint();
         }
       default:
-        _addFinding(ScanFindingKindIn.inputNotFound, input.path, null);
+        _addFinding(FindingKindIn.inputNotFound, input.path, null);
     }
   }
 
@@ -160,7 +160,7 @@ final class ArchiveScanner {
     try {
       source = FileByteSource.open(path);
     } on FileSystemException catch (e) {
-      _addFinding(ScanFindingKindIn.permissionDenied, path, e.toString());
+      _addFinding(FindingKindIn.permissionDenied, path, e.toString());
       return;
     }
     try {
@@ -188,9 +188,9 @@ final class ArchiveScanner {
         );
       }
     } on FileSystemException catch (e) {
-      _addFinding(ScanFindingKindIn.permissionDenied, path, e.toString());
+      _addFinding(FindingKindIn.permissionDenied, path, e.toString());
     } on ZipFormatException catch (e) {
-      _addFinding(ScanFindingKindIn.archiveCorrupt, path, e.message);
+      _addFinding(FindingKindIn.archiveCorrupt, path, e.message);
     } finally {
       source.close();
     }
@@ -230,10 +230,10 @@ final class ArchiveScanner {
     try {
       reader = ZipReader.open(source);
     } on ZipFormatException catch (e) {
-      _addFinding(ScanFindingKindIn.archiveCorrupt, path, e.message);
+      _addFinding(FindingKindIn.archiveCorrupt, path, e.message);
       return;
     } on ZipUnsupportedException catch (e) {
-      _addFinding(ScanFindingKindIn.unsupportedArchive, path, e.message);
+      _addFinding(FindingKindIn.unsupportedArchive, path, e.message);
       return;
     }
     archive.entryCount = reader.entries.length;
@@ -246,7 +246,7 @@ final class ArchiveScanner {
     for (final entry in reader.entries) {
       await _checkpoint();
       if (isUnsafeEntryName(entry.name)) {
-        _addFinding(ScanFindingKindIn.pathTraversal, '$path!/${entry.name}', null);
+        _addFinding(FindingKindIn.pathTraversal, '$path!/${entry.name}', null);
         continue;
       }
       if (entry.isDirectory) continue;
@@ -275,7 +275,7 @@ final class ArchiveScanner {
 
         final nestedPath = '$path!/${entry.name}';
         if (depth + 1 > maxDepth) {
-          _addFinding(ScanFindingKindIn.nestingTooDeep, nestedPath, 'Limit $maxDepth');
+          _addFinding(FindingKindIn.nestingTooDeep, nestedPath, 'Limit $maxDepth');
           continue;
         }
         await _scanNested(
@@ -298,9 +298,9 @@ final class ArchiveScanner {
 
     // One finding per archive and problem type, not one per entry (a truncated jar has thousands).
     if (unsupported != null) {
-      _addFinding(ScanFindingKindIn.unsupportedArchive, path, _countDetail(unsupported, unsupportedCount));
+      _addFinding(FindingKindIn.unsupportedArchive, path, _countDetail(unsupported, unsupportedCount));
     }
-    if (corrupt != null) _addFinding(ScanFindingKindIn.archiveCorrupt, path, _countDetail(corrupt, corruptCount));
+    if (corrupt != null) _addFinding(FindingKindIn.archiveCorrupt, path, _countDetail(corrupt, corruptCount));
   }
 
   Future<void> _scanNested(
@@ -364,7 +364,7 @@ final class ArchiveScanner {
     return true;
   }
 
-  void _addFinding(ScanFindingKindIn kind, String path, String? detail) {
+  void _addFinding(FindingKindIn kind, String path, String? detail) {
     _findings.add(ScanFindingIn(kind: kind, path: path, detail: detail));
   }
 

@@ -380,6 +380,78 @@ abstract class AppLocalizations {
   /// **'Scan the inputs to find archives, nested archives and classes. Inputs are only read, never changed.'**
   String get scanNotScannedMessage;
 
+  /// Button: extract the scanned archives that are not extracted yet into the workspace.
+  ///
+  /// In en, this message translates to:
+  /// **'Extract'**
+  String get extractStart;
+
+  /// Tooltip of the disabled extract button before the first scan.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan the inputs before extracting.'**
+  String get extractNotScanned;
+
+  /// Tooltip of the disabled extract button when nothing is left to extract.
+  ///
+  /// In en, this message translates to:
+  /// **'All archives are extracted.'**
+  String get extractAllDone;
+
+  /// Title of the running extraction job card.
+  ///
+  /// In en, this message translates to:
+  /// **'Extraction'**
+  String get extractJobTitle;
+
+  /// Progress of a running extraction. All values are preformatted.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} / {total} archives · {files} files · {size} · {elapsed}'**
+  String extractProgress(String done, String total, String files, String size, String elapsed);
+
+  /// SnackBar after an extraction was cancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'The extraction was cancelled. Archives extracted so far are kept.'**
+  String get extractCancelled;
+
+  /// Title of the overview card that shows how much of the inventory is extracted.
+  ///
+  /// In en, this message translates to:
+  /// **'Extraction'**
+  String get extractionCardTitle;
+
+  /// Overview extraction card before anything was extracted.
+  ///
+  /// In en, this message translates to:
+  /// **'Extract the archives to look inside them. Every entry is written byte for byte into the workspace and verified with CRC32; the inputs are never changed.'**
+  String get extractionNoneMessage;
+
+  /// Overview extraction card: number of extracted archives. Values are preformatted.
+  ///
+  /// In en, this message translates to:
+  /// **'{extracted} of {total} unique archives extracted'**
+  String extractionStatus(String extracted, String total);
+
+  /// Overview extraction card: number and total size of the written files. Values are preformatted.
+  ///
+  /// In en, this message translates to:
+  /// **'{files} files · {size}'**
+  String extractionFiles(String files, String size);
+
+  /// Overview extraction card: entries not extracted or with a checksum mismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 entry was skipped or failed verification (see findings)} other{{count} entries were skipped or failed verification (see findings)}}'**
+  String extractionProblems(int count);
+
+  /// Label before the path of the folder that holds the extracted archives.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder'**
+  String get extractionFolder;
+
   /// Subtitle of the overview header after a scan: number of inputs and time of the last scan.
   ///
   /// In en, this message translates to:
@@ -631,6 +703,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{path} is nested deeper than {maxDepth} levels and was skipped.'**
   String errorNestingTooDeep(String path, int maxDepth);
+
+  /// Error/finding: an extracted entry's CRC32 or size differs from the value declared in its archive.
+  ///
+  /// In en, this message translates to:
+  /// **'{path} does not match its checksum. It was extracted exactly as stored, but the archive is probably damaged.'**
+  String errorChecksumMismatch(String path);
+
+  /// Error/finding: an archive file no longer matches the SHA-256 recorded by the scan (or was removed).
+  ///
+  /// In en, this message translates to:
+  /// **'{path} has changed since the last scan and was not extracted. Rescan to pick up the new content.'**
+  String errorArchiveChanged(String path);
+
+  /// Error/finding: an archive entry could not be written to disk during extraction.
+  ///
+  /// In en, this message translates to:
+  /// **'{path} could not be written to the workspace.'**
+  String errorEntryWriteFailed(String path);
 
   /// Error: no Java found.
   ///

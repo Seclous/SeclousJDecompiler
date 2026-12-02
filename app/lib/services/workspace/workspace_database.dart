@@ -94,6 +94,46 @@ class Findings extends Table {
   TextColumn get path => text()();
   TextColumn get detail => text().nullable()();
   DateTimeColumn get createdAt => dateTime()();
+
+  /// SHA-256 of the archive the finding belongs to, if the job tracks it (extraction): a rerun for that
+  /// archive replaces its findings, and findings of archives no longer in the inventory are removed.
+  TextColumn get archiveSha256 => text().nullable()();
+}
+
+/// An archive extracted into `extracted/<sha256>/` (F2). Keyed by SHA-256, not by archive id, so it
+/// survives rescans (ids are reassigned; unchanged archives keep their hash).
+@DataClassName('ExtractedArchiveRow')
+class ExtractedArchives extends Table {
+  TextColumn get sha256 => text()();
+  IntColumn get fileCount => integer()();
+  IntColumn get byteCount => integer()();
+
+  /// Entries skipped or not matching their checksum.
+  IntColumn get problemCount => integer()();
+  DateTimeColumn get extractedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {sha256};
+}
+
+/// An entry written to disk: original name ↔ escaped disk path (F2.3).
+@DataClassName('ExtractedEntryRow')
+@TableIndex(name: 'extracted_entries_archive_name', columns: {#archiveSha256, #name})
+class ExtractedEntries extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get archiveSha256 => text().references(ExtractedArchives, #sha256, onDelete: KeyAction.cascade)();
+
+  /// Original entry name as stored in the archive.
+  TextColumn get name => text()();
+
+  /// Path below `extracted/<sha256>/` (`/`-separated) if it differs from [name] (without trailing `/`).
+  TextColumn get diskPath => text().nullable()();
+  BoolColumn get isDirectory => boolean()();
+  IntColumn get size => integer()();
+  IntColumn get crc32 => integer()();
+
+  /// `false` if the bytes don't match the CRC32/size declared in the archive (kept as read).
+  BoolColumn get verified => boolean()();
 }
 
 /// The SQLite database inside a workspace (`<workspace>/workspace.db`, arc42 §5.3).
@@ -101,14 +141,25 @@ class Findings extends Table {
 /// Later features (extraction, xref, …) add their tables here and bump [schemaVersion]
 /// with a migration step in [migration].
 @DriftDatabase(
-  tables: [WorkspaceMeta, Inputs, Archives, ArchiveClassVersions, ArchiveLocations, LooseClasses, Findings],
+  tables: [
+    WorkspaceMeta,
+    Inputs,
+    Archives,
+    ArchiveClassVersions,
+    ArchiveLocations,
+    LooseClasses,
+    Findings,
+    ExtractedArchives,
+    ExtractedEntries,
+  ],
 )
 final class WorkspaceDatabase extends _$WorkspaceDatabase {
   WorkspaceDatabase(super.executor);
 
   /// Current schema version; stored in `PRAGMA user_version`.
   /// 1: meta + inputs. 2: scan inventory (archives, class versions, locations, loose classes, findings).
-  static const currentSchemaVersion = 2;
+  /// 3: extraction (extracted archives + entries, `findings.archive_sha256`).
+  static const currentSchemaVersion = 3;
 
   /// Identifies the file as a workspace of this app (`PRAGMA application_id`, ASCII "SJDC").
   static const applicationId = 0x534A4443;
@@ -129,6 +180,12 @@ final class WorkspaceDatabase extends _$WorkspaceDatabase {
         await m.createTable(archiveLocations);
         await m.createTable(looseClasses);
         await m.createTable(findings);
+      }
+      if (from < 3) {
+        // A v1 workspace got the current findings table (with the column) just above.
+        if (from >= 2) await m.addColumn(findings, findings.archiveSha256);
+        await m.createTable(extractedArchives);
+        await m.createTable(extractedEntries);
       }
     },
     beforeOpen: (details) async {

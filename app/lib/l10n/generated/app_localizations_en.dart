@@ -168,6 +168,57 @@ class AppLocalizationsEn extends AppLocalizations {
       'Scan the inputs to find archives, nested archives and classes. Inputs are only read, never changed.';
 
   @override
+  String get extractStart => 'Extract';
+
+  @override
+  String get extractNotScanned => 'Scan the inputs before extracting.';
+
+  @override
+  String get extractAllDone => 'All archives are extracted.';
+
+  @override
+  String get extractJobTitle => 'Extraction';
+
+  @override
+  String extractProgress(String done, String total, String files, String size, String elapsed) {
+    return '$done / $total archives · $files files · $size · $elapsed';
+  }
+
+  @override
+  String get extractCancelled => 'The extraction was cancelled. Archives extracted so far are kept.';
+
+  @override
+  String get extractionCardTitle => 'Extraction';
+
+  @override
+  String get extractionNoneMessage =>
+      'Extract the archives to look inside them. Every entry is written byte for byte into the workspace and verified with CRC32; the inputs are never changed.';
+
+  @override
+  String extractionStatus(String extracted, String total) {
+    return '$extracted of $total unique archives extracted';
+  }
+
+  @override
+  String extractionFiles(String files, String size) {
+    return '$files files · $size';
+  }
+
+  @override
+  String extractionProblems(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entries were skipped or failed verification (see findings)',
+      one: '1 entry was skipped or failed verification (see findings)',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get extractionFolder => 'Folder';
+
+  @override
   String overviewLastScan(int count, String date) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -327,6 +378,21 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String errorNestingTooDeep(String path, int maxDepth) {
     return '$path is nested deeper than $maxDepth levels and was skipped.';
+  }
+
+  @override
+  String errorChecksumMismatch(String path) {
+    return '$path does not match its checksum. It was extracted exactly as stored, but the archive is probably damaged.';
+  }
+
+  @override
+  String errorArchiveChanged(String path) {
+    return '$path has changed since the last scan and was not extracted. Rescan to pick up the new content.';
+  }
+
+  @override
+  String errorEntryWriteFailed(String path) {
+    return '$path could not be written to the workspace.';
   }
 
   @override

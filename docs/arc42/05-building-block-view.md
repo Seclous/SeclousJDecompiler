@@ -52,7 +52,7 @@ lib/
 | `mapping` | Parse ProGuard/R8 `mapping.txt`, provide original↔obfuscated lookups | filesystem |
 | `export` | Inventory to JSON/CSV | filesystem |
 | `settings` | Theme mode, locale, Java path (app-level, outside workspaces) | shared_preferences / file |
-| `jobs` | Long-running background jobs (progress stream, cancellation, findings) used by scan/decompile/index. Not a separate module yet: the scan has its own isolate runner + job ViewModel; extracted into `jobs` once a second job (batch decompile) needs it | isolates |
+| `jobs` | Long-running background jobs (progress stream, cancellation, findings) used by scan/extraction/decompile/index. `services/jobs` provides the generic isolate runner (cooperative cancel, kill after 2 s, messages, error propagation); each feature keeps its own job ViewModel | isolates |
 
 ## 5.3 Level 2: workspace on disk
 
@@ -61,7 +61,7 @@ lib/
 ├── workspace.db                 SQLite: inputs, archives, entries, name mapping, classes, refs, findings, FTS
 ├── workspace.lock               exclusive OS lock while the workspace is open (one app instance per workspace)
 ├── tmp/                         temporary files of running jobs (e.g. `tmp/scan`: nested archives > 64 MB), removed afterwards
-├── extracted/<archive-id>/…     one folder per unique archive (SHA-256), mirroring entry paths (escaped)
+├── extracted/<sha256>/…         one folder per unique archive, named by its SHA-256 (archive ids change on rescans), mirroring entry paths (escaped)
 ├── decompiled/<archive-id>/…    .java output per archive
 ├── exports/
 └── logs/

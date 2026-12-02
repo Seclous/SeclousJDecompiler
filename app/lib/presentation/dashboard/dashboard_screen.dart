@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:seclous_jdecompiler/config/constants.dart';
 import 'package:seclous_jdecompiler/config/routes.dart';
+import 'package:seclous_jdecompiler/core/extraction/state/extraction_provider.dart';
 import 'package:seclous_jdecompiler/core/scan/state/scan_provider.dart';
 import 'package:seclous_jdecompiler/core/workspace/domain/recent_workspace_entity.dart';
 import 'package:seclous_jdecompiler/core/workspace/domain/workspace_entity.dart';
@@ -95,7 +96,24 @@ final class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   void _cancelScan() => ref.read(scanJobProvider.notifier).cancel();
 
-  void _retrySummary() => ref.invalidate(scanSummaryProvider);
+  /// Extracts the pending archives and reports an error or cancellation as a SnackBar once it ends.
+  Future<void> _extract() async {
+    await ref.read(extractionJobProvider.notifier).start();
+    if (!mounted) return;
+    final job = ref.read(extractionJobProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    if (job.error != null) {
+      showAppError(messenger, context, job.error!);
+    } else if (job.cancelled) {
+      messenger.showSnackBar(SnackBar(content: Text(context.l10n.extractCancelled)));
+    }
+  }
+
+  void _cancelExtract() => ref.read(extractionJobProvider.notifier).cancel();
+
+  void _retrySummary() => ref
+    ..invalidate(scanSummaryProvider)
+    ..invalidate(extractionSummaryProvider);
 
   List<Widget> _workspaceMenuItems(WorkspaceEntity? workspace, List<RecentWorkspaceEntity> recent) {
     final l10n = context.l10n;
@@ -147,6 +165,8 @@ final class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final summaryState = ref.watch(scanSummaryProvider);
     final summary = summaryState.value;
     final job = ref.watch(scanJobProvider);
+    final extractionState = ref.watch(extractionSummaryProvider);
+    final extractionJob = ref.watch(extractionJobProvider);
 
     return CallbackShortcuts(
       bindings: {
@@ -198,12 +218,20 @@ final class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           (final WorkspaceEntity ws, DashboardTab.overview) => WorkspaceOverview(
                             workspace: ws,
                             summary: summary,
-                            summaryError: summaryState.hasError ? summaryState.error : null,
+                            summaryError: summaryState.hasError
+                                ? summaryState.error
+                                : extractionState.hasError
+                                ? extractionState.error
+                                : null,
                             job: job,
+                            extraction: extractionState.value,
+                            extractionJob: extractionJob,
                             onAddFiles: _addFiles,
                             onAddFolder: _addFolder,
                             onScan: _scan,
                             onCancelScan: _cancelScan,
+                            onExtract: _extract,
+                            onCancelExtract: _cancelExtract,
                             onRetrySummary: _retrySummary,
                           ),
                           (_, _) => EmptyStateView(

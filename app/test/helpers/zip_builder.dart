@@ -16,6 +16,9 @@ final class ZipTestEntry {
   final List<int>? rawName;
   final bool utf8Flag;
 
+  /// Overrides the CRC-32 written into the headers (to simulate corrupt data).
+  final int? crc;
+
   ZipTestEntry(
     this.name,
     this.data, {
@@ -24,6 +27,7 @@ final class ZipTestEntry {
     this.method,
     this.rawName,
     this.utf8Flag = false,
+    this.crc,
   });
 
   /// A directory entry.
@@ -33,7 +37,8 @@ final class ZipTestEntry {
       encrypted = false,
       method = null,
       rawName = null,
-      utf8Flag = false;
+      utf8Flag = false,
+      crc = null;
 }
 
 /// Minimal class-file header with the given [major] version (plus some filler bytes).
@@ -62,7 +67,7 @@ Uint8List buildZip(List<ZipTestEntry> entries, {List<int> prefix = const [], boo
     final compressed = e.deflate ? ZLibEncoder(raw: true).convert(e.data) : e.data;
     final method = e.method ?? (e.deflate ? 8 : 0);
     final flags = (e.encrypted ? 0x1 : 0) | (e.utf8Flag ? 0x800 : 0);
-    final crc = crc32(e.data);
+    final crc = e.crc ?? crc32(e.data);
     final offset = out.length;
 
     out

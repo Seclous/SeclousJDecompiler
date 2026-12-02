@@ -16,11 +16,11 @@
 - F1.7 Corrupt, truncated or encrypted archives produce a finding; the scan continues.
 - F1.8 Runs as a background job with progress and cancellation.
 
-### F2 Extract · planned · no Java
-- F2.1 Byte-identical extraction into the workspace, one folder per unique archive.
-- F2.2 CRC32 verification of every entry.
-- F2.3 Reversible escaping of names the filesystem can't hold (case collisions, reserved names, illegal characters, long paths); the original↔disk mapping is stored in the DB.
-- F2.4 The UI and exports always show original names and archive paths (`a.ear!/b.war!/…`).
+### F2 Extract · in progress · no Java
+- F2.1 Byte-identical extraction into the workspace, one folder per unique archive. *(Done: explicit, incremental, cancellable job; `extracted/<sha256>/`.)*
+- F2.2 CRC32 verification of every entry. *(Done: mismatches keep the bytes as read and become findings.)*
+- F2.3 Reversible escaping of names the filesystem can't hold (case collisions, reserved names, illegal characters, long paths); the original↔disk mapping is stored in the DB. *(Done.)*
+- F2.4 The UI and exports always show original names and archive paths (`a.ear!/b.war!/…`). *(Open until the archive tree and the export exist.)*
 
 ### F3 Inspect · planned · no Java
 - F3.1 Archive details: size, entry count, SHA-256, `MANIFEST.MF`, `pom.properties` (GAV), multi-release versions, nesting path.

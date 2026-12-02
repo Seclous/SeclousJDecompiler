@@ -62,17 +62,20 @@ final class ScanRepoImpl implements ScanRepo {
     );
   });
 
-  /// Maps a stored finding kind (a [ScanFindingKindIn] name) to its [AppException]; unknown kinds
+  /// Maps a stored finding kind (a [FindingKindIn] name) to its [AppException]; unknown kinds
   /// (e.g. from a newer app version) become [Unexpected].
   static AppException problemOf(String kind, String path) {
-    final kindIn = ScanFindingKindIn.values.asNameMap()[kind];
+    final kindIn = FindingKindIn.values.asNameMap()[kind];
     return switch (kindIn) {
-      ScanFindingKindIn.archiveCorrupt => ArchiveCorrupt(archivePath: path),
-      ScanFindingKindIn.unsupportedArchive => UnsupportedArchive(archivePath: path),
-      ScanFindingKindIn.pathTraversal => PathTraversalRejected(entryName: path),
-      ScanFindingKindIn.nestingTooDeep => NestingTooDeep(archivePath: path, maxDepth: ScanLimits.maxNestingDepth),
-      ScanFindingKindIn.permissionDenied => PermissionDenied(path: path),
-      ScanFindingKindIn.inputNotFound => InputNotFound(inputPath: path),
+      FindingKindIn.archiveCorrupt => ArchiveCorrupt(archivePath: path),
+      FindingKindIn.unsupportedArchive => UnsupportedArchive(archivePath: path),
+      FindingKindIn.pathTraversal => PathTraversalRejected(entryName: path),
+      FindingKindIn.nestingTooDeep => NestingTooDeep(archivePath: path, maxDepth: ScanLimits.maxNestingDepth),
+      FindingKindIn.permissionDenied => PermissionDenied(path: path),
+      FindingKindIn.inputNotFound => InputNotFound(inputPath: path),
+      FindingKindIn.checksumMismatch => ChecksumMismatch(entryPath: path),
+      FindingKindIn.archiveChanged => ArchiveChanged(archivePath: path),
+      FindingKindIn.writeFailed => EntryWriteFailed(entryPath: path),
       null => const Unexpected(),
     };
   }

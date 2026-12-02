@@ -100,9 +100,9 @@ void main() {
 
     final findings = {for (final f in result.findings) (f.kind, f.path)};
     expect(findings, {
-      (ScanFindingKindIn.pathTraversal, '${fixtures.ear}!/../../etc/passwd'),
-      (ScanFindingKindIn.archiveCorrupt, sep('${fixtures.inputDir}/broken.jar')),
-      (ScanFindingKindIn.unsupportedArchive, sep('${fixtures.inputDir}/secret.zip')),
+      (FindingKindIn.pathTraversal, '${fixtures.ear}!/../../etc/passwd'),
+      (FindingKindIn.archiveCorrupt, sep('${fixtures.inputDir}/broken.jar')),
+      (FindingKindIn.unsupportedArchive, sep('${fixtures.inputDir}/secret.zip')),
     });
     // The readable class next to the encrypted one is still counted.
     final secret = result.locations.firstWhere((l) => l.path.endsWith('secret.zip'));
@@ -116,7 +116,7 @@ void main() {
 
     expect(result.locations.map((l) => l.depth), [0, 1, 2]);
     final finding = result.findings.single;
-    expect(finding.kind, ScanFindingKindIn.nestingTooDeep);
+    expect(finding.kind, FindingKindIn.nestingTooDeep);
     expect(finding.path, '${file.path}!/level1.jar!/level2.jar!/level3.jar');
   });
 
@@ -131,7 +131,7 @@ void main() {
   test('missing inputs become findings', () async {
     final missing = p.join(temp.path, 'gone');
     final result = await scanner().scan([ScanInputIn(id: 1, path: missing)]);
-    expect(result.findings.single.kind, ScanFindingKindIn.inputNotFound);
+    expect(result.findings.single.kind, FindingKindIn.inputNotFound);
     expect(result.findings.single.path, missing);
   });
 
