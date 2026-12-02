@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -280,6 +281,89 @@ void main() {
     await tap(tester, find.byKey(const Key('classView.tab.3')));
     await tap(tester, find.byKey(const Key('classView.close.3')));
     await tap(tester, find.byKey(const Key('classView.close.4')));
+    expect(find.text('Pick a class on the left.'), findsOneWidget);
+  });
+
+  testWidgets('class view: tabs that do not fit collapse into a three-dots menu', (tester) async {
+    await pumpPage(
+      tester,
+      size: const Size(800, 700),
+      stack: const [ClassViewRoute(sha256: FakeInspectionRepo.coreSha, path: FakeInspectionRepo.corePath)],
+    );
+    await tap(tester, find.byKey(const Key('classView.tree.e:3')));
+    expect(find.byKey(const Key('classView.tabsMenu')), findsNothing);
+
+    await tap(tester, find.byKey(const Key('classView.tree.e:4')));
+    await tap(tester, find.byKey(const Key('classView.tree.e:5')));
+    expect(find.byKey(const Key('classView.tabsMenu')), findsOneWidget);
+    expect(tester.takeException(), isNull); // no RenderFlex overflow
+    // The active tab stays visible, at least one other one is hidden.
+    expect(find.byKey(const Key('classView.tab.5')), findsOneWidget);
+    expect(
+      find.byKey(const Key('classView.tab.3')).evaluate().length +
+          find.byKey(const Key('classView.tab.4')).evaluate().length,
+      lessThan(2),
+    );
+
+    // The menu lists every open class; picking a hidden one makes it visible.
+    await tap(tester, find.byKey(const Key('classView.tabsMenu')));
+    for (final i in [3, 4, 5]) {
+      expect(find.byKey(Key('classView.tabMenu.$i')), findsOneWidget);
+    }
+    final hidden = find.byKey(const Key('classView.tab.3')).evaluate().isEmpty ? 3 : 4;
+    await tap(tester, find.byKey(Key('classView.tabMenu.$hidden')));
+    expect(find.byKey(Key('classView.tab.$hidden')), findsOneWidget);
+
+    // Closing tabs until they fit again removes the menu.
+    await tap(tester, find.byKey(Key('classView.close.$hidden')));
+    expect(find.byKey(const Key('classView.tabsMenu')), findsNothing);
+  });
+
+  testWidgets('class view: right-click on a tab closes others / left / right / all', (tester) async {
+    await pumpPage(
+      tester,
+      stack: const [ClassViewRoute(sha256: FakeInspectionRepo.coreSha, path: FakeInspectionRepo.corePath)],
+    );
+    Future<void> openAll() async {
+      for (final i in [3, 4, 5]) {
+        await tap(tester, find.byKey(Key('classView.tree.e:$i')));
+      }
+    }
+
+    Future<void> contextAction(int tab, String action) async {
+      await tester.tap(find.byKey(Key('classView.tab.$tab')), buttons: kSecondaryButton);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(Key('classView.tabContext.$action.$tab')));
+      await tester.pumpAndSettle();
+    }
+
+    List<int> openTabs() => [
+      for (final i in [3, 4, 5])
+        if (find.byKey(Key('classView.tab.$i')).evaluate().isNotEmpty) i,
+    ];
+
+    await openAll();
+    // Nothing left of the first tab → disabled.
+    await tester.tap(find.byKey(const Key('classView.tab.3')), buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    expect(tester.widget<MenuItemButton>(find.byKey(const Key('classView.tabContext.closeLeft.3'))).onPressed, isNull);
+    await tester.tapAt(Offset.zero);
+    await tester.pumpAndSettle();
+
+    await contextAction(4, 'closeRight'); // active 5 closed → 4 becomes active
+    expect(openTabs(), [3, 4]);
+    await contextAction(4, 'closeLeft');
+    expect(openTabs(), [4]);
+
+    await openAll();
+    await contextAction(4, 'closeOthers');
+    expect(openTabs(), [4]);
+
+    await openAll();
+    await contextAction(3, 'close');
+    expect(openTabs(), [4, 5]);
+    await contextAction(5, 'closeAll');
+    expect(openTabs(), isEmpty);
     expect(find.text('Pick a class on the left.'), findsOneWidget);
   });
 
