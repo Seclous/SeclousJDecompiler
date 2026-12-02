@@ -25,6 +25,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get commonRetry => 'Erneut versuchen';
 
   @override
+  String get commonCancel => 'Abbrechen';
+
+  @override
   String get dashboardEmptyTitle => 'Kein Arbeitsbereich geöffnet';
 
   @override
@@ -68,6 +71,94 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get dashboardStatusOffline => 'Offline';
+
+  @override
+  String get dashboardSearchNotIndexed => 'Die Suche ist verfügbar, sobald der Arbeitsbereich gescannt wurde.';
+
+  @override
+  String get dashboardNotScannedTitle => 'Noch nichts anzuzeigen';
+
+  @override
+  String get dashboardNotScannedMessage =>
+      'Diese Ansicht füllt sich, sobald die Eingaben des Arbeitsbereichs gescannt wurden.';
+
+  @override
+  String get workspaceNew => 'Neuer Arbeitsbereich…';
+
+  @override
+  String get workspaceOpen => 'Arbeitsbereich öffnen…';
+
+  @override
+  String get workspaceClose => 'Arbeitsbereich schließen';
+
+  @override
+  String get workspaceRecentTitle => 'Zuletzt verwendete Arbeitsbereiche';
+
+  @override
+  String get workspaceRecentForget => 'Aus der Liste entfernen';
+
+  @override
+  String get workspaceAddFiles => 'Dateien hinzufügen…';
+
+  @override
+  String get workspaceAddFolder => 'Ordner hinzufügen…';
+
+  @override
+  String get workspaceAddInputs => 'Eingaben hinzufügen';
+
+  @override
+  String get workspaceInputsTitle => 'Eingaben';
+
+  @override
+  String get workspaceInputsEmpty =>
+      'Noch keine Eingaben. Füge die Dateien und Ordner hinzu, die du analysieren möchtest.';
+
+  @override
+  String get workspaceInputKindFile => 'Datei';
+
+  @override
+  String get workspaceInputKindDirectory => 'Ordner';
+
+  @override
+  String workspaceSummary(int count, String date) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Eingaben',
+      one: '1 Eingabe',
+      zero: 'Keine Eingaben',
+    );
+    return '$_temp0 · erstellt am $date';
+  }
+
+  @override
+  String get createWorkspaceTitle => 'Neuer Arbeitsbereich';
+
+  @override
+  String get createWorkspaceDirectoryLabel => 'Verzeichnis';
+
+  @override
+  String get createWorkspaceDirectoryHelp =>
+      'Ein leerer oder neuer Ordner. Er enthält die entpackten Dateien, dekompilierten Quellen und die Datenbank.';
+
+  @override
+  String get createWorkspaceDirectoryNone => 'Kein Verzeichnis gewählt';
+
+  @override
+  String get createWorkspaceBrowse => 'Durchsuchen…';
+
+  @override
+  String get createWorkspaceNameLabel => 'Name';
+
+  @override
+  String get createWorkspaceInputsHelp =>
+      'Zu analysierende Dateien und Ordner. Sie werden nur gelesen, nie verändert. Weitere kannst du später hinzufügen.';
+
+  @override
+  String get createWorkspaceRemoveInput => 'Eingabe entfernen';
+
+  @override
+  String get createWorkspaceCreate => 'Erstellen';
 
   @override
   String get settingsThemeLabel => 'Darstellung';
@@ -134,6 +225,31 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String errorWorkspaceSchemaMismatch(int found, int expected) {
     return 'Dieser Arbeitsbereich wurde mit einer inkompatiblen Version erstellt (Format $found, erwartet $expected).';
+  }
+
+  @override
+  String errorWorkspaceNotFound(String path) {
+    return '$path enthält keinen Arbeitsbereich.';
+  }
+
+  @override
+  String errorWorkspaceCorrupt(String path) {
+    return 'Die Datenbank des Arbeitsbereichs in $path ist beschädigt und kann nicht gelesen werden.';
+  }
+
+  @override
+  String errorWorkspaceDirectoryNotEmpty(String path) {
+    return '$path ist nicht leer. Wähle einen leeren oder neuen Ordner für den Arbeitsbereich.';
+  }
+
+  @override
+  String errorWorkspaceOverlapsInput(String workspace, String input) {
+    return 'Der Arbeitsbereich $workspace und die Eingabe $input dürfen nicht ineinander liegen.';
+  }
+
+  @override
+  String errorInputNotFound(String path) {
+    return 'Die Eingabe $path existiert nicht.';
   }
 
   @override

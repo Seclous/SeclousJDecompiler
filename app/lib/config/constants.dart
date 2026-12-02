@@ -43,6 +43,7 @@ abstract final class Styling {
   static const statusBarHeight = 26.0;
   static const controlRadius = 6.0;
   static const searchFieldWidth = 280.0;
+  static const workspaceSwitcherMaxWidth = 240.0;
   static const selectedTabAlpha = 0.22;
 
   static const codeFontFamily = 'monospace';

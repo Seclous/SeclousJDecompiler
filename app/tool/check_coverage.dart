@@ -1,4 +1,5 @@
 // Coverage gate: line coverage of lib/core + lib/services must be >= the threshold (default 80).
+// Generated code (`*.g.dart`, e.g. drift) is excluded.
 //
 // Usage (from app/): fvm flutter test --coverage && fvm dart run tool/check_coverage.dart [threshold]
 // ignore_for_file: avoid_print
@@ -19,7 +20,8 @@ void main(List<String> args) {
 
   for (final line in lcov.readAsLinesSync()) {
     if (line.startsWith('SF:')) {
-      inGatedFile = gated.hasMatch(line.substring(3));
+      final path = line.substring(3);
+      inGatedFile = gated.hasMatch(path) && !path.endsWith('.g.dart');
     } else if (inGatedFile && line.startsWith('DA:')) {
       total++;
       if (int.parse(line.substring(3).split(',')[1]) > 0) hit++;

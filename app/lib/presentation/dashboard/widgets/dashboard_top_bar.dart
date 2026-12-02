@@ -12,8 +12,11 @@ final class DashboardTopBar extends StatelessWidget {
   /// Label of the open workspace, or `null` when none is open.
   final String? workspaceName;
 
-  /// Opens the workspace menu; `null` disables the switcher.
-  final VoidCallback? onWorkspaceSwitcherPressed;
+  /// Entries of the workspace menu (new, open, recent, close); the switcher button opens it.
+  final List<Widget> workspaceMenuItems;
+
+  /// Tooltip of the disabled search field (why it's unavailable).
+  final String searchUnavailableReason;
 
   final FocusNode searchFocusNode;
   final bool searchEnabled;
@@ -23,7 +26,8 @@ final class DashboardTopBar extends StatelessWidget {
     required this.selectedTab,
     required this.onTabSelected,
     required this.workspaceName,
-    required this.onWorkspaceSwitcherPressed,
+    required this.workspaceMenuItems,
+    required this.searchUnavailableReason,
     required this.searchFocusNode,
     required this.searchEnabled,
     required this.onSettingsPressed,
@@ -46,17 +50,23 @@ final class DashboardTopBar extends StatelessWidget {
         children: [
           const _Logo(),
           const SizedBox(width: Spacing.m),
-          Tooltip(
-            message: l10n.dashboardWorkspaceSwitcherTooltip,
-            child: TextButton.icon(
-              key: const Key('dashboard.workspaceSwitcher'),
-              onPressed: onWorkspaceSwitcherPressed,
-              icon: const Icon(Icons.arrow_drop_down, size: 20),
-              label: Text(workspaceName ?? l10n.dashboardWorkspaceNone),
-              style: TextButton.styleFrom(
-                backgroundColor: theme.colorScheme.surfaceContainerHighest,
-                foregroundColor: theme.colorScheme.onSurfaceVariant,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Styling.controlRadius)),
+          MenuAnchor(
+            menuChildren: workspaceMenuItems,
+            builder: (context, controller, child) => Tooltip(
+              message: l10n.dashboardWorkspaceSwitcherTooltip,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: Styling.workspaceSwitcherMaxWidth),
+                child: TextButton.icon(
+                  key: const Key('dashboard.workspaceSwitcher'),
+                  onPressed: () => controller.isOpen ? controller.close() : controller.open(),
+                  icon: const Icon(Icons.arrow_drop_down, size: 20),
+                  label: Text(workspaceName ?? l10n.dashboardWorkspaceNone, overflow: TextOverflow.ellipsis),
+                  style: TextButton.styleFrom(
+                    backgroundColor: theme.colorScheme.surfaceContainerHighest,
+                    foregroundColor: theme.colorScheme.onSurfaceVariant,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Styling.controlRadius)),
+                  ),
+                ),
               ),
             ),
           ),
@@ -85,7 +95,11 @@ final class DashboardTopBar extends StatelessWidget {
           Flexible(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: Styling.searchFieldWidth),
-              child: _SearchField(focusNode: searchFocusNode, enabled: searchEnabled),
+              child: _SearchField(
+                focusNode: searchFocusNode,
+                enabled: searchEnabled,
+                unavailableReason: searchUnavailableReason,
+              ),
             ),
           ),
           const SizedBox(width: Spacing.s),
@@ -163,8 +177,9 @@ final class _NavTab extends StatelessWidget {
 final class _SearchField extends StatelessWidget {
   final FocusNode focusNode;
   final bool enabled;
+  final String unavailableReason;
 
-  const _SearchField({required this.focusNode, required this.enabled});
+  const _SearchField({required this.focusNode, required this.enabled, required this.unavailableReason});
 
   @override
   Widget build(BuildContext context) {
@@ -209,6 +224,6 @@ final class _SearchField extends StatelessWidget {
     );
 
     // UI guidelines §6: unavailable features are disabled with a tooltip that explains why.
-    return enabled ? field : Tooltip(message: l10n.dashboardSearchUnavailable, child: field);
+    return enabled ? field : Tooltip(message: unavailableReason, child: field);
   }
 }

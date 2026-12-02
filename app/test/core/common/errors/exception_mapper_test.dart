@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:seclous_jdecompiler/core/common/errors/app_exception.dart';
 import 'package:seclous_jdecompiler/core/common/errors/exception_mapper.dart';
 import 'package:seclous_jdecompiler/core/common/errors/guard_exceptions.dart';
+import 'package:sqlite3/sqlite3.dart' show SqliteException;
 
 FileSystemException _fsError(int code) => FileSystemException('failed', '/some/path', OSError('os error', code));
 
@@ -29,6 +30,21 @@ void main() {
       test('maps ERROR_ACCESS_DENIED to PermissionDenied with path', () {
         final mapped = ExceptionMapper.map(_fsError(5), null, true);
         expect(mapped, isA<PermissionDenied>().having((e) => e.path, 'path', '/some/path'));
+      });
+    });
+
+    group('SqliteException', () {
+      test('maps SQLITE_FULL (incl. extended codes) to StorageFull', () {
+        expect(ExceptionMapper.map(SqliteException(extendedResultCode: 13, message: 'full')), isA<StorageFull>());
+        expect(
+          ExceptionMapper.map(SqliteException(extendedResultCode: 13 | (1 << 8), message: 'full')),
+          isA<StorageFull>(),
+        );
+      });
+
+      test('maps other codes to Unexpected', () {
+        final error = SqliteException(extendedResultCode: 1, message: 'error');
+        expect(ExceptionMapper.map(error), isA<Unexpected>().having((e) => e.cause, 'cause', same(error)));
       });
     });
 

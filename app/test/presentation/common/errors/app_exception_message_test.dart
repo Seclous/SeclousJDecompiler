@@ -16,6 +16,11 @@ const _allExceptions = <AppException>[
   DecompilerTimeout(className: 'com.acme.Bar', timeout: Duration(seconds: 30)),
   WorkspaceLocked(workspacePath: '/ws'),
   WorkspaceSchemaMismatch(foundVersion: 1, expectedVersion: 2),
+  WorkspaceNotFound(workspacePath: '/ws'),
+  WorkspaceCorrupt(workspacePath: '/ws'),
+  WorkspaceDirectoryNotEmpty(workspacePath: '/ws'),
+  WorkspaceOverlapsInput(workspacePath: '/in/ws', inputPath: '/in'),
+  InputNotFound(inputPath: '/missing.jar'),
   StorageFull(),
   PermissionDenied(path: '/root'),
   Unexpected(),
@@ -35,6 +40,11 @@ void main() {
       test('placeholders are filled in', () {
         expect(appExceptionMessage(const JavaTooOld(foundVersion: 11, requiredVersion: 17), l10n), contains('11'));
         expect(appExceptionMessage(const ArchiveCorrupt(archivePath: 'x/y.jar'), l10n), contains('x/y.jar'));
+        final overlap = appExceptionMessage(
+          const WorkspaceOverlapsInput(workspacePath: '/in/ws', inputPath: '/in'),
+          l10n,
+        );
+        expect(overlap, allOf(contains('/in/ws'), contains('/in')));
       });
     });
   }

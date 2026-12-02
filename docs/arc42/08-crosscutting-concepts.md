@@ -6,7 +6,7 @@
 
 1. **Services** throw low-level exceptions (`FileSystemException`, `FormatException`, `ProcessException`, `SqliteException`, own `ZipFormatException`, …).
 2. **Data layer** catches at the repo boundary and calls `ExceptionMapper.map(Object error, StackTrace st)`, which returns a `sealed class AppException`:
-   `ArchiveCorrupt`, `UnsupportedArchive`, `PathTraversalRejected`, `NestingTooDeep`, `JavaNotFound`, `JavaTooOld`, `DecompilerFailed`, `DecompilerTimeout`, `WorkspaceLocked`, `WorkspaceSchemaMismatch`, `StorageFull`, `PermissionDenied`, `Unexpected`.
+   `ArchiveCorrupt`, `UnsupportedArchive`, `PathTraversalRejected`, `NestingTooDeep`, `JavaNotFound`, `JavaTooOld`, `DecompilerFailed`, `DecompilerTimeout`, `WorkspaceLocked`, `WorkspaceSchemaMismatch`, `WorkspaceNotFound`, `WorkspaceCorrupt`, `WorkspaceDirectoryNotEmpty`, `WorkspaceOverlapsInput`, `InputNotFound`, `StorageFull`, `PermissionDenied`, `Unexpected`.
    The mapper is the **only** place that knows about low-level exception types.
 3. **ViewModels** use `AsyncValue.guard`, so state carries an `AppException`.
 4. **UI** renders errors through one widget/helper (`AppErrorView` / `showAppError`), which turns an `AppException` into a localized message (ARB key per subtype) plus optional details.
@@ -36,7 +36,7 @@
 
 - Zip-slip: entry names with `..` segments, absolute paths or drive letters are rejected (finding) and never written.
 - Nesting depth limit (default 10).
-- Input files are opened read-only, and the workspace must not lie inside an input directory (avoids self-scanning).
+- Input files are opened read-only, the workspace must not lie inside an input directory, and no input may lie inside the workspace (avoids self-scanning).
 - No zip-bomb limits (decision; see Risks).
 
 ## 8.6 Logging

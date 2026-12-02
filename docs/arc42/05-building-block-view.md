@@ -59,6 +59,7 @@ lib/
 ```
 <workspace>/
 ├── workspace.db                 SQLite: inputs, archives, entries, name mapping, classes, refs, findings, FTS
+├── workspace.lock               exclusive OS lock while the workspace is open (one app instance per workspace)
 ├── extracted/<archive-id>/…     one folder per unique archive (SHA-256), mirroring entry paths (escaped)
 ├── decompiled/<archive-id>/…    .java output per archive
 ├── exports/
@@ -67,3 +68,5 @@ lib/
 
 The tree shown to the user is built from the DB (`app.ear!/web.war!/WEB-INF/lib/core.jar!/…`).
 Duplicate archives (same SHA-256) are extracted once and appear at every location.
+`workspace.db` is identified by `PRAGMA application_id` (0x534A4443, "SJDC") and carries its schema version in
+`PRAGMA user_version`; foreign or newer databases are rejected before anything is written.

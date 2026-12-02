@@ -12,6 +12,8 @@
   "@commonDetails": { "description": "Expands technical details of an error." },
   "commonRetry": "Retry",
   "@commonRetry": { "description": "Retries a failed action." },
+  "commonCancel": "Cancel",
+  "@commonCancel": { "description": "Cancels a dialog." },
 
   "dashboardEmptyTitle": "No workspace open",
   "@dashboardEmptyTitle": { "description": "Title of the empty state in the main window when no workspace is open." },
@@ -43,6 +45,61 @@
   "@dashboardStatusNoWorkspace": { "description": "Status bar text when no workspace is open." },
   "dashboardStatusOffline": "Offline",
   "@dashboardStatusOffline": { "description": "Status bar indicator: the app never uses the network." },
+  "dashboardSearchNotIndexed": "Search is available once the workspace has been scanned.",
+  "@dashboardSearchNotIndexed": { "description": "Tooltip of the disabled global search field while a workspace is open but not scanned." },
+  "dashboardNotScannedTitle": "Nothing to show yet",
+  "@dashboardNotScannedTitle": { "description": "Title of a tab page while the open workspace has not been scanned." },
+  "dashboardNotScannedMessage": "This view fills once the workspace inputs have been scanned.",
+  "@dashboardNotScannedMessage": { "description": "Explanation on a tab page while the open workspace has not been scanned." },
+
+  "workspaceNew": "New workspace…",
+  "@workspaceNew": { "description": "Action/menu item: create a new workspace (opens a dialog)." },
+  "workspaceOpen": "Open workspace…",
+  "@workspaceOpen": { "description": "Action/menu item: open an existing workspace directory (opens a folder picker)." },
+  "workspaceClose": "Close workspace",
+  "@workspaceClose": { "description": "Menu item: close the open workspace." },
+  "workspaceRecentTitle": "Recent workspaces",
+  "@workspaceRecentTitle": { "description": "Heading of the list of recently opened workspaces." },
+  "workspaceRecentForget": "Remove from list",
+  "@workspaceRecentForget": { "description": "Tooltip: remove a workspace from the recent list (doesn't delete anything)." },
+  "workspaceAddFiles": "Add files…",
+  "@workspaceAddFiles": { "description": "Action: add input files (opens a file picker)." },
+  "workspaceAddFolder": "Add folder…",
+  "@workspaceAddFolder": { "description": "Action: add an input folder (opens a folder picker)." },
+  "workspaceAddInputs": "Add inputs",
+  "@workspaceAddInputs": { "description": "Overview action: opens a menu to add input files or folders." },
+  "workspaceInputsTitle": "Inputs",
+  "@workspaceInputsTitle": { "description": "Heading of the list of workspace inputs (files/folders that are scanned)." },
+  "workspaceInputsEmpty": "No inputs yet. Add the files and folders you want to analyse.",
+  "@workspaceInputsEmpty": { "description": "Shown when the workspace has no inputs." },
+  "workspaceInputKindFile": "File",
+  "@workspaceInputKindFile": { "description": "Kind of an input: a single file." },
+  "workspaceInputKindDirectory": "Folder",
+  "@workspaceInputKindDirectory": { "description": "Kind of an input: a folder that is scanned recursively." },
+  "workspaceSummary": "{count, plural, =0{No inputs} =1{1 input} other{{count} inputs}} · created {date}",
+  "@workspaceSummary": {
+    "description": "Subtitle of the overview header: number of inputs and creation date.",
+    "placeholders": { "count": { "type": "int" }, "date": { "type": "String" } }
+  },
+
+  "createWorkspaceTitle": "New workspace",
+  "@createWorkspaceTitle": { "description": "Title of the dialog that creates a workspace." },
+  "createWorkspaceDirectoryLabel": "Directory",
+  "@createWorkspaceDirectoryLabel": { "description": "Label of the workspace directory field." },
+  "createWorkspaceDirectoryHelp": "An empty or new folder. It will hold the extracted files, decompiled sources and the database.",
+  "@createWorkspaceDirectoryHelp": { "description": "Help text below the workspace directory field." },
+  "createWorkspaceDirectoryNone": "No directory chosen",
+  "@createWorkspaceDirectoryNone": { "description": "Placeholder of the directory field before one is chosen." },
+  "createWorkspaceBrowse": "Browse…",
+  "@createWorkspaceBrowse": { "description": "Button: choose the workspace directory." },
+  "createWorkspaceNameLabel": "Name",
+  "@createWorkspaceNameLabel": { "description": "Label of the workspace name field." },
+  "createWorkspaceInputsHelp": "Files and folders to analyse. They are only read, never changed. You can add more later.",
+  "@createWorkspaceInputsHelp": { "description": "Help text of the inputs section in the create dialog." },
+  "createWorkspaceRemoveInput": "Remove input",
+  "@createWorkspaceRemoveInput": { "description": "Tooltip: remove an input from the list in the create dialog." },
+  "createWorkspaceCreate": "Create",
+  "@createWorkspaceCreate": { "description": "Confirms the create-workspace dialog." },
 
   "settingsThemeLabel": "Appearance",
   "@settingsThemeLabel": { "description": "Section title for the theme setting." },
@@ -103,6 +160,31 @@
   "@errorWorkspaceSchemaMismatch": {
     "description": "Error: workspace DB schema version mismatch.",
     "placeholders": { "found": { "type": "int" }, "expected": { "type": "int" } }
+  },
+  "errorWorkspaceNotFound": "{path} does not contain a workspace.",
+  "@errorWorkspaceNotFound": {
+    "description": "Error: the chosen directory is not a workspace of this app.",
+    "placeholders": { "path": { "type": "String" } }
+  },
+  "errorWorkspaceCorrupt": "The workspace database in {path} is damaged and cannot be read.",
+  "@errorWorkspaceCorrupt": {
+    "description": "Error: workspace DB unreadable.",
+    "placeholders": { "path": { "type": "String" } }
+  },
+  "errorWorkspaceDirectoryNotEmpty": "{path} is not empty. Choose an empty or new folder for the workspace.",
+  "@errorWorkspaceDirectoryNotEmpty": {
+    "description": "Error: a new workspace needs an empty directory.",
+    "placeholders": { "path": { "type": "String" } }
+  },
+  "errorWorkspaceOverlapsInput": "The workspace {workspace} and the input {input} must not lie inside each other.",
+  "@errorWorkspaceOverlapsInput": {
+    "description": "Error: workspace inside an input or input inside the workspace.",
+    "placeholders": { "workspace": { "type": "String" }, "input": { "type": "String" } }
+  },
+  "errorInputNotFound": "The input {path} does not exist.",
+  "@errorInputNotFound": {
+    "description": "Error: an input file/folder is missing.",
+    "placeholders": { "path": { "type": "String" } }
   },
   "errorStorageFull": "There is not enough free disk space.",
   "@errorStorageFull": { "description": "Error: disk full." },

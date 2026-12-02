@@ -1,26 +1,38 @@
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:seclous_jdecompiler/config/constants.dart';
 import 'package:seclous_jdecompiler/config/routes.dart';
+import 'package:seclous_jdecompiler/core/workspace/domain/recent_workspace_entity.dart';
+import 'package:seclous_jdecompiler/core/workspace/domain/workspace_entity.dart';
+import 'package:seclous_jdecompiler/core/workspace/state/workspace_provider.dart';
+import 'package:seclous_jdecompiler/presentation/common/errors/app_error_view.dart';
 import 'package:seclous_jdecompiler/presentation/common/l10n/l10n_extension.dart';
+import 'package:seclous_jdecompiler/presentation/common/pickers/path_picker.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/empty_state_view.dart';
 import 'package:seclous_jdecompiler/presentation/dashboard/dashboard_tab.dart';
 import 'package:seclous_jdecompiler/presentation/dashboard/widgets/dashboard_status_bar.dart';
 import 'package:seclous_jdecompiler/presentation/dashboard/widgets/dashboard_top_bar.dart';
+import 'package:seclous_jdecompiler/presentation/dashboard/widgets/no_workspace_actions.dart';
+import 'package:seclous_jdecompiler/presentation/dashboard/widgets/workspace_overview.dart';
+import 'package:seclous_jdecompiler/presentation/workspace/create_workspace_dialog.dart';
 
-/// Main window frame (UI guidelines §9, `mockups/3-dashboard.html`): top bar with the top-level tabs,
-/// the selected tab's page and the status bar.
+/// Main window frame (UI guidelines §9, `mockups/3-dashboard.html`): top bar with the workspace
+/// switcher and the top-level tabs, the selected tab's page and the status bar.
 ///
-/// There is no workspace feature yet, so every tab shows the "no workspace" empty state and the
-/// workspace switcher and search are disabled.
-final class DashboardScreen extends StatefulWidget {
+/// Without a workspace every tab shows the "no workspace" empty state with *New* / *Open* actions.
+/// With one, the overview lists its inputs; the other tabs wait for the scan feature.
+final class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
 
   @override
-  State<DashboardScreen> createState() => _DashboardScreenState();
+  ConsumerState<DashboardScreen> createState() => _DashboardScreenState();
 }
 
-final class _DashboardScreenState extends State<DashboardScreen> {
+final class _DashboardScreenState extends ConsumerState<DashboardScreen> {
+  static const _newShortcut = SingleActivator(LogicalKeyboardKey.keyN, control: true);
+  static const _openShortcut = SingleActivator(LogicalKeyboardKey.keyO, control: true);
+
   final _searchFocusNode = FocusNode(debugLabel: 'dashboard.search');
   DashboardTab _selectedTab = DashboardTab.overview;
 
@@ -30,14 +42,97 @@ final class _DashboardScreenState extends State<DashboardScreen> {
     super.dispose();
   }
 
+  WorkspaceNotifier get _workspace => ref.read(workspaceProvider.notifier);
+
+  PathPicker get _picker => ref.read(pathPickerProvider);
+
   void _openSettings() => Navigator.of(context).pushNamed(Routes.settings);
+
+  /// Runs a workspace action and shows its error, if any, as a SnackBar (the open workspace stays open).
+  Future<void> _run(Future<void> Function() action) async {
+    await action();
+    if (!mounted) return;
+    final result = ref.read(workspaceProvider);
+    if (result.hasError) showAppError(ScaffoldMessenger.of(context), context, result.error!);
+  }
+
+  Future<void> _newWorkspace() => showCreateWorkspaceDialog(context);
+
+  Future<void> _openWorkspace() async {
+    final directory = await _picker.pickDirectory();
+    if (directory != null) await _run(() => _workspace.open(directory));
+  }
+
+  Future<void> _openRecent(String path) => _run(() => _workspace.open(path));
+
+  Future<void> _closeWorkspace() => _run(_workspace.close);
+
+  Future<void> _addFiles() async {
+    final files = await _picker.pickFiles();
+    if (files.isNotEmpty) await _run(() => _workspace.addInputs(files));
+  }
+
+  Future<void> _addFolder() async {
+    final directory = await _picker.pickDirectory();
+    if (directory != null) await _run(() => _workspace.addInputs([directory]));
+  }
+
+  void _forgetRecent(String path) => ref.read(recentWorkspacesProvider.notifier).forget(path);
+
+  List<Widget> _workspaceMenuItems(WorkspaceEntity? workspace, List<RecentWorkspaceEntity> recent) {
+    final l10n = context.l10n;
+    final others = recent.where((r) => r.path != workspace?.path).toList();
+
+    return [
+      MenuItemButton(
+        key: const Key('workspaceMenu.new'),
+        leadingIcon: const Icon(Icons.create_new_folder_outlined, size: 18),
+        shortcut: _newShortcut,
+        onPressed: _newWorkspace,
+        child: Text(l10n.workspaceNew),
+      ),
+      MenuItemButton(
+        key: const Key('workspaceMenu.open'),
+        leadingIcon: const Icon(Icons.folder_open_outlined, size: 18),
+        shortcut: _openShortcut,
+        onPressed: _openWorkspace,
+        child: Text(l10n.workspaceOpen),
+      ),
+      if (others.isNotEmpty) ...[
+        const Divider(height: 1),
+        for (final r in others)
+          MenuItemButton(
+            key: Key('workspaceMenu.recent.${r.path}'),
+            leadingIcon: const Icon(Icons.history, size: 18),
+            onPressed: () => _openRecent(r.path),
+            child: Tooltip(message: r.path, child: Text(r.name)),
+          ),
+      ],
+      if (workspace != null) ...[
+        const Divider(height: 1),
+        MenuItemButton(
+          key: const Key('workspaceMenu.close'),
+          leadingIcon: const Icon(Icons.close, size: 18),
+          onPressed: _closeWorkspace,
+          child: Text(l10n.workspaceClose),
+        ),
+      ],
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final workspaceState = ref.watch(workspaceProvider);
+    final workspace = workspaceState.value;
+    final recent = ref.watch(recentWorkspacesProvider).value ?? const <RecentWorkspaceEntity>[];
+
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyF, control: true): _searchFocusNode.requestFocus,
         const SingleActivator(LogicalKeyboardKey.comma, control: true): _openSettings,
+        _newShortcut: _newWorkspace,
+        _openShortcut: _openWorkspace,
       },
       child: Focus(
         autofocus: true,
@@ -47,20 +142,54 @@ final class _DashboardScreenState extends State<DashboardScreen> {
               DashboardTopBar(
                 selectedTab: _selectedTab,
                 onTabSelected: (tab) => setState(() => _selectedTab = tab),
-                workspaceName: null,
-                onWorkspaceSwitcherPressed: null,
+                workspaceName: workspace?.name,
+                workspaceMenuItems: _workspaceMenuItems(workspace, recent),
                 searchFocusNode: _searchFocusNode,
+                // Search needs the index built by the scan feature.
                 searchEnabled: false,
+                searchUnavailableReason: workspace == null
+                    ? l10n.dashboardSearchUnavailable
+                    : l10n.dashboardSearchNotIndexed,
                 onSettingsPressed: _openSettings,
               ),
+              SizedBox(height: 2, child: workspaceState.isLoading ? const LinearProgressIndicator(minHeight: 2) : null),
               Expanded(
                 // IndexedStack keeps each tab's state (scroll position, filters) while switching.
                 child: IndexedStack(
                   index: _selectedTab.index,
-                  children: [for (final tab in DashboardTab.values) _TabPage(tab: tab)],
+                  children: [
+                    for (final tab in DashboardTab.values)
+                      _TabPage(
+                        tab: tab,
+                        child: switch ((workspace, tab)) {
+                          (null, _) => EmptyStateView(
+                            icon: tab.icon,
+                            title: l10n.dashboardEmptyTitle,
+                            message: l10n.dashboardEmptyMessage,
+                            action: NoWorkspaceActions(
+                              onNew: _newWorkspace,
+                              onOpen: _openWorkspace,
+                              recent: tab == DashboardTab.overview ? recent : const [],
+                              onOpenRecent: _openRecent,
+                              onForgetRecent: _forgetRecent,
+                            ),
+                          ),
+                          (final WorkspaceEntity ws, DashboardTab.overview) => WorkspaceOverview(
+                            workspace: ws,
+                            onAddFiles: _addFiles,
+                            onAddFolder: _addFolder,
+                          ),
+                          (_, _) => EmptyStateView(
+                            icon: tab.icon,
+                            title: l10n.dashboardNotScannedTitle,
+                            message: l10n.dashboardNotScannedMessage,
+                          ),
+                        },
+                      ),
+                  ],
                 ),
               ),
-              const DashboardStatusBar(workspacePath: null),
+              DashboardStatusBar(workspacePath: workspace?.path),
             ],
           ),
         ),
@@ -69,15 +198,17 @@ final class _DashboardScreenState extends State<DashboardScreen> {
   }
 }
 
-/// Placeholder page of one tab until its feature exists: page header + "no workspace" empty state.
+/// Page of one tab. The overview of an open workspace brings its own header (with actions);
+/// every other page gets the tab title as header.
 final class _TabPage extends StatelessWidget {
   final DashboardTab tab;
+  final Widget child;
 
-  const _TabPage({required this.tab});
+  const _TabPage({required this.tab, required this.child});
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
+    final hasOwnHeader = child is WorkspaceOverview;
 
     return Padding(
       key: Key('dashboard.page.${tab.name}'),
@@ -85,11 +216,34 @@ final class _TabPage extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(tab.label(l10n), style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
-          Expanded(
-            child: EmptyStateView(icon: tab.icon, title: l10n.dashboardEmptyTitle, message: l10n.dashboardEmptyMessage),
-          ),
+          if (!hasOwnHeader)
+            Text(
+              tab.label(context.l10n),
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
+            ),
+          Expanded(child: _ScrollableIfEmptyState(child: child)),
         ],
+      ),
+    );
+  }
+}
+
+/// Empty states (with the recent list) can be taller than small windows; let them scroll.
+/// The overview manages its own scrolling (input list).
+final class _ScrollableIfEmptyState extends StatelessWidget {
+  final Widget child;
+
+  const _ScrollableIfEmptyState({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    if (child is! EmptyStateView) return child;
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: constraints.maxHeight),
+          child: child,
+        ),
       ),
     );
   }
