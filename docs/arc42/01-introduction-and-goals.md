@@ -28,7 +28,7 @@ the inventory of an application server or a fat jar.
 | F10 | **Workspace persistence**: reopen a workspace without rescanning | No |
 | F11 | Dark/light/system theme; English + German UI | No |
 
-**Backlog (not MVP):** archive diff, main-window layout variants (layout still to be decided).
+**Backlog (not MVP):** archive diff.
 
 ## 1.3 Quality goals
 

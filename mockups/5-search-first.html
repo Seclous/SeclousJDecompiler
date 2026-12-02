@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>5 · Search first</title>
+<link rel="stylesheet" href="mockup.css">
+<script src="mockup.js"></script>
+<style>
+  .app { grid-template-rows: 64px 1fr 26px; }
+  .topbar { gap: 16px; }
+  .bigsearch { flex: 1; max-width: 760px; display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 10px;
+    background: var(--surface2); border: 2px solid var(--brand); font-size: 14px; }
+  .bigsearch .q { font-family: var(--mono); }
+  .bigsearch .caret { width: 1px; height: 18px; background: var(--text); }
+  .scopes { display: flex; gap: 6px; padding: 8px 16px; border-bottom: 1px solid var(--border); background: var(--surface); align-items: center; }
+  .main { display: grid; grid-template-columns: 420px 1fr; min-height: 0; }
+  .results { border-right: 1px solid var(--border); background: var(--surface); overflow: auto; }
+  .group { padding: 8px 14px 4px; font-size: 11px; font-weight: 600; text-transform: uppercase; color: var(--text2); letter-spacing: .04em; }
+  .res { padding: 6px 14px; display: flex; flex-direction: column; gap: 2px; }
+  .res:hover { background: var(--hover); }
+  .res.sel { background: var(--sel); box-shadow: inset 3px 0 0 var(--brand); }
+  .res .t { display: flex; gap: 6px; align-items: center; }
+  mark { background: rgba(245,166,34,.45); color: inherit; border-radius: 2px; }
+  .drawer-btn { position: absolute; left: 0; top: 50%; }
+</style>
+</head>
+<body>
+<!-- Concept: Spotlight/command-palette driven. No permanent tree; search is the primary navigation. Tree opens as a drawer (☰). -->
+<div class="app">
+  <header class="topbar">
+    <button class="icon-btn" title="Archive tree (Ctrl+B)">☰</button>
+    <span class="logo">SeclousJDecompiler</span>
+    <div class="bigsearch">⌕ <span class="q">Invoice</span><span class="caret"></span><span class="spacer"></span><kbd>Ctrl+K</kbd></div>
+    <span class="ws">▾ acme-prod-2026-11</span>
+    <button class="icon-btn" title="Settings (Ctrl+,)">⚙</button>
+  </header>
+
+  <div style="display:flex;flex-direction:column;min-height:0">
+    <div class="scopes">
+      <span class="chip brand">All</span><span class="chip">Classes</span><span class="chip">Members</span><span class="chip">Source text</span><span class="chip">Archives</span><span class="chip">Files</span>
+      <span class="spacer"></span><span class="muted small">38 results · 41 ms</span>
+    </div>
+    <div class="main" style="flex:1">
+      <section class="results">
+        <div class="group">Classes (12)</div>
+        <div class="res sel"><div class="t"><span class="i cl">C</span><b><mark>Invoice</mark>Service</b></div><div class="muted small mono">com.acme.billing · billing-core-3.4.1.jar</div></div>
+        <div class="res"><div class="t"><span class="i cl">C</span><mark>Invoice</mark></div><div class="muted small mono">com.acme.billing.model · billing-core-3.4.1.jar</div></div>
+        <div class="res"><div class="t"><span class="i cl">C</span><mark>Invoice</mark>Repository</div><div class="muted small mono">com.acme.billing · billing-core-3.4.1.jar</div></div>
+        <div class="res"><div class="t"><span class="i cl">C</span><mark>Invoice</mark>Controller</div><div class="muted small mono">com.acme.web · billing-web.war!/WEB-INF/classes</div></div>
+        <div class="res"><div class="t"><span class="i cl">C</span><mark>Invoice</mark>PdfRenderer</div><div class="muted small mono">com.acme.reports · reporting-service.jar!/BOOT-INF/classes</div></div>
+        <div class="group">Members (19)</div>
+        <div class="res"><div class="t"><span class="i if">m</span>finalize<span class="muted">(long) : <mark>Invoice</mark></span></div><div class="muted small mono">InvoiceService</div></div>
+        <div class="res"><div class="t"><span class="i if">f</span>last<mark>Invoice</mark>Id <span class="muted">: long</span></div><div class="muted small mono">CustomerAccount</div></div>
+        <div class="group">Source text (7, decompiled only)</div>
+        <div class="res"><div class="mono small">throw new IllegalStateException("<mark>Invoice</mark> already final");</div><div class="muted small mono">InvoiceService.java:41</div></div>
+      </section>
+
+      <section class="panel" style="border:0">
+        <div class="tabs"><span class="tab active">InvoiceService <span class="x">✕</span></span><span class="tab">Invoice <span class="x">✕</span></span></div>
+        <div class="subtabs">
+          <span class="subtab active">Source</span><span class="subtab">Bytecode</span><span class="subtab">Info</span><span class="subtab">Used by (7)</span>
+          <span class="spacer"></span>
+          <div class="breadcrumb small">acme-suite.ear <span class="sep">!/</span> billing-web.war <span class="sep">!/</span> … <span class="sep">!/</span> <b>billing-core-3.4.1.jar</b></div>
+        </div>
+        <div class="panel-b">
+<pre class="code"><span class="l"><span class="kw">package</span> com.acme.billing;</span><span class="l"></span><span class="l"><span class="ann">@Service</span></span><span class="l"><span class="kw">public class</span> <span class="ty"><mark>Invoice</mark>Service</span> <span class="kw">implements</span> <span class="ty link">BillingService</span> {</span><span class="l">   <span class="kw">private final</span> <span class="ty link"><mark>Invoice</mark>Repository</span> repository;</span><span class="l">   <span class="kw">private final</span> <span class="ty link">TaxCalculator</span> taxCalculator;</span><span class="l"></span><span class="l">   <span class="kw">public</span> <span class="ty"><mark>Invoice</mark></span> finalize(<span class="kw">long</span> invoiceId) {</span><span class="l">      <span class="ty"><mark>Invoice</mark></span> invoice = <span class="kw">this</span>.repository.findById(invoiceId).orElseThrow();</span><span class="l">      <span class="kw">if</span> (invoice.getStatus() == <span class="num">2</span>) {</span><span class="l">         <span class="kw">throw new</span> <span class="ty">IllegalStateException</span>(<span class="str">"Invoice already final"</span>);</span><span class="l">      }</span><span class="l">      invoice.setTax(<span class="kw">this</span>.taxCalculator.compute(invoice.getNet(), <span class="str">"DE"</span>));</span><span class="l">      <span class="kw">return</span> <span class="kw">this</span>.repository.save(invoice);</span><span class="l">   }</span><span class="l">}</span></pre>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <footer class="statusbar">
+    <span class="job">Indexing <span class="progress"><i style="width:88%"></i></span> 88 %</span><span class="spacer"></span>
+    <span>↑↓ navigate · Enter open · Ctrl+Enter open in new tab</span><span>Offline</span>
+  </footer>
+</div>
+</body>
+</html>

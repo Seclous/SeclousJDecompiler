@@ -16,4 +16,4 @@
 | R10 | **Legal**: decompiling third-party code may be restricted by license (EU Software Directive Art. 6) | Misuse | Documented in the user docs (decision: no in-app dialog) |
 | R11 | Obfuscated jars stay hard to read without a mapping file | Limited usefulness | Mapping support (F9); documented |
 | R12 | No bundled JRE and no network | Users must install Java themselves | Clear guidance in UI + docs |
-| R13 | Undecided items (UI layout, CI/release workflow) | Rework | Tracked as open questions in `CLAUDE.md` |
+| R13 | Undecided items (CI/release workflow) | Rework | Tracked as open questions in `CLAUDE.md` |

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Layout Mockups</title>
+<link rel="stylesheet" href="mockup.css">
+<script>
+  try { document.documentElement.dataset.theme = localStorage.getItem('mockTheme') || 'light'; } catch (_) {}
+</script>
+<style>
+  body { overflow: auto; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 32px 24px; }
+  h1 { margin: 0 0 4px; }
+  .grid6 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 24px; }
+  a.card { color: inherit; text-decoration: none; display: flex; flex-direction: column; gap: 8px; }
+  a.card:hover { border-color: var(--brand); }
+  .n { width: 26px; height: 26px; border-radius: 13px; background: var(--brand); color: #000; display: grid; place-items: center; font-weight: 700; }
+  .sk { height: 90px; border: 1px solid var(--border); border-radius: 6px; display: grid; gap: 3px; padding: 3px; background: var(--surface2); }
+  .sk i { background: var(--surface); border-radius: 3px; border: 1px solid var(--border); }
+  .sk i.b { background: var(--sel); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>SeclousJDecompiler: main-window layout mockups</h1>
+  <p class="muted">Six layout concepts, all using the same sample workspace. Inside a mockup, use the dark pill at the bottom right to switch the theme and move between mockups.</p>
+  <div class="grid6">
+    <a class="card" href="1-classic-ide.html">
+      <div class="sk" style="grid-template-columns:1fr 2.2fr 1fr;grid-template-rows:2fr 1fr"><i style="grid-row:1/3"></i><i class="b"></i><i></i><i style="grid-column:2/4"></i></div>
+      <div style="display:flex;gap:8px;align-items:center"><span class="n">1</span><b>Classic IDE</b></div>
+      <div class="muted small">Archive tree, editor tabs, inspector and a findings/jobs panel, all visible at once. Familiar from IntelliJ and JD-GUI, and the densest layout.</div>
+    </a>
+    <a class="card" href="2-rail-master-detail.html">
+      <div class="sk" style="grid-template-columns:.35fr 1.3fr 3fr"><i class="b"></i><i></i><i></i></div>
+      <div style="display:flex;gap:8px;align-items:center"><span class="n">2</span><b>Navigation rail</b></div>
+      <div class="muted small">Material 3 rail for switching views (Archives, Search, Xref, Findings, Jobs), with a list and a detail page beside it. The closest fit to Flutter's built-in components.</div>
+    </a>
+    <a class="card" href="3-dashboard.html">
+      <div class="sk" style="grid-template-columns:repeat(5,1fr);grid-template-rows:.6fr 1fr 1fr"><i class="b"></i><i class="b"></i><i class="b"></i><i class="b"></i><i class="b"></i><i style="grid-column:1/4"></i><i style="grid-column:4/6"></i><i style="grid-column:1/4"></i><i style="grid-column:4/6"></i></div>
+      <div style="display:flex;gap:8px;align-items:center"><span class="n">3</span><b>Dashboard first</b></div>
+      <div class="muted small">The workspace overview (stats, versions, findings, jobs) is the home screen, and you drill down into archives and classes from there. Good for audits.</div>
+    </a>
+    <a class="card" href="4-miller-columns.html">
+      <div class="sk" style="grid-template-columns:repeat(6,1fr);grid-template-rows:1fr 1.3fr"><i></i><i></i><i></i><i></i><i></i><i class="b"></i><i style="grid-column:1/5"></i><i style="grid-column:5/7"></i></div>
+      <div style="display:flex;gap:8px;align-items:center"><span class="n">4</span><b>Miller columns</b></div>
+      <div class="muted small">Finder-style columns with one column per nesting level (EAR → WAR → lib → JAR → package → class), so the nesting is always visible. Preview below.</div>
+    </a>
+    <a class="card" href="5-search-first.html">
+      <div class="sk" style="grid-template-columns:1fr 2fr;grid-template-rows:.4fr 2fr"><i class="b" style="grid-column:1/3"></i><i></i><i></i></div>
+      <div style="display:flex;gap:8px;align-items:center"><span class="n">5</span><b>Search first</b></div>
+      <div class="muted small">Ctrl+K search over classes, members and source is the main way to navigate. The archive tree is only a drawer. Fastest when you know what you're looking for.</div>
+    </a>
+    <a class="card" href="6-inventory-table.html">
+      <div class="sk" style="grid-template-rows:1.6fr 1fr;grid-template-columns:1fr 1fr"><i style="grid-column:1/3"></i><i class="b"></i><i></i></div>
+      <div style="display:flex;gap:8px;align-items:center"><span class="n">6</span><b>Inventory table</b></div>
+      <div class="muted small">Spreadsheet-like table of all archives (nesting shown by indent, sortable columns for GAV, hash, Java version, findings), with class list and source in a bottom split.</div>
+    </a>
+  </div>
+
+  <h1 style="margin-top:40px">Drill-down views (Dashboard first)</h1>
+  <p class="muted">The chosen layout 3 and the views behind its top tabs. Top tabs and row links are clickable.</p>
+  <div class="grid6">
+    <a class="card" href="3-dashboard.html?d"><div style="display:flex;gap:8px;align-items:center"><span class="n">O</span><b>Overview</b></div><div class="muted small">Home: stats, Java versions, largest archives, findings, jobs.</div></a>
+    <a class="card" href="d1-archives.html"><div style="display:flex;gap:8px;align-items:center"><span class="n">1</span><b>Archives tab</b></div><div class="muted small">All archives, nested or flat, with facets (type, Java, status, input), bulk decompile.</div></a>
+    <a class="card" href="d2-archive-detail.html"><div style="display:flex;gap:8px;align-items:center"><span class="n">2</span><b>Archive detail</b></div><div class="muted small">Nesting breadcrumb, stats, sub-tabs (Classes, Files, Nested, Dependencies, Findings), manifest, identity, locations.</div></a>
+    <a class="card" href="d3-class-view.html"><div style="display:flex;gap:8px;align-items:center"><span class="n">3</span><b>Class view</b></div><div class="muted small">Class tree of the archive, code tabs (Source/Bytecode/Hex), class info, members, uses / used by.</div></a>
+    <a class="card" href="d4-classes.html"><div style="display:flex;gap:8px;align-items:center"><span class="n">4</span><b>Classes tab</b></div><div class="muted small">Workspace-wide search over class names, members, source text and strings, with preview.</div></a>
+    <a class="card" href="d5-dependencies.html"><div style="display:flex;gap:8px;align-items:center"><span class="n">5</span><b>Dependencies tab</b></div><div class="muted small">Archive graph centred on one archive (used by ← → depends on), reference details, unresolved references.</div></a>
+    <a class="card" href="d6-findings.html"><div style="display:flex;gap:8px;align-items:center"><span class="n">6</span><b>Findings tab</b></div><div class="muted small">All per-item problems, filterable by type and severity, with details and actions.</div></a>
+  </div>
+</div>
+</body>
+</html>

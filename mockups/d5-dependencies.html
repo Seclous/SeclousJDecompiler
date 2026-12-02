@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>D5 · Dependencies tab</title>
+<link rel="stylesheet" href="mockup.css">
+<script src="mockup.js"></script>
+<style>
+  .grid3 { display: grid; grid-template-columns: 1fr 360px; gap: 16px; flex: 1; min-height: 0; }
+  .graph { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+  svg { flex: 1; width: 100%; }
+  svg .edge { stroke: var(--text2); stroke-opacity: .5; fill: none; }
+  svg .edge.out { stroke: var(--brand); stroke-opacity: .9; }
+  svg .node rect { fill: var(--surface2); stroke: var(--border); }
+  svg .node.focus rect { fill: var(--sel); stroke: var(--brand); stroke-width: 2; }
+  svg .node.missing rect { stroke: var(--danger); stroke-dasharray: 4 3; }
+  svg text { fill: var(--text); font: 12px var(--mono); }
+  svg text.lbl { fill: var(--text2); font: 600 11px "Segoe UI", system-ui, sans-serif; letter-spacing: .04em; }
+  svg text.n { fill: var(--text2); font-size: 10px; }
+</style>
+</head>
+<body>
+<!-- Dependencies tab: archive-to-archive graph from the xref index, centred on one archive (used-by left, depends-on right), plus unresolved references. -->
+<div class="app">
+  <header class="topbar">
+    <span class="logo">SeclousJDecompiler</span>
+    <span class="ws">▾ acme-prod-2026-11</span>
+    <nav class="navtabs"><a href="3-dashboard.html?d">Overview</a><a href="d1-archives.html">Archives</a><a href="d4-classes.html">Classes</a><a class="active" href="d5-dependencies.html">Dependencies</a><a href="d6-findings.html">Findings</a></nav>
+    <span class="spacer"></span>
+    <span class="search">⌕ Search… <kbd>Ctrl+F</kbd></span>
+    <button class="icon-btn" title="Settings (Ctrl+,)">⚙</button>
+  </header>
+
+  <main class="content">
+    <div class="page-h">
+      <h2>Dependencies</h2>
+      <span class="search" style="min-width:300px">Focus: <b class="mono" style="color:var(--text)">billing-core-3.4.1.jar</b> ▾</span>
+      <span class="chip brand">Graph</span><span class="chip">Matrix</span><span class="chip">Table</span>
+      <span class="spacer"></span>
+      <label class="small"><input type="checkbox" checked> Hide JDK modules</label>
+      <label class="small"><input type="checkbox"> Transitive</label>
+    </div>
+
+    <div class="grid3">
+      <div class="card graph">
+        <svg viewBox="0 0 900 420" preserveAspectRatio="xMidYMid meet">
+          <text class="lbl" x="60" y="30">USED BY</text>
+          <text class="lbl" x="660" y="30">DEPENDS ON</text>
+          <!-- edges in -->
+          <path class="edge" d="M240 95 C 320 95, 320 210, 360 210"/>
+          <path class="edge" d="M240 175 C 320 175, 320 210, 360 210"/>
+          <path class="edge" d="M240 255 C 320 255, 320 210, 360 210"/>
+          <!-- edges out -->
+          <path class="edge out" d="M560 210 C 600 210, 600 75, 660 75" stroke-width="4"/>
+          <path class="edge out" d="M560 210 C 600 210, 600 145, 660 145" stroke-width="2.5"/>
+          <path class="edge out" d="M560 210 C 600 210, 600 215, 660 215" stroke-width="1.8"/>
+          <path class="edge out" d="M560 210 C 600 210, 600 285, 660 285" stroke-width="1.2"/>
+          <path class="edge out" d="M560 210 C 600 210, 600 355, 660 355" stroke-width="1"/>
+          <!-- used by -->
+          <g class="node"><rect x="40" y="75" width="200" height="40" rx="8"/><text x="54" y="99">billing-web.war</text><text class="n" x="200" y="99">58</text></g>
+          <g class="node"><rect x="40" y="155" width="200" height="40" rx="8"/><text x="54" y="179">admin-web.war</text><text class="n" x="200" y="179">21</text></g>
+          <g class="node"><rect x="40" y="235" width="200" height="40" rx="8"/><text x="54" y="259">acme-ejb.jar</text><text class="n" x="200" y="259">9</text></g>
+          <!-- focus -->
+          <g class="node focus"><rect x="360" y="180" width="200" height="60" rx="10"/><text x="376" y="206">billing-core-3.4.1</text><text class="n" x="376" y="225">212 classes</text></g>
+          <!-- depends on -->
+          <g class="node"><rect x="660" y="55" width="210" height="40" rx="8"/><text x="674" y="79">spring-context-6.1.3</text><text class="n" x="836" y="79">212</text></g>
+          <g class="node"><rect x="660" y="125" width="210" height="40" rx="8"/><text x="674" y="149">spring-core-6.1.3</text><text class="n" x="842" y="149">87</text></g>
+          <g class="node"><rect x="660" y="195" width="210" height="40" rx="8"/><text x="674" y="219">jackson-databind-2.17</text><text class="n" x="842" y="219">41</text></g>
+          <g class="node"><rect x="660" y="265" width="210" height="40" rx="8"/><text x="674" y="289">slf4j-api-2.0.12</text><text class="n" x="842" y="289">30</text></g>
+          <g class="node missing"><rect x="660" y="335" width="210" height="40" rx="8"/><text x="674" y="359">? jakarta.mail.*</text><text class="n" x="842" y="359">6</text></g>
+        </svg>
+        <div class="statusbar" style="border-radius:0 0 12px 12px">Edge width = number of references · click a node to refocus · double-click to open the archive</div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:16px;min-height:0">
+        <div class="card" style="padding:0;overflow:hidden">
+          <div class="panel-h">spring-context-6.1.3.jar · 212 refs</div>
+          <table class="grid">
+            <tr><th>From (billing-core)</th><th>To</th></tr>
+            <tr><td class="mono">InvoiceService</td><td class="mono">@Service</td></tr>
+            <tr><td class="mono">DunningService</td><td class="mono">@Scheduled</td></tr>
+            <tr><td class="mono">BillingConfig</td><td class="mono">@Configuration</td></tr>
+            <tr><td class="mono muted" colspan="2">+ 209 more…</td></tr>
+          </table>
+        </div>
+        <div class="card">
+          <div class="section-t danger">Unresolved references (6)</div>
+          <div class="small muted" style="margin-bottom:6px">Referenced but not found in any scanned archive.</div>
+          <div class="mono small">jakarta.mail.Session<br>jakarta.mail.Transport<br>jakarta.mail.internet.MimeMessage<br><span class="muted">+ 3 more</span></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="statusbar"><span>Xref index: 912,405 classes · 14.2 M references</span><span class="spacer"></span><span>Offline</span></footer>
+</div>
+</body>
+</html>

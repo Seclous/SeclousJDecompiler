@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>D4 · Classes tab</title>
+<link rel="stylesheet" href="mockup.css">
+<script src="mockup.js"></script>
+<style>
+  .content { padding: 0; gap: 0; }
+  .toolbar { display: flex; align-items: center; gap: 8px; padding: 12px 24px; background: var(--surface); border-bottom: 1px solid var(--border); }
+  .scopes { display: flex; gap: 6px; padding: 8px 24px; border-bottom: 1px solid var(--border); align-items: center; }
+  .body { display: grid; grid-template-columns: 1fr 360px; min-height: 0; flex: 1; }
+  mark { background: rgba(245,166,34,.45); color: inherit; border-radius: 2px; }
+</style>
+</head>
+<body>
+<!-- Classes tab: search/browse all classes and members of the workspace (index), plus full-text over decompiled sources. Preview on the right. -->
+<div class="app">
+  <header class="topbar">
+    <span class="logo">SeclousJDecompiler</span>
+    <span class="ws">▾ acme-prod-2026-11</span>
+    <nav class="navtabs"><a href="3-dashboard.html?d">Overview</a><a href="d1-archives.html">Archives</a><a class="active" href="d4-classes.html">Classes</a><a href="d5-dependencies.html">Dependencies</a><a href="d6-findings.html">Findings</a></nav>
+    <span class="spacer"></span>
+    <span class="search">⌕ Search… <kbd>Ctrl+F</kbd></span>
+    <button class="icon-btn" title="Settings (Ctrl+,)">⚙</button>
+  </header>
+
+  <main class="content">
+    <div class="toolbar">
+      <h2 style="margin:0;font-size:18px">Classes</h2><span class="chip">912,405</span>
+      <span class="search" style="min-width:420px;margin-left:12px;border-color:var(--brand)">⌕ <span class="mono" style="color:var(--text)">Invoice</span></span>
+      <span class="spacer"></span>
+      <button class="btn">Java ▾</button><button class="btn">Access ▾</button><button class="btn">Archive ▾</button>
+    </div>
+    <div class="scopes">
+      <span class="chip brand">Class names (12)</span><span class="chip">Members (19)</span><span class="chip">Source text (7)</span><span class="chip">Strings / constants (4)</span>
+      <span class="spacer"></span><span class="muted small">41 ms · source text covers decompiled classes only</span>
+    </div>
+    <div class="body">
+      <section class="panel" style="border:0">
+        <div class="panel-b">
+          <table class="grid">
+            <tr><th>Class</th><th>Package</th><th>Archive</th><th>Java</th><th>Access</th><th>Used by</th><th>Decompiled</th></tr>
+            <tr class="sel"><td><span class="i cl">C</span> <a class="rowlink" href="d3-class-view.html"><mark>Invoice</mark>Service</a></td><td class="mono">com.acme.billing</td><td class="mono">billing-core-3.4.1.jar</td><td>21</td><td class="mono">public</td><td>7</td><td class="success">✓</td></tr>
+            <tr><td><span class="i cl">C</span> <a class="rowlink" href="d3-class-view.html"><mark>Invoice</mark></a></td><td class="mono">com.acme.billing.model</td><td class="mono">billing-core-3.4.1.jar</td><td>17</td><td class="mono">public</td><td>31</td><td class="muted">–</td></tr>
+            <tr><td><span class="i cl">C</span> <a class="rowlink" href="d3-class-view.html"><mark>Invoice</mark>Repository</a></td><td class="mono">com.acme.billing</td><td class="mono">billing-core-3.4.1.jar</td><td>21</td><td class="mono">public</td><td>3</td><td class="muted">–</td></tr>
+            <tr><td><span class="i cl">C</span> <a class="rowlink" href="d3-class-view.html"><mark>Invoice</mark>Controller</a></td><td class="mono">com.acme.web</td><td class="mono">billing-web.war (classes)</td><td>21</td><td class="mono">public</td><td>0</td><td class="success">✓</td></tr>
+            <tr><td><span class="i cl">C</span> <a class="rowlink" href="d3-class-view.html"><mark>Invoice</mark>PdfRenderer</a></td><td class="mono">com.acme.reports</td><td class="mono">reporting-service.jar (BOOT-INF)</td><td>17</td><td class="mono">public final</td><td>2</td><td class="muted">–</td></tr>
+            <tr><td><span class="i if">I</span> <a class="rowlink" href="d3-class-view.html"><mark>Invoice</mark>Listener</a></td><td class="mono">com.acme.billing.event</td><td class="mono">billing-core-3.4.1.jar</td><td>17</td><td class="mono">public interface</td><td>4</td><td class="muted">–</td></tr>
+            <tr><td><span class="i cl">C</span> <a class="rowlink" href="d3-class-view.html"><mark>Invoice</mark>$Status</a></td><td class="mono">com.acme.billing.model</td><td class="mono">billing-core-3.4.1.jar</td><td>17</td><td class="mono">public enum</td><td>12</td><td class="muted">–</td></tr>
+            <tr><td><span class="i cl">C</span> <a class="rowlink" href="d3-class-view.html">Legacy<mark>Invoice</mark>Dao</a></td><td class="mono">de.acme.old</td><td class="mono">legacy-utils.jar</td><td>6</td><td class="mono">public</td><td>1</td><td class="muted">–</td></tr>
+          </table>
+        </div>
+      </section>
+      <aside class="panel" style="border-width:0 0 0 1px">
+        <div class="panel-h">Preview <span class="spacer"></span><a class="muted" style="text-transform:none" href="d3-class-view.html">Open →</a></div>
+        <div class="panel-b">
+          <div class="pad" style="border-bottom:1px solid var(--border)">
+            <dl class="kv">
+              <dt>Class</dt><dd class="mono">com.acme.billing.InvoiceService</dd>
+              <dt>Archive</dt><dd class="mono">…/WEB-INF/lib/billing-core-3.4.1.jar</dd>
+              <dt>Implements</dt><dd class="mono">BillingService</dd>
+            </dl>
+          </div>
+<pre class="code"><span class="l"><span class="ann">@Service</span></span><span class="l"><span class="kw">public class</span> <span class="ty"><mark>Invoice</mark>Service</span></span><span class="l">      <span class="kw">implements</span> <span class="ty">BillingService</span> {</span><span class="l">   <span class="kw">private final</span> <span class="ty"><mark>Invoice</mark>Repository</span> repository;</span><span class="l">   <span class="kw">public</span> <span class="ty"><mark>Invoice</mark></span> finalize(<span class="kw">long</span> id) {…}</span><span class="l">   <span class="kw">public</span> <span class="ty"><mark>Invoice</mark></span> cancel(<span class="kw">long</span> id) {…}</span><span class="l">}</span></pre>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <footer class="statusbar"><span>↑↓ select · Enter open · Ctrl+Enter open in new tab</span><span class="spacer"></span><span>Java 21.0.5 (JDK) ✓</span><span>Offline</span></footer>
+</div>
+</body>
+</html>

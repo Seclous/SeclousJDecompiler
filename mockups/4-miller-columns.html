@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>4 · Miller columns</title>
+<link rel="stylesheet" href="mockup.css">
+<script src="mockup.js"></script>
+<style>
+  .main { display: grid; grid-template-rows: auto 260px 1fr; min-height: 0; }
+  .crumbbar { padding: 8px 14px; background: var(--surface); border-bottom: 1px solid var(--border); display: flex; gap: 10px; align-items: center; }
+  .cols { display: flex; overflow-x: auto; background: var(--surface); border-bottom: 1px solid var(--border); }
+  .col { flex: none; width: 230px; border-right: 1px solid var(--border); overflow-y: auto; }
+  .col .row { display: flex; align-items: center; gap: 6px; padding: 3px 10px; white-space: nowrap; }
+  .col .row:hover { background: var(--hover); }
+  .col .row.sel { background: var(--sel); }
+  .col .row.open { background: var(--surface2); }
+  .col .row .arrow { margin-left: auto; color: var(--text2); font-size: 10px; }
+  .preview { display: grid; grid-template-columns: 1fr 300px; gap: 1px; background: var(--border); min-height: 0; }
+</style>
+</head>
+<body>
+<!-- Concept: macOS Finder-style columns. Each nesting level (EAR → WAR → lib → JAR → package → class) is a column. Preview below. -->
+<div class="app">
+  <header class="topbar">
+    <span class="logo">SeclousJDecompiler</span>
+    <span class="ws">▾ acme-prod-2026-11</span>
+    <button class="icon-btn" title="Back">‹</button><button class="icon-btn" title="Forward">›</button>
+    <span class="spacer"></span>
+    <span class="search">⌕ Go to class… <kbd>Ctrl+N</kbd></span>
+    <button class="icon-btn" title="Findings">!</button>
+    <button class="icon-btn" title="Settings (Ctrl+,)">⚙</button>
+  </header>
+
+  <div class="main">
+    <div class="crumbbar">
+      <div class="breadcrumb">acme-suite.ear <span class="sep">!/</span> billing-web.war <span class="sep">!/</span> WEB-INF/lib/billing-core-3.4.1.jar <span class="sep">!/</span> com/acme/billing/<b>InvoiceService.class</b></div>
+      <span class="spacer"></span><button class="btn">⧉ Copy path</button>
+    </div>
+
+    <div class="cols">
+      <div class="col">
+        <div class="row open"><span class="i ar">E</span>acme-suite.ear<span class="arrow">▶</span></div>
+        <div class="row"><span class="i ar">J</span>reporting-service.jar<span class="arrow">▶</span></div>
+        <div class="row"><span class="i ar">M</span>java.base.jmod<span class="arrow">▶</span></div>
+        <div class="row"><span class="i ar">J</span>obf-sdk.jar<span class="arrow">▶</span></div>
+      </div>
+      <div class="col">
+        <div class="row"><span class="i pk">▤</span>META-INF<span class="arrow">▶</span></div>
+        <div class="row open"><span class="i ar">W</span>billing-web.war<span class="arrow">▶</span></div>
+        <div class="row"><span class="i ar">W</span>admin-web.war<span class="arrow">▶</span></div>
+        <div class="row"><span class="i ar">J</span>acme-ejb.jar<span class="arrow">▶</span></div>
+        <div class="row"><span class="i pk">▤</span>lib<span class="arrow">▶</span></div>
+      </div>
+      <div class="col">
+        <div class="row"><span class="i pk">▤</span>META-INF<span class="arrow">▶</span></div>
+        <div class="row"><span class="i pk">▤</span>WEB-INF/classes<span class="arrow">▶</span></div>
+        <div class="row open"><span class="i pk">▤</span>WEB-INF/lib<span class="arrow">▶</span></div>
+        <div class="row"><span class="i fi">x</span>WEB-INF/web.xml</div>
+        <div class="row"><span class="i fi">h</span>index.jsp</div>
+      </div>
+      <div class="col">
+        <div class="row open"><span class="i ar">J</span>billing-core-3.4.1.jar<span class="arrow">▶</span></div>
+        <div class="row"><span class="i ar">J</span>spring-core-6.1.3.jar<span class="arrow">▶</span></div>
+        <div class="row"><span class="i ar">J</span>spring-beans-6.1.3.jar<span class="arrow">▶</span></div>
+        <div class="row"><span class="i ar">J</span>jackson-databind-2.17.0.jar<span class="arrow">▶</span></div>
+        <div class="row"><span class="i ar">J</span>legacy-utils.jar <span class="chip err">!</span><span class="arrow">▶</span></div>
+        <div class="row"><span class="i ar">J</span>slf4j-api-2.0.12.jar<span class="arrow">▶</span></div>
+      </div>
+      <div class="col">
+        <div class="row open"><span class="i pk">▤</span>com.acme.billing<span class="arrow">▶</span></div>
+        <div class="row"><span class="i pk">▤</span>com.acme.billing.model<span class="arrow">▶</span></div>
+        <div class="row"><span class="i pk">▤</span>META-INF<span class="arrow">▶</span></div>
+      </div>
+      <div class="col">
+        <div class="row"><span class="i if">I</span>BillingService</div>
+        <div class="row sel"><span class="i cl">C</span>InvoiceService</div>
+        <div class="row"><span class="i cl">C</span>InvoiceRepository</div>
+        <div class="row"><span class="i cl">C</span>TaxCalculator</div>
+      </div>
+    </div>
+
+    <div class="preview">
+      <section class="panel">
+        <div class="subtabs"><span class="subtab active">Source</span><span class="subtab">Bytecode</span><span class="subtab">Hex</span><span class="spacer"></span><span class="chip ok">Vineflower</span></div>
+        <div class="panel-b">
+<pre class="code"><span class="l"><span class="kw">package</span> com.acme.billing;</span><span class="l"></span><span class="l"><span class="ann">@Service</span></span><span class="l"><span class="kw">public class</span> <span class="ty">InvoiceService</span> <span class="kw">implements</span> <span class="ty link">BillingService</span> {</span><span class="l">   <span class="kw">private final</span> <span class="ty link">InvoiceRepository</span> repository;</span><span class="l">   <span class="kw">private final</span> <span class="ty link">TaxCalculator</span> taxCalculator;</span><span class="l"></span><span class="l">   <span class="kw">public</span> <span class="ty">Invoice</span> finalize(<span class="kw">long</span> invoiceId) {</span><span class="l">      <span class="ty">Invoice</span> invoice = <span class="kw">this</span>.repository.findById(invoiceId).orElseThrow();</span><span class="l">      invoice.setTax(<span class="kw">this</span>.taxCalculator.compute(invoice.getNet(), <span class="str">"DE"</span>));</span><span class="l">      <span class="kw">return</span> <span class="kw">this</span>.repository.save(invoice);</span><span class="l">   }</span><span class="l">}</span></pre>
+        </div>
+      </section>
+      <section class="panel">
+        <div class="panel-h">Details</div>
+        <div class="panel-b pad">
+          <dl class="kv">
+            <dt>Version</dt><dd>65.0 · Java 21</dd>
+            <dt>Access</dt><dd class="mono">public super</dd>
+            <dt>Implements</dt><dd class="mono">BillingService</dd>
+            <dt>Size</dt><dd>2.4 KB · CRC ✓</dd>
+          </dl>
+          <div class="section-t">Uses</div>
+          <div class="mono small">Invoice · InvoiceRepository · TaxCalculator · BigDecimal · Service</div>
+          <div class="section-t">Used by</div>
+          <div class="mono small">InvoiceController · DunningJob · ExportFacade +4</div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <footer class="statusbar"><span>6 levels deep</span><span class="spacer"></span><span>Java 21.0.5 (JDK) ✓</span><span>Offline</span></footer>
+</div>
+</body>
+</html>

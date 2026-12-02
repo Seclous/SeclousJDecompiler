@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>2 · Navigation rail</title>
+<link rel="stylesheet" href="mockup.css">
+<script src="mockup.js"></script>
+<style>
+  .app { grid-template-rows: 1fr 26px; }
+  .shell { display: grid; grid-template-columns: 72px 340px 1fr; min-height: 0; }
+  .rail { background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; align-items: center; padding: 10px 0; gap: 4px; }
+  .rail .logo { margin-bottom: 12px; font-size: 0; }
+  .dest { width: 60px; padding: 6px 0; border-radius: 12px; text-align: center; color: var(--text2); font-size: 11px; cursor: pointer; }
+  .dest .g { display: block; margin: 0 auto 2px; width: 40px; height: 26px; line-height: 26px; border-radius: 13px; font-size: 15px; }
+  .dest.active { color: var(--text); font-weight: 600; }
+  .dest.active .g { background: var(--sel); }
+  .dest:hover .g { background: var(--hover); }
+  .list { border-right: 1px solid var(--border); background: var(--surface); display: flex; flex-direction: column; min-height: 0; }
+  .list-h { padding: 12px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+  .item { padding: 8px 12px; border-bottom: 1px solid var(--border); cursor: default; }
+  .item:hover { background: var(--hover); }
+  .item.sel { background: var(--sel); box-shadow: inset 3px 0 0 var(--brand); }
+  .item .t { font-weight: 600; display: flex; gap: 6px; align-items: center; }
+  .detail { display: flex; flex-direction: column; min-height: 0; }
+  .detail-h { padding: 14px 20px 0; background: var(--surface); border-bottom: 1px solid var(--border); }
+  .detail-h h1 { margin: 6px 0 10px; font-size: 20px; display: flex; gap: 10px; align-items: center; }
+  .detail-h .tabs { background: transparent; border: 0; }
+  .detail-h .tab { border: 0; background: transparent; }
+  .detail-b { flex: 1; overflow: auto; padding: 16px 20px; display: grid; grid-template-columns: 1fr 280px; gap: 16px; align-content: start; }
+  .codecard { padding: 0; overflow: hidden; }
+</style>
+</head>
+<body>
+<!-- Concept: Material 3 desktop. Navigation rail picks the "view", list column, detail pane with tabs. -->
+<div class="app">
+  <div class="shell">
+    <nav class="rail">
+      <span class="logo">J</span>
+      <div class="dest"><span class="g">⌂</span>Overview</div>
+      <div class="dest active"><span class="g">▣</span>Archives</div>
+      <div class="dest"><span class="g">⌕</span>Search</div>
+      <div class="dest"><span class="g">⇄</span>Xref</div>
+      <div class="dest"><span class="g">!</span>Findings</div>
+      <div class="dest"><span class="g">⟳</span>Jobs</div>
+      <span class="spacer"></span>
+      <div class="dest"><span class="g">⚙</span>Settings</div>
+    </nav>
+
+    <section class="list">
+      <div class="list-h">
+        <div style="display:flex;align-items:center;gap:8px"><b>Archives</b><span class="chip">4,812</span><span class="spacer"></span><button class="btn">+ Inputs</button></div>
+        <span class="search" style="min-width:0">⌕ Filter archives…</span>
+        <div style="display:flex;gap:6px"><span class="chip brand">All</span><span class="chip">With findings</span><span class="chip">Duplicates</span><span class="chip">Java ≥ 21</span></div>
+      </div>
+      <div class="panel-b">
+        <div class="item"><div class="t"><span class="i ar">E</span>acme-suite.ear</div><div class="muted small mono">/opt/apps/acme-suite.ear · 3 modules</div></div>
+        <div class="item sel"><div class="t"><span class="i ar">J</span>billing-core-3.4.1.jar</div><div class="muted small mono">acme-suite.ear!/billing-web.war!/WEB-INF/lib</div></div>
+        <div class="item"><div class="t"><span class="i ar">J</span>spring-core-6.1.3.jar <span class="chip">×14</span></div><div class="muted small mono">14 locations · org.springframework</div></div>
+        <div class="item"><div class="t"><span class="i ar">J</span>legacy-utils.jar <span class="chip err">! 2</span></div><div class="muted small mono">acme-suite.ear!/billing-web.war!/WEB-INF/lib</div></div>
+        <div class="item"><div class="t"><span class="i ar">J</span>jackson-databind-2.17.0.jar</div><div class="muted small mono">com.fasterxml.jackson.core</div></div>
+        <div class="item"><div class="t"><span class="i ar">J</span>reporting-service.jar <span class="chip">Boot</span></div><div class="muted small mono">/opt/apps/reporting-service.jar · 86 libs</div></div>
+        <div class="item"><div class="t"><span class="i ar">M</span>java.base.jmod</div><div class="muted small mono">/usr/lib/jvm/jdk-21/jmods</div></div>
+        <div class="item"><div class="t"><span class="i ar">J</span>obf-sdk.jar <span class="chip">mapped</span></div><div class="muted small mono">mapping.txt applied</div></div>
+      </div>
+    </section>
+
+    <section class="detail">
+      <div class="detail-h">
+        <div class="breadcrumb">acme-suite.ear <span class="sep">!/</span> billing-web.war <span class="sep">!/</span> WEB-INF/lib/<b>billing-core-3.4.1.jar</b></div>
+        <h1><span class="i ar">J</span> billing-core-3.4.1.jar <button class="btn primary" style="margin-left:auto">Decompile all</button></h1>
+        <div class="tabs"><span class="tab active">Overview</span><span class="tab">Classes (212)</span><span class="tab">Files</span><span class="tab">Dependencies</span><span class="tab">Findings</span></div>
+      </div>
+      <div class="detail-b">
+        <div style="display:flex;flex-direction:column;gap:16px">
+          <div class="card">
+            <div class="section-t">Manifest</div>
+<pre class="mono" style="margin:0">Manifest-Version: 1.0
+Implementation-Title: billing-core
+Implementation-Version: 3.4.1
+Built-By: ci
+Build-Jdk-Spec: 21
+Automatic-Module-Name: com.acme.billing</pre>
+          </div>
+          <div class="card codecard">
+            <div class="panel-h">Recently opened · InvoiceService.java</div>
+<pre class="code"><span class="l"><span class="ann">@Service</span></span><span class="l"><span class="kw">public class</span> <span class="ty">InvoiceService</span> <span class="kw">implements</span> <span class="ty link">BillingService</span> {</span><span class="l">   <span class="kw">private final</span> <span class="ty link">InvoiceRepository</span> repository;</span><span class="l">   <span class="kw">public</span> <span class="ty">Invoice</span> finalize(<span class="kw">long</span> invoiceId) { … }</span><span class="l">}</span></pre>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:16px">
+          <div class="card">
+            <div class="section-t">Identity</div>
+            <dl class="kv">
+              <dt>GAV</dt><dd class="mono">com.acme:billing-core:3.4.1</dd>
+              <dt>SHA-256</dt><dd class="mono">9f2c…e41a ⧉</dd>
+              <dt>Size</dt><dd>1.8 MB · 318 entries</dd>
+              <dt>Classes</dt><dd>212 · Java 17–21</dd>
+              <dt>Multi-release</dt><dd>No</dd>
+            </dl>
+          </div>
+          <div class="card">
+            <div class="section-t">Decompiled</div>
+            <div style="display:flex;align-items:center;gap:8px"><span class="progress" style="flex:1"><i style="width:18%"></i></span>38 / 212</div>
+          </div>
+          <div class="card">
+            <div class="section-t">Also found at</div>
+            <div class="muted small">Only this location.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <footer class="statusbar">
+    <span>Workspace: acme-prod-2026-11</span><span class="spacer"></span>
+    <span>Java 21.0.5 (JDK) ✓</span><span>No running jobs</span><span>Offline</span>
+  </footer>
+</div>
+</body>
+</html>

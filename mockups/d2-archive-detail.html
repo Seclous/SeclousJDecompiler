@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>D2 · Archive detail</title>
+<link rel="stylesheet" href="mockup.css">
+<script src="mockup.js"></script>
+<style>
+  .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+  .stat { font-size: 22px; }
+  .cols { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; align-items: start; }
+  .stack { display: flex; flex-direction: column; gap: 16px; }
+  .pkg { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--border); }
+  .pkg:last-child { border: 0; }
+  .pkg .bar { height: 6px; border-radius: 3px; background: var(--accent); opacity: .5; }
+  .tabline { display: flex; gap: 2px; border-bottom: 1px solid var(--border); }
+  .tabline a { padding: 8px 14px; color: var(--text2); text-decoration: none; }
+  .tabline a.active { color: var(--text); font-weight: 600; box-shadow: inset 0 -2px 0 var(--brand); }
+</style>
+</head>
+<body>
+<!-- Archive detail: reached from Overview "Largest archives", the Archives tab, a finding or a dependency. -->
+<div class="app">
+  <header class="topbar">
+    <span class="logo">SeclousJDecompiler</span>
+    <span class="ws">▾ acme-prod-2026-11</span>
+    <nav class="navtabs"><a href="3-dashboard.html?d">Overview</a><a class="active" href="d1-archives.html">Archives</a><a href="d4-classes.html">Classes</a><a href="d5-dependencies.html">Dependencies</a><a href="d6-findings.html">Findings</a></nav>
+    <span class="spacer"></span>
+    <span class="search">⌕ Search… <kbd>Ctrl+F</kbd></span>
+    <button class="icon-btn" title="Settings (Ctrl+,)">⚙</button>
+  </header>
+
+  <main class="content">
+    <div>
+      <a class="back" href="d1-archives.html">← Archives</a>
+      <div class="breadcrumb" style="margin-top:6px">
+        <a class="plain" href="#">acme-suite.ear</a><span class="sep">!/</span><a class="plain" href="#">billing-web.war</a><span class="sep">!/</span>WEB-INF/lib/<b>billing-core-3.4.1.jar</b> <button class="icon-btn" title="Copy archive path">⧉</button>
+      </div>
+    </div>
+    <div class="page-h">
+      <h2><span class="i ar">J</span> billing-core-3.4.1.jar</h2>
+      <span class="chip">com.acme:billing-core:3.4.1</span><span class="chip">Automatic module: com.acme.billing</span>
+      <span class="spacer"></span>
+      <button class="btn">Load mapping.txt…</button><button class="btn">Open in file manager</button><button class="btn primary">Decompile archive</button>
+    </div>
+
+    <div class="stats">
+      <div class="card"><div class="muted">Classes</div><div class="stat">212</div><div class="small muted">18 packages</div></div>
+      <div class="card"><div class="muted">Entries</div><div class="stat">318</div><div class="small muted">CRC32 verified ✓</div></div>
+      <div class="card"><div class="muted">Size</div><div class="stat">1.8 MB</div><div class="small muted">4.6 MB extracted</div></div>
+      <div class="card"><div class="muted">Java</div><div class="stat">17–21</div><div class="small muted">major 61–65</div></div>
+      <div class="card"><div class="muted">Decompiled</div><div class="stat">18 %</div><div class="progress" style="width:100%;margin-top:6px"><i style="width:18%"></i></div></div>
+    </div>
+
+    <nav class="tabline">
+      <a class="active">Overview</a><a href="d3-class-view.html">Classes (212)</a><a>Files (318)</a><a>Nested archives (0)</a><a href="d5-dependencies.html">Dependencies</a><a href="d6-findings.html">Findings (0)</a>
+    </nav>
+
+    <div class="cols">
+      <div class="stack">
+        <div class="card">
+          <div class="section-t">Packages</div>
+          <div class="pkg"><a class="rowlink mono" href="d3-class-view.html">com.acme.billing</a><span class="spacer"></span><span class="bar" style="width:60px"></span><span class="small muted" style="width:60px;text-align:right">42 classes</span></div>
+          <div class="pkg"><a class="rowlink mono" href="d3-class-view.html">com.acme.billing.model</a><span class="spacer"></span><span class="bar" style="width:90px"></span><span class="small muted" style="width:60px;text-align:right">63 classes</span></div>
+          <div class="pkg"><a class="rowlink mono" href="d3-class-view.html">com.acme.billing.tax</a><span class="spacer"></span><span class="bar" style="width:35px"></span><span class="small muted" style="width:60px;text-align:right">24 classes</span></div>
+          <div class="pkg"><a class="rowlink mono" href="d3-class-view.html">com.acme.billing.export</a><span class="spacer"></span><span class="bar" style="width:28px"></span><span class="small muted" style="width:60px;text-align:right">19 classes</span></div>
+          <div class="pkg"><span class="muted small">+ 14 more packages</span></div>
+        </div>
+        <div class="card">
+          <div class="section-t">META-INF/MANIFEST.MF</div>
+<pre class="mono" style="margin:0">Manifest-Version: 1.0
+Implementation-Title: billing-core
+Implementation-Version: 3.4.1
+Implementation-Vendor: ACME Corp.
+Built-By: ci
+Build-Jdk-Spec: 21
+Automatic-Module-Name: com.acme.billing</pre>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div class="card">
+          <div class="section-t">Identity</div>
+          <dl class="kv">
+            <dt>SHA-256</dt><dd class="mono">9f2c41d0…77b3e41a ⧉</dd>
+            <dt>pom.properties</dt><dd class="mono">com.acme / billing-core / 3.4.1</dd>
+            <dt>Multi-release</dt><dd>No</dd>
+            <dt>Signed</dt><dd>No</dd>
+            <dt>Mapping</dt><dd class="muted">None loaded</dd>
+          </dl>
+        </div>
+        <div class="card">
+          <div class="section-t">Locations (1)</div>
+          <div class="mono small">/opt/apps/acme-suite.ear!/billing-web.war!/WEB-INF/lib/billing-core-3.4.1.jar</div>
+        </div>
+        <div class="card">
+          <div class="section-t">Depends on <span class="muted">(top 4 of 9)</span></div>
+          <dl class="kv">
+            <dt class="mono">spring-context-6.1.3.jar</dt><dd>212 refs</dd>
+            <dt class="mono">spring-core-6.1.3.jar</dt><dd>87 refs</dd>
+            <dt class="mono">jackson-databind-2.17.0.jar</dt><dd>41 refs</dd>
+            <dt class="mono">java.base.jmod</dt><dd>1,904 refs</dd>
+          </dl>
+          <div class="section-t">Used by (3)</div>
+          <div class="mono small">billing-web.war (classes) · admin-web.war · acme-ejb.jar</div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="statusbar"><span>Workspace: D:\Analysis\acme-prod-2026-11</span><span class="spacer"></span><span>Java 21.0.5 (JDK) ✓</span><span>Offline</span></footer>
+</div>
+</body>
+</html>

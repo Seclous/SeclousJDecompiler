@@ -44,10 +44,12 @@
 - F6.1 Index built from constant pools (Class, Methodref, InterfaceMethodref, Fieldref).
 - F6.2 "Used by" for classes, methods and fields.
 - F6.3 Dependencies between archives (which archive uses which).
+- F6.4 Unresolved references: classes referenced but not found in any scanned archive.
 
 ### F7 Search · planned
 - F7.1 Class/member name search from the index (≤ 200 ms on 1M classes).
 - F7.2 Full-text search over decompiled sources (SQLite FTS5).
+- F7.3 Search over string constants from class-file constant pools (works without decompiling).
 
 ### F8 Inventory export · planned · no Java
 - F8.1 Export all archives (archive path, file path, SHA-256, size, class-version range, manifest attributes, GAV, findings) as JSON and CSV.
@@ -69,5 +71,5 @@
 ## Backlog
 
 - B1 Archive diff (two versions of a jar: added/removed/changed classes, source diff).
-- B2 Main-window layout (to be decided).
+- ~~B2 Main-window layout~~ → decided: Dashboard first (see UI guidelines §9).
 - B3 CI/CD pipeline and release automation (to be decided).

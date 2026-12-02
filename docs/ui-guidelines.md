@@ -1,6 +1,6 @@
 # UI Guidelines
 
-> Status: **Approved** (2026-12-02). The main-window layout is intentionally not defined yet.
+> Status: **Approved** (2026-12-02).
 
 ## 1. Principles
 
@@ -69,3 +69,28 @@
 - Reusable widgets live in `app/lib/presentation/common/widgets/`, take data and callbacks only,
   never read providers, and contain no business logic.
 - Screens (`app/lib/presentation/<screen>/`) are `ConsumerWidget`s that watch ViewModels from `core/*/state`.
+
+## 9. Main window
+
+- **Dashboard first** (reference: `mockups/3-dashboard.html`).
+- **Top bar:** app logo, workspace switcher, top-level tabs *Overview · Archives · Classes · Dependencies · Findings*,
+  global search (`Ctrl+F`), settings.
+- **Overview (home):** page header with actions (*Add inputs*, *Export inventory*, *Decompile all*); stat cards
+  (archives/unique, classes/decompiled, max nesting, findings, Java status); classes by Java version; largest archives;
+  latest findings; running jobs with progress and cancel; inputs.
+- Each card links into its detail tab ("Show all →"); clicking a row drills into the archive or class.
+- **Status bar:** workspace path, offline indicator.
+- **Drill-down views** (reference: `mockups/d1–d6`), each with a "← back" link and an archive-path breadcrumb:
+  - **Archives:** nested/flat table of all archives; facets (type, Java version, findings/duplicates/mapped, input);
+    columns GAV, classes, Java range, size, SHA-256, locations, decompiled %, findings; multi-select → decompile.
+  - **Archive detail:** header with GAV and actions (load mapping, open in file manager, decompile); stat cards;
+    sub-tabs Overview · Classes · Files · Nested archives · Dependencies · Findings; overview shows packages,
+    manifest, identity (SHA-256, pom.properties, multi-release, signed, mapping), locations, depends on / used by.
+  - **Class view** (in-page, not a separate window): class tree of the archive; open classes as tabs with
+    Source · Bytecode · Hex, decompiler used + "re-decompile with CFR"; side panel with class info, members, uses, used by.
+  - **Classes:** workspace-wide search with scopes class names · members · source text · strings/constants,
+    filters (Java, access, archive) and a preview pane; keyboard: ↑↓ select, Enter open, Ctrl+Enter new tab.
+  - **Dependencies:** archive graph centred on one archive (used by ← → depends on, edge width = reference count),
+    alternative matrix/table views, reference details, unresolved references.
+  - **Findings:** counts per type, filter by type/severity/path, detail panel with localized message, impact,
+    expandable technical details and actions (open archive, copy path, show in file manager, retry decompile).

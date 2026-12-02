@@ -1,7 +1,7 @@
 # 5. Building Block View
 
 > Status: **Approved** (2026-12-02)
-> The UI layout is intentionally not specified yet.
+> Main-window layout: Dashboard first (see `docs/ui-guidelines.md` §9).
 
 ## 5.1 Level 1: layers
 

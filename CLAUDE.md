@@ -61,6 +61,10 @@ Java archives (jar/war/ear/zip/jmod/…), losing as little original information 
 | 2026-12-02 | Architecture + offline rules enforced by tests (`test/architecture/`), ARB parity by `test/l10n/` | Self-enforcing conventions |
 | 2026-12-02 | No `final` on parameters | Dart 3.14 `extraneous_modifier`; `dart fix` removes them |
 | 2026-12-02 | docs: README, feature list, UI guidelines approved; arc42 CV3 updated (no `final` params) | User approval |
+| 2026-12-02 | Main-window layout: **Dashboard first** (`mockups/3-dashboard.html`): top bar with workspace switcher + top-level tabs (Overview, Archives, Classes, Dependencies, Findings) + global search; Overview = stats cards, Java-version chart, largest archives, latest findings, jobs; drill-down from there | User chose among 6 mockups |
+| 2026-12-02 | docs: UI guidelines §9 Main window (Dashboard first); B2 closed; arc42 §1.2/§5/R13 updated | User approval |
+| 2026-12-02 | Drill-down views accepted as mocked (`mockups/d1–d6`): Archives tab, archive detail, class view (in-page, not a separate window), Classes tab, Dependencies tab (graph/matrix/table), Findings tab; incl. strings/constants search and unresolved-references list | User approval of mockups |
+| 2026-12-02 | docs: UI guidelines §9 drill-down views; feature list F6.4 (unresolved refs) + F7.3 (string-constant search); R13 narrowed to CI/release | User approval |
 
 ## Repository layout
 
@@ -75,6 +79,8 @@ app/                Flutter app, package `seclous_jdecompiler` (Flutter 3.50.1 p
   test/             mirrors lib/; helpers/pump_app.dart; architecture/ + l10n/ rule tests
   tool/             check_coverage.dart
 docs/               arc42/, feature-list.md, ui-guidelines.md (all approved; changes via /propose-doc-change)
+mockups/            static HTML layout concepts 1–6 (index.html); **3-dashboard.html is the chosen main-window layout**;
+                    d1–d6 = accepted drill-down views (Archives, archive detail, class view, Classes, Dependencies, Findings)
 README.md           project README (approved doc)
 .claude/skills/     new-feature, propose-doc-change
 ```
@@ -111,7 +117,6 @@ README.md           project README (approved doc)
 
 ## Open questions
 
-- **Main window layout**: deliberately deferred by user (2026-12-02). Don't assume a layout in docs or code.
 - **GitHub CI / branching / release workflow**: deferred by user (2026-12-02) to a later stage.
 
 ## Domain notes (from initial brief)

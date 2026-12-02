@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>D3 · Class view</title>
+<link rel="stylesheet" href="mockup.css">
+<script src="mockup.js"></script>
+<style>
+  .content { padding: 12px 16px; gap: 10px; }
+  .work { display: grid; grid-template-columns: 250px 1fr 290px; gap: 12px; flex: 1; min-height: 0; }
+  .work > .panel { border-radius: 12px; overflow: hidden; }
+  .member { display: flex; gap: 6px; align-items: center; padding: 2px 0; font: 12px var(--mono); }
+  .member .vis { width: 12px; color: var(--text2); text-align: center; }
+</style>
+</head>
+<body>
+<!-- Class view: code viewer inside the dashboard shell. Left: classes of this archive, center: open classes as tabs, right: class info + xrefs. -->
+<div class="app">
+  <header class="topbar">
+    <span class="logo">SeclousJDecompiler</span>
+    <span class="ws">▾ acme-prod-2026-11</span>
+    <nav class="navtabs"><a href="3-dashboard.html?d">Overview</a><a href="d1-archives.html">Archives</a><a class="active" href="d4-classes.html">Classes</a><a href="d5-dependencies.html">Dependencies</a><a href="d6-findings.html">Findings</a></nav>
+    <span class="spacer"></span>
+    <span class="search">⌕ Search… <kbd>Ctrl+F</kbd></span>
+    <button class="icon-btn" title="Settings (Ctrl+,)">⚙</button>
+  </header>
+
+  <main class="content">
+    <div style="display:flex;align-items:center;gap:12px">
+      <a class="back" href="d2-archive-detail.html">← billing-core-3.4.1.jar</a>
+      <div class="breadcrumb">acme-suite.ear <span class="sep">!/</span> billing-web.war <span class="sep">!/</span> WEB-INF/lib/billing-core-3.4.1.jar <span class="sep">!/</span> com/acme/billing/<b>InvoiceService.class</b></div>
+      <button class="icon-btn" title="Copy archive path">⧉</button>
+    </div>
+
+    <div class="work">
+      <section class="panel">
+        <div class="panel-h">billing-core-3.4.1.jar</div>
+        <div style="padding:6px 8px;border-bottom:1px solid var(--border)"><span class="search" style="min-width:0">⌕ Filter…</span></div>
+        <div class="panel-b">
+          <ul class="tree">
+            <li class="row"><span class="tw">▾</span><span class="i pk">▤</span>com.acme.billing</li>
+            <li class="row" style="padding-left:28px"><span class="i if">I</span>BillingService</li>
+            <li class="row sel" style="padding-left:28px"><span class="i cl">C</span>InvoiceService</li>
+            <li class="row" style="padding-left:28px"><span class="i cl">C</span>InvoiceRepository</li>
+            <li class="row" style="padding-left:28px"><span class="i cl">C</span>TaxCalculator</li>
+            <li class="row" style="padding-left:28px"><span class="i cl">C</span>DunningService</li>
+            <li class="row"><span class="tw">▸</span><span class="i pk">▤</span>com.acme.billing.model</li>
+            <li class="row"><span class="tw">▸</span><span class="i pk">▤</span>com.acme.billing.tax</li>
+            <li class="row"><span class="tw">▸</span><span class="i pk">▤</span>com.acme.billing.export</li>
+            <li class="row"><span class="tw">▸</span><span class="i pk">▤</span>META-INF</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="tabs">
+          <span class="tab">TaxCalculator <span class="x">✕</span></span>
+          <span class="tab active">InvoiceService <span class="x">✕</span></span>
+          <span class="tab">Invoice <span class="x">✕</span></span>
+        </div>
+        <div class="subtabs">
+          <span class="subtab active">Source</span><span class="subtab">Bytecode</span><span class="subtab">Hex</span>
+          <span class="spacer"></span>
+          <span class="chip ok">Vineflower · 0.4 s</span>&nbsp;<button class="btn" style="padding:1px 8px">Re-decompile with CFR</button>&nbsp;<button class="icon-btn" title="Find in file (Ctrl+F)">⌕</button>
+        </div>
+        <div class="panel-b">
+<pre class="code"><span class="l"><span class="kw">package</span> com.acme.billing;</span><span class="l"></span><span class="l"><span class="kw">import</span> com.acme.billing.model.<span class="ty link">Invoice</span>;</span><span class="l"><span class="kw">import</span> org.springframework.stereotype.<span class="ty link">Service</span>;</span><span class="l"><span class="kw">import</span> java.math.<span class="ty">BigDecimal</span>;</span><span class="l"></span><span class="l"><span class="ann">@Service</span></span><span class="l"><span class="kw">public class</span> <span class="ty">InvoiceService</span> <span class="kw">implements</span> <span class="ty link">BillingService</span> {</span><span class="l">   <span class="kw">private final</span> <span class="ty link">InvoiceRepository</span> repository;</span><span class="l">   <span class="kw">private final</span> <span class="ty link">TaxCalculator</span> taxCalculator;</span><span class="l"></span><span class="l">   <span class="kw">public</span> <span class="ty">InvoiceService</span>(<span class="ty">InvoiceRepository</span> repository, <span class="ty">TaxCalculator</span> taxCalculator) {</span><span class="l">      <span class="kw">this</span>.repository = repository;</span><span class="l">      <span class="kw">this</span>.taxCalculator = taxCalculator;</span><span class="l">   }</span><span class="l"></span><span class="l hl">   <span class="kw">public</span> <span class="ty">Invoice</span> finalize(<span class="kw">long</span> invoiceId) {</span><span class="l">      <span class="ty">Invoice</span> invoice = <span class="kw">this</span>.repository.findById(invoiceId).orElseThrow();</span><span class="l">      <span class="kw">if</span> (invoice.getStatus() == <span class="num">2</span>) {</span><span class="l">         <span class="kw">throw new</span> <span class="ty">IllegalStateException</span>(<span class="str">"Invoice already final"</span>);</span><span class="l">      }</span><span class="l">      <span class="ty">BigDecimal</span> tax = <span class="kw">this</span>.taxCalculator.compute(invoice.getNet(), <span class="str">"DE"</span>);</span><span class="l">      invoice.setTax(tax);</span><span class="l">      invoice.setStatus(<span class="num">2</span>);</span><span class="l">      <span class="kw">return</span> <span class="kw">this</span>.repository.save(invoice);</span><span class="l">   }</span><span class="l"></span><span class="l">   <span class="kw">public</span> <span class="ty">Invoice</span> cancel(<span class="kw">long</span> invoiceId) {</span><span class="l">      <span class="cm">// …</span></span><span class="l">   }</span><span class="l">}</span></pre>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-h">Class</div>
+        <div class="panel-b pad">
+          <dl class="kv">
+            <dt>Name</dt><dd class="mono">com.acme.billing.InvoiceService</dd>
+            <dt>Version</dt><dd>65.0 · Java 21</dd>
+            <dt>Access</dt><dd class="mono">public super</dd>
+            <dt>Extends</dt><dd class="mono">Object</dd>
+            <dt>Implements</dt><dd class="mono"><a class="rowlink">BillingService</a></dd>
+            <dt>Source file</dt><dd class="mono">InvoiceService.java</dd>
+            <dt>Debug info</dt><dd>Line numbers ✓ · Local vars ✓</dd>
+          </dl>
+          <div class="section-t">Members</div>
+          <div class="member"><span class="vis">-</span><span class="i fi">f</span>repository</div>
+          <div class="member"><span class="vis">-</span><span class="i fi">f</span>taxCalculator</div>
+          <div class="member"><span class="vis">+</span><span class="i if">m</span>&lt;init&gt;(…)</div>
+          <div class="member" style="background:var(--sel)"><span class="vis">+</span><span class="i if">m</span>finalize(long)</div>
+          <div class="member"><span class="vis">+</span><span class="i if">m</span>cancel(long)</div>
+          <div class="section-t">Uses (6)</div>
+          <div class="mono small">Invoice · InvoiceRepository · TaxCalculator · BigDecimal · Service · IllegalStateException</div>
+          <div class="section-t">Used by (7)</div>
+          <ul class="tree" style="padding:0">
+            <li class="row" style="padding-left:0"><span class="i cl">C</span>InvoiceController <span class="muted small">billing-web.war</span></li>
+            <li class="row" style="padding-left:0"><span class="i cl">C</span>DunningJob</li>
+            <li class="row" style="padding-left:0"><span class="i cl">C</span>ExportFacade <span class="muted small">admin-web.war</span></li>
+            <li class="row muted" style="padding-left:0">+ 4 more…</li>
+          </ul>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="statusbar"><span>Ln 17, Col 18</span><span class="spacer"></span><span>Java 21.0.5 (JDK) ✓</span><span>Offline</span></footer>
+</div>
+</body>
+</html>

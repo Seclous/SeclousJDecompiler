@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>D6 · Findings tab</title>
+<link rel="stylesheet" href="mockup.css">
+<script src="mockup.js"></script>
+<style>
+  .content { padding: 0; gap: 0; }
+  .toolbar { display: flex; align-items: center; gap: 8px; padding: 12px 24px; background: var(--surface); border-bottom: 1px solid var(--border); }
+  .summary { display: flex; gap: 8px; padding: 10px 24px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+  .pill { display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); }
+  .pill.on { border-color: var(--brand); background: var(--sel); }
+  .pill b { font-weight: 700; }
+  .body { display: grid; grid-template-columns: 1fr 380px; min-height: 0; flex: 1; }
+</style>
+</head>
+<body>
+<!-- Findings tab: all per-item problems from scans and decompile jobs. Filter by type/severity, detail on the right with actions. -->
+<div class="app">
+  <header class="topbar">
+    <span class="logo">SeclousJDecompiler</span>
+    <span class="ws">▾ acme-prod-2026-11</span>
+    <nav class="navtabs"><a href="3-dashboard.html?d">Overview</a><a href="d1-archives.html">Archives</a><a href="d4-classes.html">Classes</a><a href="d5-dependencies.html">Dependencies</a><a class="active" href="d6-findings.html">Findings <span class="chip err">23</span></a></nav>
+    <span class="spacer"></span>
+    <span class="search">⌕ Search… <kbd>Ctrl+F</kbd></span>
+    <button class="icon-btn" title="Settings (Ctrl+,)">⚙</button>
+  </header>
+
+  <main class="content">
+    <div class="toolbar">
+      <h2 style="margin:0;font-size:18px">Findings</h2>
+      <span class="search" style="min-width:300px;margin-left:12px">⌕ Filter by path or message…</span>
+      <span class="chip brand">All</span><span class="chip danger">Errors 3</span><span class="chip warning">Warnings 20</span>
+      <span class="spacer"></span>
+      <button class="btn">⤓ Export</button><button class="btn">Retry failed decompiles</button>
+    </div>
+    <div class="summary">
+      <span class="pill on">All types <b>23</b></span>
+      <span class="pill"><span class="danger">●</span> Archive corrupt <b>2</b></span>
+      <span class="pill"><span class="danger">●</span> Unsupported (encrypted) <b>1</b></span>
+      <span class="pill"><span class="warning">▲</span> Path traversal rejected <b>4</b></span>
+      <span class="pill"><span class="warning">▲</span> Decompiler timeout → CFR <b>11</b></span>
+      <span class="pill"><span class="warning">▲</span> Decompiler failed <b>3</b></span>
+      <span class="pill"><span class="warning">▲</span> Nesting too deep <b>2</b></span>
+    </div>
+    <div class="body">
+      <section class="panel" style="border:0">
+        <div class="panel-b">
+          <table class="grid">
+            <tr><th>Severity</th><th>Type</th><th>Item</th><th>Job</th><th>Time</th></tr>
+            <tr class="sel"><td class="danger">● Error</td><td>Archive corrupt</td><td class="mono">acme-suite.ear!/billing-web.war!/WEB-INF/lib/legacy-utils.jar</td><td>Scan</td><td>09:38</td></tr>
+            <tr><td class="danger">● Error</td><td>Archive corrupt</td><td class="mono">/opt/apps/old/backup-2019.zip</td><td>Scan</td><td>09:37</td></tr>
+            <tr><td class="danger">● Error</td><td>Unsupported archive</td><td class="mono">/opt/apps/old/secure.zip</td><td>Scan</td><td>09:37</td></tr>
+            <tr><td class="warning">▲ Warning</td><td>Path traversal rejected</td><td class="mono">…/legacy-utils.jar!/../../etc/passwd</td><td>Scan</td><td>09:38</td></tr>
+            <tr><td class="warning">▲ Warning</td><td>Decompiler timeout → CFR</td><td class="mono">…/obf-sdk.jar!/a/a/b.class</td><td>Decompile</td><td>09:52</td></tr>
+            <tr><td class="warning">▲ Warning</td><td>Decompiler failed</td><td class="mono">…/obf-sdk.jar!/a/c/d.class</td><td>Decompile</td><td>09:53</td></tr>
+            <tr><td class="warning">▲ Warning</td><td>Nesting too deep</td><td class="mono">nest.zip!/…(10 levels)…/deep.jar</td><td>Scan</td><td>09:39</td></tr>
+          </table>
+        </div>
+      </section>
+      <aside class="panel" style="border-width:0 0 0 1px">
+        <div class="panel-h">Finding</div>
+        <div class="panel-b pad">
+          <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><span class="danger" style="font-size:18px">●</span><b>The archive legacy-utils.jar is corrupt or truncated.</b></div>
+          <dl class="kv">
+            <dt>Type</dt><dd>ArchiveCorrupt</dd>
+            <dt>Archive path</dt><dd class="mono">acme-suite.ear!/billing-web.war!/WEB-INF/lib/legacy-utils.jar</dd>
+            <dt>Size</dt><dd>412 KB</dd>
+            <dt>SHA-256</dt><dd class="mono">e03f…1d2c ⧉</dd>
+            <dt>Job</dt><dd>Scan · 02.12.2026 09:38</dd>
+            <dt>Impact</dt><dd>186 of ~240 entries recovered from local headers; 2 entries skipped</dd>
+          </dl>
+          <details style="margin-top:12px">
+            <summary class="muted">Details</summary>
+<pre class="mono small" style="white-space:pre-wrap">ZipFormatException: End of central directory record not found
+  (searched last 65,557 bytes)</pre>
+          </details>
+          <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
+            <a class="btn plain" href="d2-archive-detail.html">Open archive</a><button class="btn">Copy path</button><button class="btn">Show in file manager</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <footer class="statusbar"><span>23 findings · 2 jobs</span><span class="spacer"></span><span>Offline</span></footer>
+</div>
+</body>
+</html>
