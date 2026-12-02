@@ -30,6 +30,12 @@ abstract final class AppColors {
   static const warning = Color(0xFFF5A622); // Amber
   static const danger = Color(0xFFEF6060); // Red
   static const onDanger = Color(0xFFFFFFFF);
+  // Amber has only 2.0:1 on white; icons/marks need 3:1 (WCAG 1.4.11) → darker amber in light mode (4.2:1).
+  static const warningOnLight = Color(0xFFB26A00);
+
+  // Charts (single series): slate on light (9.0:1); the mockup's dark #5A6E8F has 2.8:1 → #7D93B5 (4.7:1).
+  static const chartBarLight = Color(0xFF3A4A63);
+  static const chartBarDark = Color(0xFF7D93B5);
 }
 
 abstract final class Styling {

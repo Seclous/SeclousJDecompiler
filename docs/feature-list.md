@@ -6,7 +6,7 @@
 
 ## MVP
 
-### F1 Scan · planned · no Java
+### F1 Scan · done · no Java
 - F1.1 Select one or more files and/or directories as inputs.
 - F1.2 Walk directories recursively; detect archives by magic bytes `PK\x03\x04`, independent of file extension.
 - F1.3 Detect `.jmod` (4-byte `JM` header) and loose `.class` files (`0xCAFEBABE`).
@@ -60,7 +60,7 @@
 - F9.3 Decompile with mappings applied (in-memory ASM remapping; originals untouched).
 
 ### F10 Workspaces · in progress
-- F10.1 Create a workspace (choose a directory and inputs) and reopen it without rescanning. *(Done: create/open/close/switch, inputs, recent list, lock; "without rescanning" is verified once the scan exists.)*
+- F10.1 Create a workspace (choose a directory and inputs) and reopen it without rescanning. *(Done: create/open/close/switch, inputs, recent list, lock; scan results are stored in the workspace DB and shown again on reopen.)*
 - F10.2 The workspace is portable between Windows and Linux.
 
 ### F11 Look & language · in progress

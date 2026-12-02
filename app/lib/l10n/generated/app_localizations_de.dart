@@ -132,6 +132,139 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get dashboardTabUnavailableMessage => 'Diese Ansicht ist noch nicht verfügbar.';
+
+  @override
+  String get scanStart => 'Scannen';
+
+  @override
+  String get scanRescan => 'Erneut scannen';
+
+  @override
+  String get scanNoInputs => 'Fügen Sie Eingaben hinzu, um zu scannen.';
+
+  @override
+  String get scanJobTitle => 'Scan';
+
+  @override
+  String get scanCancelling => 'Wird abgebrochen…';
+
+  @override
+  String scanDiscovering(String count) {
+    return 'Suche Dateien… $count gefunden';
+  }
+
+  @override
+  String scanProgress(String done, String total, String archives, String elapsed) {
+    return '$done / $total Dateien · $archives Archive · $elapsed';
+  }
+
+  @override
+  String get scanCancelled => 'Der Scan wurde abgebrochen. Die bisherigen Ergebnisse bleiben unverändert.';
+
+  @override
+  String get scanNotScannedTitle => 'Noch nicht gescannt';
+
+  @override
+  String get scanNotScannedMessage =>
+      'Scannen Sie die Eingaben, um Archive, verschachtelte Archive und Klassen zu finden. Eingaben werden nur gelesen, nie verändert.';
+
+  @override
+  String overviewLastScan(int count, String date) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Eingaben',
+      one: '1 Eingabe',
+      zero: 'Keine Eingaben',
+    );
+    return '$_temp0 · letzter Scan $date';
+  }
+
+  @override
+  String get overviewStatArchives => 'Archive';
+
+  @override
+  String overviewStatArchivesUnique(String count) {
+    return '$count eindeutig (SHA-256)';
+  }
+
+  @override
+  String get overviewStatClasses => 'Klassen';
+
+  @override
+  String overviewStatClassesVersions(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Java-Versionen',
+      one: '1 Java-Version',
+      zero: 'Keine Java-Versionen',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get overviewStatNesting => 'Max. Verschachtelung';
+
+  @override
+  String overviewStatNestingLimit(int limit) {
+    return 'Grenze $limit';
+  }
+
+  @override
+  String get overviewStatFindings => 'Befunde';
+
+  @override
+  String overviewStatFindingsSplit(String errors, String warnings) {
+    return 'Fehler: $errors · Warnungen: $warnings';
+  }
+
+  @override
+  String get overviewLargestArchives => 'Größte Archive';
+
+  @override
+  String get overviewColumnArchive => 'Archiv';
+
+  @override
+  String get overviewColumnClasses => 'Klassen';
+
+  @override
+  String get overviewColumnJava => 'Java';
+
+  @override
+  String get overviewColumnSize => 'Größe';
+
+  @override
+  String get overviewColumnLocations => 'Fundorte';
+
+  @override
+  String get overviewNoArchives => 'Keine Archive gefunden.';
+
+  @override
+  String get overviewJavaVersions => 'Klassen nach Java-Version';
+
+  @override
+  String overviewJavaVersionBar(String version, String count) {
+    return 'Java $version: $count Klassen';
+  }
+
+  @override
+  String get overviewNoClasses => 'Keine Klassen gefunden.';
+
+  @override
+  String get overviewLatestFindings => 'Neueste Befunde';
+
+  @override
+  String get overviewNoFindings => 'Keine Befunde.';
+
+  @override
+  String get findingSeverityError => 'Fehler';
+
+  @override
+  String get findingSeverityWarning => 'Warnung';
+
+  @override
   String get createWorkspaceTitle => 'Neuer Arbeitsbereich';
 
   @override

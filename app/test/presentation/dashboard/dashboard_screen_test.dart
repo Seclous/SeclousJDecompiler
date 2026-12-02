@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:seclous_jdecompiler/config/routes.dart';
 import 'package:seclous_jdecompiler/core/common/errors/app_exception.dart';
+import 'package:seclous_jdecompiler/core/scan/data/scan_repo_impl.dart';
 import 'package:seclous_jdecompiler/core/workspace/data/workspace_repo_impl.dart';
 import 'package:seclous_jdecompiler/core/workspace/domain/recent_workspace_entity.dart';
 import 'package:seclous_jdecompiler/core/workspace/domain/workspace_entity.dart';
@@ -12,6 +15,7 @@ import 'package:seclous_jdecompiler/presentation/dashboard/dashboard_tab.dart';
 import 'package:seclous_jdecompiler/presentation/settings/settings_screen.dart';
 
 import '../../helpers/fake_path_picker.dart';
+import '../../helpers/fake_scan_repo.dart';
 import '../../helpers/fake_workspace_repo.dart';
 import '../../helpers/pump_app.dart';
 
@@ -29,10 +33,12 @@ WorkspaceEntity _acme() => WorkspaceEntity(
 void main() {
   late FakeWorkspaceRepo repo;
   late FakePathPicker picker;
+  late FakeScanRepo scanRepo;
 
   setUp(() {
     repo = FakeWorkspaceRepo(workspaces: {_wsPath: _acme()});
     picker = FakePathPicker();
+    scanRepo = FakeScanRepo();
   });
 
   Future<void> pumpDashboard(
@@ -50,6 +56,7 @@ void main() {
         ...await defaultTestOverrides(),
         workspaceRepoProvider.overrideWithValue(repo),
         pathPickerProvider.overrideWithValue(picker),
+        scanRepoProvider.overrideWithValue(scanRepo),
       ],
       themeMode: themeMode,
       locale: locale ?? const Locale('en'),
@@ -283,5 +290,136 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Appearance'), findsOneWidget);
+  });
+
+  group('scan', () {
+    for (final themeMode in [ThemeMode.light, ThemeMode.dark]) {
+      for (final locale in const [Locale('en'), Locale('de')]) {
+        testWidgets('renders scan results in ${themeMode.name} / ${locale.languageCode}', (tester) async {
+          scanRepo.summary = FakeScanRepo.scannedSummary();
+          await pumpDashboard(tester, themeMode: themeMode, locale: locale);
+          await openAcme(tester);
+
+          final de = locale.languageCode == 'de';
+          expect(find.text(de ? '4.812' : '4,812'), findsOneWidget);
+          expect(find.text(de ? '1.203 eindeutig (SHA-256)' : '1,203 unique (SHA-256)'), findsOneWidget);
+          expect(find.text(de ? '912.405' : '912,405'), findsOneWidget);
+          expect(find.text(de ? 'Grenze 10' : 'limit 10'), findsOneWidget);
+          expect(find.text('23'), findsOneWidget);
+          expect(find.text(de ? 'Erneut scannen' : 'Rescan'), findsOneWidget);
+          expect(find.textContaining(de ? 'letzter Scan' : 'last scan'), findsOneWidget);
+          expect(find.text('java.base.jmod'), findsOneWidget);
+          expect(find.text('billing-core.jar'), findsOneWidget);
+          expect(find.text('17–21'), findsOneWidget);
+          expect(find.text(de ? '25 MB' : '25 MB'), findsOneWidget);
+          for (final major in [52, 55, 61, 65, 69]) {
+            expect(find.byKey(Key('javaVersionChart.bar.$major')), findsOneWidget);
+          }
+          expect(find.text(de ? 'Fehler' : 'Error'), findsOneWidget);
+          expect(find.text(de ? 'Warnung' : 'Warning'), findsOneWidget);
+          expect(
+            find.text(
+              de
+                  ? 'Das Archiv /opt/legacy-utils.jar ist beschädigt oder unvollständig.'
+                  : 'The archive /opt/legacy-utils.jar is corrupt or truncated.',
+            ),
+            findsOneWidget,
+          );
+          expect(find.text(_inputDir), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+
+    testWidgets('scan results fit a narrow window', (tester) async {
+      scanRepo.summary = FakeScanRepo.scannedSummary();
+      await pumpDashboard(tester, size: const Size(640, 480));
+      await openAcme(tester);
+      await tester.drag(find.byKey(const Key('overview.scroll')), const Offset(0, -2000));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('before the first scan: hint card and a Scan button', (tester) async {
+      await pumpDashboard(tester);
+      await openAcme(tester);
+
+      expect(find.byKey(const Key('overview.notScanned')), findsOneWidget);
+      expect(find.text('Scan'), findsOneWidget);
+      expect(tester.widget<FilledButton>(find.byKey(const Key('scan.start'))).onPressed, isNotNull);
+    });
+
+    testWidgets('a running scan shows progress and can be cancelled', (tester) async {
+      scanRepo.release = Completer<void>();
+      await pumpDashboard(tester);
+      await openAcme(tester);
+
+      await tester.tap(find.byKey(const Key('scan.start')));
+      await tester.pump();
+
+      expect(find.byKey(const Key('scanJob')), findsOneWidget);
+      expect(find.textContaining('1 / 4 files · 3 archives'), findsOneWidget);
+      expect(find.text('/data/app.ear!/web.war'), findsOneWidget);
+      expect(tester.widget<FilledButton>(find.byKey(const Key('scan.start'))).onPressed, isNull);
+      expect(tester.widget<OutlinedButton>(find.byKey(const Key('workspace.addInputs'))).onPressed, isNull);
+
+      await tester.tap(find.byKey(const Key('scanJob.cancel')));
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.byKey(const Key('scanJob')), findsNothing);
+      expect(find.text('The scan was cancelled. The previous results are unchanged.'), findsOneWidget);
+      expect(find.byKey(const Key('overview.notScanned')), findsOneWidget);
+    });
+
+    testWidgets('a finished scan shows its results', (tester) async {
+      await pumpDashboard(tester);
+      await openAcme(tester);
+
+      await tapAndSettle(tester, find.byKey(const Key('scan.start')));
+
+      expect(scanRepo.calls, contains('scan'));
+      expect(find.text('4,812'), findsOneWidget);
+      expect(find.byKey(const Key('overview.notScanned')), findsNothing);
+
+      // Other tabs no longer claim to wait for a scan.
+      await tapAndSettle(tester, find.byKey(const Key('dashboard.tab.classes')));
+      expect(find.text('This view is not available yet.'), findsOneWidget);
+    });
+
+    testWidgets('a failing scan is shown as a SnackBar', (tester) async {
+      await pumpDashboard(tester);
+      await openAcme(tester);
+
+      scanRepo.failNext = const StorageFull();
+      await tapAndSettle(tester, find.byKey(const Key('scan.start')));
+
+      expect(find.text('There is not enough free disk space.'), findsOneWidget);
+    });
+
+    testWidgets('a failing summary shows an inline error with retry', (tester) async {
+      scanRepo.failSummary = const StorageFull();
+      await pumpDashboard(tester);
+      await openAcme(tester);
+
+      expect(find.text('There is not enough free disk space.'), findsOneWidget);
+      scanRepo.failSummary = null;
+      await tapAndSettle(tester, find.text('Retry'));
+      expect(find.byKey(const Key('overview.notScanned')), findsOneWidget);
+    });
+
+    testWidgets('without inputs the Scan button is disabled with a reason', (tester) async {
+      repo.workspaces['/empty'] = WorkspaceEntity(
+        path: '/empty',
+        name: 'empty',
+        createdAt: FakeWorkspaceRepo.createdAt,
+      );
+      await pumpDashboard(tester);
+      picker.directories.add('/empty');
+      await tapAndSettle(tester, find.byKey(const Key('workspace.open')).first);
+
+      expect(tester.widget<FilledButton>(find.byKey(const Key('scan.start'))).onPressed, isNull);
+      expect(find.byTooltip('Add inputs to scan.'), findsOneWidget);
+    });
   });
 }

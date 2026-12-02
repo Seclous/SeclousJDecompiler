@@ -81,6 +81,105 @@
     "description": "Subtitle of the overview header: number of inputs and creation date.",
     "placeholders": { "count": { "type": "int" }, "date": { "type": "String" } }
   },
+  "dashboardTabUnavailableMessage": "This view is not available yet.",
+  "@dashboardTabUnavailableMessage": { "description": "Explanation on a tab page whose feature does not exist yet (workspace already scanned)." },
+
+  "scanStart": "Scan",
+  "@scanStart": { "description": "Button: scan the workspace inputs for the first time." },
+  "scanRescan": "Rescan",
+  "@scanRescan": { "description": "Button: scan the workspace inputs again (replaces the previous results)." },
+  "scanNoInputs": "Add inputs to scan.",
+  "@scanNoInputs": { "description": "Tooltip of the disabled scan button when the workspace has no inputs." },
+  "scanJobTitle": "Scan",
+  "@scanJobTitle": { "description": "Title of the running scan job card." },
+  "scanCancelling": "Cancelling…",
+  "@scanCancelling": { "description": "Status while a scan is being cancelled." },
+  "scanDiscovering": "Looking for files… {count} found",
+  "@scanDiscovering": {
+    "description": "Progress while the inputs are walked (total not known yet).",
+    "placeholders": { "count": { "type": "String" } }
+  },
+  "scanProgress": "{done} / {total} files · {archives} archives · {elapsed}",
+  "@scanProgress": {
+    "description": "Progress of a running scan. All values are preformatted.",
+    "placeholders": {
+      "done": { "type": "String" },
+      "total": { "type": "String" },
+      "archives": { "type": "String" },
+      "elapsed": { "type": "String" }
+    }
+  },
+  "scanCancelled": "The scan was cancelled. The previous results are unchanged.",
+  "@scanCancelled": { "description": "SnackBar after a scan was cancelled." },
+  "scanNotScannedTitle": "Not scanned yet",
+  "@scanNotScannedTitle": { "description": "Title on the overview before the first scan." },
+  "scanNotScannedMessage": "Scan the inputs to find archives, nested archives and classes. Inputs are only read, never changed.",
+  "@scanNotScannedMessage": { "description": "Explanation on the overview before the first scan." },
+
+  "overviewLastScan": "{count, plural, =0{No inputs} =1{1 input} other{{count} inputs}} · last scan {date}",
+  "@overviewLastScan": {
+    "description": "Subtitle of the overview header after a scan: number of inputs and time of the last scan.",
+    "placeholders": { "count": { "type": "int" }, "date": { "type": "String" } }
+  },
+  "overviewStatArchives": "Archives",
+  "@overviewStatArchives": { "description": "Stat card title: number of archive occurrences." },
+  "overviewStatArchivesUnique": "{count} unique (SHA-256)",
+  "@overviewStatArchivesUnique": {
+    "description": "Stat card subtitle: number of distinct archives.",
+    "placeholders": { "count": { "type": "String" } }
+  },
+  "overviewStatClasses": "Classes",
+  "@overviewStatClasses": { "description": "Stat card title: number of classes." },
+  "overviewStatClassesVersions": "{count, plural, =0{No Java versions} =1{1 Java version} other{{count} Java versions}}",
+  "@overviewStatClassesVersions": {
+    "description": "Stat card subtitle: number of distinct Java versions of the classes.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "overviewStatNesting": "Max nesting",
+  "@overviewStatNesting": { "description": "Stat card title: deepest archive nesting level." },
+  "overviewStatNestingLimit": "limit {limit}",
+  "@overviewStatNestingLimit": {
+    "description": "Stat card subtitle: the nesting depth limit.",
+    "placeholders": { "limit": { "type": "int" } }
+  },
+  "overviewStatFindings": "Findings",
+  "@overviewStatFindings": { "description": "Stat card title: number of findings." },
+  "overviewStatFindingsSplit": "Errors: {errors} · Warnings: {warnings}",
+  "@overviewStatFindingsSplit": {
+    "description": "Stat card subtitle: findings by severity.",
+    "placeholders": { "errors": { "type": "String" }, "warnings": { "type": "String" } }
+  },
+  "overviewLargestArchives": "Largest archives",
+  "@overviewLargestArchives": { "description": "Card title: archives with the most classes." },
+  "overviewColumnArchive": "Archive",
+  "@overviewColumnArchive": { "description": "Table column: archive name." },
+  "overviewColumnClasses": "Classes",
+  "@overviewColumnClasses": { "description": "Table column: number of classes." },
+  "overviewColumnJava": "Java",
+  "@overviewColumnJava": { "description": "Table column: Java version range of the classes." },
+  "overviewColumnSize": "Size",
+  "@overviewColumnSize": { "description": "Table column: file size." },
+  "overviewColumnLocations": "Locations",
+  "@overviewColumnLocations": { "description": "Table column: number of places the archive occurs." },
+  "overviewNoArchives": "No archives found.",
+  "@overviewNoArchives": { "description": "Empty state of the largest-archives card." },
+  "overviewJavaVersions": "Classes by Java version",
+  "@overviewJavaVersions": { "description": "Card title: bar chart of classes per Java version." },
+  "overviewJavaVersionBar": "Java {version}: {count} classes",
+  "@overviewJavaVersionBar": {
+    "description": "Tooltip/semantics of one bar in the Java version chart.",
+    "placeholders": { "version": { "type": "String" }, "count": { "type": "String" } }
+  },
+  "overviewNoClasses": "No classes found.",
+  "@overviewNoClasses": { "description": "Empty state of the Java version chart." },
+  "overviewLatestFindings": "Latest findings",
+  "@overviewLatestFindings": { "description": "Card title: most recent findings." },
+  "overviewNoFindings": "No findings.",
+  "@overviewNoFindings": { "description": "Empty state of the latest-findings card." },
+  "findingSeverityError": "Error",
+  "@findingSeverityError": { "description": "Severity label of a finding." },
+  "findingSeverityWarning": "Warning",
+  "@findingSeverityWarning": { "description": "Severity label of a finding." },
 
   "createWorkspaceTitle": "New workspace",
   "@createWorkspaceTitle": { "description": "Title of the dialog that creates a workspace." },
