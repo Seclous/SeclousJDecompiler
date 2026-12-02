@@ -17,6 +17,7 @@ import 'package:seclous_jdecompiler/core/workspace/domain/workspace_entity.dart'
 import 'package:seclous_jdecompiler/presentation/common/pickers/path_picker.dart';
 import 'package:seclous_jdecompiler/presentation/dashboard/dashboard_screen.dart';
 import 'package:seclous_jdecompiler/presentation/dashboard/dashboard_tab.dart';
+import 'package:seclous_jdecompiler/presentation/dashboard/widgets/dashboard_top_bar.dart';
 import 'package:seclous_jdecompiler/presentation/settings/settings_screen.dart';
 
 import '../../helpers/fake_decompilation_repo.dart';
@@ -135,6 +136,41 @@ void main() {
     await openAcme(tester);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('a wide window shows every tab inline, no tabs menu, no app title', (tester) async {
+    await pumpDashboard(tester);
+
+    expect(find.byKey(const Key('dashboard.tabsMenu')), findsNothing);
+    expect(find.text('SeclousJDecompiler'), findsNothing);
+    // Search and settings are bound to the right edge.
+    final barRight = tester.getTopRight(find.byType(DashboardTopBar)).dx;
+    expect(tester.getTopRight(find.byTooltip('Settings (Ctrl+,)')).dx, greaterThan(barRight - 60));
+    expect(
+      tester.getTopRight(find.byKey(const Key('dashboard.search'))).dx,
+      greaterThan(tester.getTopLeft(find.byTooltip('Settings (Ctrl+,)')).dx - 20),
+    );
+  });
+
+  for (final locale in const [Locale('en'), Locale('de')]) {
+    testWidgets('a narrow window collapses the tabs into a three-dots menu (${locale.languageCode})', (tester) async {
+      await pumpDashboard(tester, size: const Size(640, 480), locale: locale);
+
+      expect(find.byKey(const Key('dashboard.tabsMenu')), findsOneWidget);
+      expect(find.byKey(const Key('dashboard.tab.overview')), findsOneWidget); // selected tab stays visible
+      expect(find.byKey(const Key('dashboard.tab.findings')), findsNothing);
+
+      await tapAndSettle(tester, find.byKey(const Key('dashboard.tabsMenu')));
+      for (final tab in DashboardTab.values) {
+        expect(find.byKey(Key('dashboard.tabMenu.${tab.name}')), findsOneWidget);
+      }
+      await tapAndSettle(tester, find.byKey(const Key('dashboard.tabMenu.findings')));
+
+      expect(isPageVisible(tester, DashboardTab.findings), isTrue);
+      expect(find.byKey(const Key('dashboard.tab.findings')), findsOneWidget);
+      expect(find.byKey(const Key('dashboard.tab.overview')), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('selecting a tab shows its page', (tester) async {
     await pumpDashboard(tester);

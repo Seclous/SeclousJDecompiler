@@ -92,7 +92,7 @@ abstract class AppLocalizations {
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[Locale('de'), Locale('en')];
 
-  /// Application name, shown in the window title and app bar.
+  /// Application name, shown in the window title.
   ///
   /// In en, this message translates to:
   /// **'SeclousJDecompiler'**
@@ -199,6 +199,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open a workspace to search.'**
   String get dashboardSearchUnavailable;
+
+  /// Tooltip of the three-dots menu that lists the main-window tabs when the window is too narrow to show them.
+  ///
+  /// In en, this message translates to:
+  /// **'All views'**
+  String get dashboardTabsMenuTooltip;
 
   /// Tooltip of the settings button in the top bar, incl. shortcut.
   ///
