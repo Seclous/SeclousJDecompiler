@@ -25,10 +25,49 @@ class AppLocalizationsDe extends AppLocalizations {
   String get commonRetry => 'Erneut versuchen';
 
   @override
-  String get homeEmptyTitle => 'Kein Arbeitsbereich geöffnet';
+  String get dashboardEmptyTitle => 'Kein Arbeitsbereich geöffnet';
 
   @override
-  String get homeEmptyMessage => 'Öffne oder erstelle einen Arbeitsbereich, um Java-Archive zu analysieren.';
+  String get dashboardEmptyMessage => 'Öffne oder erstelle einen Arbeitsbereich, um Java-Archive zu analysieren.';
+
+  @override
+  String get dashboardTabOverview => 'Übersicht';
+
+  @override
+  String get dashboardTabArchives => 'Archive';
+
+  @override
+  String get dashboardTabClasses => 'Klassen';
+
+  @override
+  String get dashboardTabDependencies => 'Abhängigkeiten';
+
+  @override
+  String get dashboardTabFindings => 'Befunde';
+
+  @override
+  String get dashboardWorkspaceNone => 'Kein Arbeitsbereich';
+
+  @override
+  String get dashboardWorkspaceSwitcherTooltip => 'Arbeitsbereich wechseln';
+
+  @override
+  String get dashboardSearchHint => 'Suchen…';
+
+  @override
+  String get dashboardSearchShortcut => 'Strg+F';
+
+  @override
+  String get dashboardSearchUnavailable => 'Öffne einen Arbeitsbereich, um zu suchen.';
+
+  @override
+  String get dashboardSettingsTooltip => 'Einstellungen (Strg+,)';
+
+  @override
+  String get dashboardStatusNoWorkspace => 'Kein Arbeitsbereich geöffnet';
+
+  @override
+  String get dashboardStatusOffline => 'Offline';
 
   @override
   String get settingsThemeLabel => 'Darstellung';

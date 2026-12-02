@@ -5,6 +5,7 @@ import 'package:seclous_jdecompiler/app.dart';
 import 'package:seclous_jdecompiler/core/common/errors/app_exception.dart';
 import 'package:seclous_jdecompiler/core/common/errors/error_reporter.dart';
 import 'package:seclous_jdecompiler/core/settings/data/settings_repo_impl.dart';
+import 'package:seclous_jdecompiler/presentation/dashboard/dashboard_screen.dart';
 
 import 'helpers/pump_app.dart';
 
@@ -16,12 +17,12 @@ void main() {
     return container;
   }
 
-  testWidgets('starts on the home screen and navigates to settings', (tester) async {
+  testWidgets('starts on the dashboard and navigates to settings', (tester) async {
     await pumpApp(tester, {SettingsRepoImpl.languageCodeKey: 'en'});
 
-    expect(find.text('No workspace open'), findsOneWidget);
+    expect(find.byType(DashboardScreen), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Settings'));
+    await tester.tap(find.byTooltip('Settings (Ctrl+,)'));
     await tester.pumpAndSettle();
     expect(find.text('Appearance'), findsOneWidget);
   });
@@ -31,7 +32,7 @@ void main() {
 
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
     expect(app.themeMode, ThemeMode.dark);
-    expect(find.text('Kein Arbeitsbereich geöffnet'), findsOneWidget);
+    expect(find.text('Übersicht'), findsWidgets);
   });
 
   testWidgets('globally reported errors are shown as a localized SnackBar', (tester) async {

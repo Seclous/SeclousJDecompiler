@@ -13,6 +13,8 @@ abstract final class AppColors {
   static const lightSurface = Color(0xFFFFFFFF); // White surface
   static const lightTextPrimary = Color(0xFF1A2234); // Dark navy
   static const lightTextSecondary = Color(0xFF3A4A63); // Slate blue
+  static const lightSurfaceAlt = Color(0xFFEDEAE4); // Inputs, chips, status areas
+  static const lightBorder = Color(0xFFDDD8CF); // Dividers and outlines of bars/cards
 
   // Dark neutrals
   static const darkBg = Color(0xFF0E1420); // Deepest navy
@@ -20,6 +22,8 @@ abstract final class AppColors {
   static const darkTextPrimary = Color(0xFFE2E8F0); // Light cool gray
   // Deviates from the reference (0xFF2C3D57), which had too little contrast on the dark background.
   static const darkTextSecondary = Color(0xFF94A3B8); // Muted slate
+  static const darkSurfaceAlt = Color(0xFF172031); // Inputs, chips, status areas
+  static const darkBorder = Color(0xFF2C3A52); // Dividers and outlines of bars/cards
 
   // Semantic
   static const success = Color(0xFF30C880); // Green
@@ -33,6 +37,13 @@ abstract final class Styling {
 
   static const cardElevation = 0.0;
   static final cardShape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(16));
+
+  // Main window frame (see mockups/3-dashboard.html).
+  static const topBarHeight = 44.0;
+  static const statusBarHeight = 26.0;
+  static const controlRadius = 6.0;
+  static const searchFieldWidth = 280.0;
+  static const selectedTabAlpha = 0.22;
 
   static const codeFontFamily = 'monospace';
   static const codeFontFallback = ['Cascadia Mono', 'Consolas', 'DejaVu Sans Mono', 'Liberation Mono'];

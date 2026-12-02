@@ -25,10 +25,49 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commonRetry => 'Retry';
 
   @override
-  String get homeEmptyTitle => 'No workspace open';
+  String get dashboardEmptyTitle => 'No workspace open';
 
   @override
-  String get homeEmptyMessage => 'Open or create a workspace to start analysing Java archives.';
+  String get dashboardEmptyMessage => 'Open or create a workspace to start analysing Java archives.';
+
+  @override
+  String get dashboardTabOverview => 'Overview';
+
+  @override
+  String get dashboardTabArchives => 'Archives';
+
+  @override
+  String get dashboardTabClasses => 'Classes';
+
+  @override
+  String get dashboardTabDependencies => 'Dependencies';
+
+  @override
+  String get dashboardTabFindings => 'Findings';
+
+  @override
+  String get dashboardWorkspaceNone => 'No workspace';
+
+  @override
+  String get dashboardWorkspaceSwitcherTooltip => 'Switch workspace';
+
+  @override
+  String get dashboardSearchHint => 'Search…';
+
+  @override
+  String get dashboardSearchShortcut => 'Ctrl+F';
+
+  @override
+  String get dashboardSearchUnavailable => 'Open a workspace to search.';
+
+  @override
+  String get dashboardSettingsTooltip => 'Settings (Ctrl+,)';
+
+  @override
+  String get dashboardStatusNoWorkspace => 'No workspace open';
+
+  @override
+  String get dashboardStatusOffline => 'Offline';
 
   @override
   String get settingsThemeLabel => 'Appearance';

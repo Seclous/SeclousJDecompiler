@@ -3,7 +3,7 @@
 Flutter desktop app (Windows + Linux x64) to recursively find, extract, inspect and decompile
 Java archives (jar/war/ear/zip/jmod/…), losing as little original information as possible.
 
-> **Status:** Scaffolded (app shell, theming, l10n EN/DE, settings feature, centralized exception handling, tests).
+> **Status:** Scaffolded (theming, l10n EN/DE, settings feature, centralized exception handling, tests) + main-window **dashboard frame** (top bar, tabs, status bar; tab pages are empty-state placeholders).
 > No domain features (scan/extract/…) yet.
 > Before architectural work, read `docs/arc42/README.md` (especially §5 building blocks, §8 crosscutting concepts).
 
@@ -65,6 +65,11 @@ Java archives (jar/war/ear/zip/jmod/…), losing as little original information 
 | 2026-12-02 | docs: UI guidelines §9 Main window (Dashboard first); B2 closed; arc42 §1.2/§5/R13 updated | User approval |
 | 2026-12-02 | Drill-down views accepted as mocked (`mockups/d1–d6`): Archives tab, archive detail, class view (in-page, not a separate window), Classes tab, Dependencies tab (graph/matrix/table), Findings tab; incl. strings/constants search and unresolved-references list | User approval of mockups |
 | 2026-12-02 | docs: UI guidelines §9 drill-down views; feature list F6.4 (unresolved refs) + F7.3 (string-constant search); R13 narrowed to CI/release | User approval |
+| 2026-12-02 | Dashboard frame = `presentation/dashboard/` (`DashboardScreen` at route `/`, replaces the placeholder home): top bar (logo, workspace switcher, `DashboardTab` tabs, search, settings), `IndexedStack` of tab pages, status bar (workspace path, offline). Selected tab is local widget state (no provider) until something outside the screen needs it | Pure UI state; IndexedStack keeps per-tab state |
+| 2026-12-02 | Shortcuts `Ctrl+F` (focus search) and `Ctrl+,` (settings) via `CallbackShortcuts` on the dashboard; listed in hint/tooltip | UI guidelines §7 |
+| 2026-12-02 | Without a workspace: switcher + search disabled (search has an explanatory tooltip), every tab shows `EmptyStateView` | UI guidelines §6 |
+| 2026-12-02 | Theme: `outlineVariant` = border (`#DDD8CF` / `#2C3A52`), `surfaceContainerHighest` = alt surface (`#EDEAE4` / `#172031`), `DividerTheme` uses the border; frame sizes in `Styling` (top bar 44, status bar 26) | Colors from `mockups/mockup.css` |
+| 2026-12-02 | Top bar never overflows: tab strip scrolls horizontally, search shrinks (max 280 px) | Narrow windows / wide fonts |
 
 ## Repository layout
 
@@ -73,10 +78,10 @@ app/                Flutter app, package `seclous_jdecompiler` (Flutter 3.50.1 p
   lib/config/       theme.dart (AppTheme, CodeTheme), constants.dart (AppColors, Styling, Spacing), routes.dart
   lib/core/common/  errors/ (AppException, ExceptionMapper, guardExceptions, ErrorReporter, global handlers)
   lib/core/<feat>/  domain/ data/ state/        (existing: settings)
-  lib/presentation/ common/ (errors, l10n, widgets) + one folder per screen (home, settings)
+  lib/presentation/ common/ (errors, l10n, widgets/empty_state_view) + one folder per screen (dashboard, settings)
   lib/services/     storage/ (SharedPreferences client + KeyValueStoreService)
   lib/l10n/         app_en.arb (template), app_de.arb, generated/ (gen-l10n output, committed)
-  test/             mirrors lib/; helpers/pump_app.dart; architecture/ + l10n/ rule tests
+  test/             mirrors lib/; helpers/pump_app.dart (`pumpScreen(..., routes:)`); architecture/ + l10n/ rule tests
   tool/             check_coverage.dart
 docs/               arc42/, feature-list.md, ui-guidelines.md (all approved; changes via /propose-doc-change)
 mockups/            static HTML layout concepts 1–6 (index.html); **3-dashboard.html is the chosen main-window layout**;

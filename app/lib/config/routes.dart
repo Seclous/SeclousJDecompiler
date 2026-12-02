@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:seclous_jdecompiler/presentation/home/home_screen.dart';
+import 'package:seclous_jdecompiler/presentation/dashboard/dashboard_screen.dart';
 import 'package:seclous_jdecompiler/presentation/settings/settings_screen.dart';
 
 final class Routes {
@@ -9,7 +9,7 @@ final class Routes {
   static const settings = '/settings';
 
   static Map<String, WidgetBuilder> get routes => {
-    home: (context) => const HomeScreen(),
+    home: (context) => const DashboardScreen(),
     settings: (context) => const SettingsScreen(),
   };
 }

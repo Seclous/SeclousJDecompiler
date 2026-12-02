@@ -24,6 +24,8 @@ final class AppTheme {
   final Color _background;
   final Color _textPrimary;
   final Color _textSecondary;
+  final Color _surfaceAlt;
+  final Color _border;
   // ----- COLORS -----
 
   /// Constructor sets values depending on brightness...
@@ -31,7 +33,9 @@ final class AppTheme {
     : _surface = _brightness == Brightness.light ? AppColors.lightSurface : AppColors.darkSurface,
       _background = _brightness == Brightness.light ? AppColors.lightBg : AppColors.darkBg,
       _textPrimary = _brightness == Brightness.light ? AppColors.lightTextPrimary : AppColors.darkTextPrimary,
-      _textSecondary = _brightness == Brightness.light ? AppColors.lightTextSecondary : AppColors.darkTextSecondary;
+      _textSecondary = _brightness == Brightness.light ? AppColors.lightTextSecondary : AppColors.darkTextSecondary,
+      _surfaceAlt = _brightness == Brightness.light ? AppColors.lightSurfaceAlt : AppColors.darkSurfaceAlt,
+      _border = _brightness == Brightness.light ? AppColors.lightBorder : AppColors.darkBorder;
 
   static ThemeData get light => AppTheme._(Brightness.light)._buildTheme();
   static ThemeData get dark => AppTheme._(Brightness.dark)._buildTheme();
@@ -46,6 +50,7 @@ final class AppTheme {
       textTheme: _buildTextTheme(),
       appBarTheme: _buildAppBarTheme(),
       cardTheme: _buildCardTheme(),
+      dividerTheme: DividerThemeData(color: _border, space: 1, thickness: 1),
       extensions: [_buildCodeTheme()],
     );
   }
@@ -63,6 +68,8 @@ final class AppTheme {
       onSurface: _textPrimary,
       onSurfaceVariant: _textSecondary,
       outline: _textSecondary,
+      outlineVariant: _border,
+      surfaceContainerHighest: _surfaceAlt,
     );
   }
 

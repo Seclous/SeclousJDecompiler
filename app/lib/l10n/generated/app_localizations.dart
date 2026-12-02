@@ -122,17 +122,95 @@ abstract class AppLocalizations {
   /// **'Retry'**
   String get commonRetry;
 
-  /// Title of the empty state on the home screen.
+  /// Title of the empty state in the main window when no workspace is open.
   ///
   /// In en, this message translates to:
   /// **'No workspace open'**
-  String get homeEmptyTitle;
+  String get dashboardEmptyTitle;
 
-  /// Explanation in the empty state on the home screen.
+  /// Explanation in the empty state in the main window.
   ///
   /// In en, this message translates to:
   /// **'Open or create a workspace to start analysing Java archives.'**
-  String get homeEmptyMessage;
+  String get dashboardEmptyMessage;
+
+  /// Main-window tab: workspace overview (home).
+  ///
+  /// In en, this message translates to:
+  /// **'Overview'**
+  String get dashboardTabOverview;
+
+  /// Main-window tab: all archives of the workspace.
+  ///
+  /// In en, this message translates to:
+  /// **'Archives'**
+  String get dashboardTabArchives;
+
+  /// Main-window tab: workspace-wide class search.
+  ///
+  /// In en, this message translates to:
+  /// **'Classes'**
+  String get dashboardTabClasses;
+
+  /// Main-window tab: dependencies between archives.
+  ///
+  /// In en, this message translates to:
+  /// **'Dependencies'**
+  String get dashboardTabDependencies;
+
+  /// Main-window tab: problems found while scanning/decompiling.
+  ///
+  /// In en, this message translates to:
+  /// **'Findings'**
+  String get dashboardTabFindings;
+
+  /// Workspace switcher label when no workspace is open.
+  ///
+  /// In en, this message translates to:
+  /// **'No workspace'**
+  String get dashboardWorkspaceNone;
+
+  /// Tooltip of the workspace switcher in the top bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch workspace'**
+  String get dashboardWorkspaceSwitcherTooltip;
+
+  /// Hint text of the global search field in the top bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Search…'**
+  String get dashboardSearchHint;
+
+  /// Keyboard shortcut shown in the global search field.
+  ///
+  /// In en, this message translates to:
+  /// **'Ctrl+F'**
+  String get dashboardSearchShortcut;
+
+  /// Tooltip of the disabled global search field.
+  ///
+  /// In en, this message translates to:
+  /// **'Open a workspace to search.'**
+  String get dashboardSearchUnavailable;
+
+  /// Tooltip of the settings button in the top bar, incl. shortcut.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings (Ctrl+,)'**
+  String get dashboardSettingsTooltip;
+
+  /// Status bar text when no workspace is open.
+  ///
+  /// In en, this message translates to:
+  /// **'No workspace open'**
+  String get dashboardStatusNoWorkspace;
+
+  /// Status bar indicator: the app never uses the network.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline'**
+  String get dashboardStatusOffline;
 
   /// Section title for the theme setting.
   ///
