@@ -53,6 +53,15 @@ abstract final class Styling {
   static const workspaceSwitcherMaxWidth = 240.0;
   static const selectedTabAlpha = 0.22;
 
+  // Hexagon backdrop (seclous.com background, see AppBackdrop). Alpha of a pixel = strength × (1 − luminance − floor):
+  // the GIF's grey hexagon shading becomes the theme's tint, its white background transparent.
+  static const backdropAsset = 'assets/images/seclous_hexagon_bg.gif';
+  static const backdropLightStrength = 1.4;
+  static const backdropDarkStrength = 2.0;
+  static const backdropLuminanceFloor = 0.02;
+  // Softens the GIF's aliased hexagon outlines and palette-stepped shading (both amplified by the strength).
+  static const backdropBlurSigma = 2.0;
+
   static const codeFontFamily = 'monospace';
   static const codeFontFallback = ['Cascadia Mono', 'Consolas', 'DejaVu Sans Mono', 'Liberation Mono'];
 }

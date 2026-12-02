@@ -76,6 +76,8 @@ flutter:
   assets:
     - assets/bridge/
     - assets/bridge/lib/
+    # Hexagon backdrop from seclous.com (AppBackdrop); bundled because the app is offline-only.
+    - assets/images/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

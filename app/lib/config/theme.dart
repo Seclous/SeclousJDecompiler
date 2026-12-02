@@ -49,6 +49,27 @@ final class StatusTheme extends ThemeExtension<StatusTheme> {
         );
 }
 
+/// Tint and strength of the hexagon backdrop (`AppBackdrop`): navy shading on the light background,
+/// light-slate shading on the dark one. Access via `Theme.of(context).extension<BackdropTheme>()!`.
+@immutable
+final class BackdropTheme extends ThemeExtension<BackdropTheme> {
+  final Color tint;
+
+  /// Multiplier from the image's darkness (1 − luminance) to the tint's alpha; lower = more transparent.
+  final double strength;
+
+  const BackdropTheme({required this.tint, required this.strength});
+
+  @override
+  BackdropTheme copyWith({Color? tint, double? strength}) =>
+      BackdropTheme(tint: tint ?? this.tint, strength: strength ?? this.strength);
+
+  @override
+  BackdropTheme lerp(BackdropTheme? other, double t) => other == null
+      ? this
+      : BackdropTheme(tint: Color.lerp(tint, other.tint, t)!, strength: strength + (other.strength - strength) * t);
+}
+
 final class AppTheme {
   // ----- COLORS -----
   final Brightness _brightness;
@@ -83,7 +104,7 @@ final class AppTheme {
       appBarTheme: _buildAppBarTheme(),
       cardTheme: _buildCardTheme(),
       dividerTheme: DividerThemeData(color: _border, space: 1, thickness: 1),
-      extensions: [_buildCodeTheme(), _buildStatusTheme()],
+      extensions: [_buildCodeTheme(), _buildStatusTheme(), _buildBackdropTheme()],
     );
   }
 
@@ -130,6 +151,14 @@ final class AppTheme {
       warning: light ? AppColors.warningOnLight : AppColors.warning,
       danger: AppColors.danger,
       chartBar: light ? AppColors.chartBarLight : AppColors.chartBarDark,
+    );
+  }
+
+  BackdropTheme _buildBackdropTheme() {
+    final light = _brightness == Brightness.light;
+    return BackdropTheme(
+      tint: _textPrimary,
+      strength: light ? Styling.backdropLightStrength : Styling.backdropDarkStrength,
     );
   }
 

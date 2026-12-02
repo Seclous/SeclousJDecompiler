@@ -10,6 +10,7 @@ import 'package:seclous_jdecompiler/core/settings/state/settings_provider.dart';
 import 'package:seclous_jdecompiler/presentation/common/errors/app_error_view.dart';
 import 'package:seclous_jdecompiler/presentation/common/l10n/l10n_extension.dart';
 import 'package:seclous_jdecompiler/presentation/common/pickers/path_picker.dart';
+import 'package:seclous_jdecompiler/presentation/common/widgets/app_backdrop.dart';
 
 final class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -64,7 +65,7 @@ final class SettingsScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.commonSettings)),
-      body: body,
+      body: AppBackdrop(child: body),
     );
   }
 }
