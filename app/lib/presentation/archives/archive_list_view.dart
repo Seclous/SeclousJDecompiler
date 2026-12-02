@@ -11,6 +11,7 @@ import 'package:seclous_jdecompiler/presentation/common/errors/app_error_view.da
 import 'package:seclous_jdecompiler/presentation/common/format/formatters.dart';
 import 'package:seclous_jdecompiler/presentation/common/l10n/l10n_extension.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/archive_kind_badge.dart';
+import 'package:seclous_jdecompiler/presentation/common/widgets/resizable_pane.dart';
 
 /// Archives tab (`mockups/d1-archives.html`): every archive of the workspace, nested (tree of
 /// locations) or flat (unique archives, sortable), with a text filter and facets. Clicking a row
@@ -101,9 +102,13 @@ final class _ArchiveListViewState extends ConsumerState<ArchiveListView> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (wide) ...[
-                    SizedBox(
-                      width: _facetsWidth,
+                  if (wide)
+                    ResizablePane(
+                      id: 'archives.facets',
+                      side: PaneSide.left,
+                      defaultWidth: _facetsWidth,
+                      minWidth: 160,
+                      maxWidth: constraints.maxWidth * 0.4,
                       child: _Facets(
                         facets: facets,
                         query: _query,
@@ -114,8 +119,6 @@ final class _ArchiveListViewState extends ConsumerState<ArchiveListView> {
                         onClear: _query.isEmpty ? null : _clearFilters,
                       ),
                     ),
-                    const SizedBox(width: Spacing.m),
-                  ],
                   Expanded(child: _table(context, l10n, items)),
                 ],
               ),

@@ -4,6 +4,7 @@ import 'package:seclous_jdecompiler/config/constants.dart';
 import 'package:seclous_jdecompiler/config/theme.dart';
 import 'package:seclous_jdecompiler/core/java_runtime/domain/java_runtime_entity.dart';
 import 'package:seclous_jdecompiler/core/java_runtime/state/java_runtime_provider.dart';
+import 'package:seclous_jdecompiler/core/layout/state/pane_layout_provider.dart';
 import 'package:seclous_jdecompiler/core/settings/domain/app_settings_entity.dart';
 import 'package:seclous_jdecompiler/core/settings/state/settings_provider.dart';
 import 'package:seclous_jdecompiler/presentation/common/errors/app_error_view.dart';
@@ -50,6 +51,9 @@ final class SettingsScreen extends ConsumerWidget {
             onSelectionChanged: (selection) => notifier.changeLanguage(selection.single),
           ),
           const SizedBox(height: Spacing.xl),
+          _SectionTitle(l10n.settingsLayoutLabel),
+          const _LayoutSection(),
+          const SizedBox(height: Spacing.xl),
           _SectionTitle(l10n.settingsJavaLabel),
           _JavaSection(javaPath: value.javaPath),
         ],
@@ -75,6 +79,43 @@ final class _SectionTitle extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: Spacing.s),
       child: Text(text, style: Theme.of(context).textTheme.titleMedium),
+    );
+  }
+}
+
+/// Resizable pane widths (`ResizablePane`): help text + *Reset layout* (disabled while nothing is saved).
+final class _LayoutSection extends ConsumerWidget {
+  const _LayoutSection();
+
+  Future<void> _reset(BuildContext context, WidgetRef ref) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final done = context.l10n.settingsLayoutResetDone;
+    await ref.read(paneLayoutProvider.notifier).resetAll();
+    if (!context.mounted) return;
+    final result = ref.read(paneLayoutProvider);
+    if (result.hasError) {
+      showAppError(messenger, context, result.error!);
+    } else {
+      messenger.showSnackBar(SnackBar(content: Text(done), duration: const Duration(seconds: 2)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final hasCustomWidths = ref.watch(paneLayoutProvider).value?.isNotEmpty ?? false;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(l10n.settingsLayoutHelp, style: Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height: Spacing.s),
+        OutlinedButton.icon(
+          key: const Key('settings.layout.reset'),
+          icon: const Icon(Icons.restart_alt, size: 18),
+          label: Text(l10n.settingsLayoutReset),
+          onPressed: hasCustomWidths ? () => _reset(context, ref) : null,
+        ),
+      ],
     );
   }
 }

@@ -15,6 +15,7 @@
 - F3 Inspect: archive details (F3.1), class details (F3.2), hex/text entry view (F3.3)
 - F4 Decompile (Java ≥ 17): Java detection + settings/prompt (F4.1), lazy cached decompile (F4.2), batch job per archive / workspace (F4.3), library context (F4.4), 30 s timeout → CFR → placeholder + finding (F4.5), long-lived JVM bridge (F4.6)
 - UI: Archives tab (d1), archive detail (d2, incl. *Decompile archive*), class view (d3: outline · source · hex; bytecode waits for F5.2)
+- UI: resizable side panes (Archives facets, class-view tree + info panel), widths remembered
 
 ## Open — MVP
 

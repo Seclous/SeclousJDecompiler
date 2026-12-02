@@ -425,6 +425,19 @@ class AppLocalizationsDe extends AppLocalizations {
   String get settingsLanguageSystem => 'System';
 
   @override
+  String get settingsLayoutLabel => 'Ansicht';
+
+  @override
+  String get settingsLayoutHelp =>
+      'Breiten von Bereichen, die Sie durch Ziehen eines Trenners ändern, werden gespeichert.';
+
+  @override
+  String get settingsLayoutReset => 'Ansicht zurücksetzen';
+
+  @override
+  String get settingsLayoutResetDone => 'Ansicht zurückgesetzt';
+
+  @override
   String get settingsJavaLabel => 'Java für den Decompiler';
 
   @override
@@ -593,6 +606,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get commonCollapse => 'Zuklappen';
+
+  @override
+  String get commonResizePane => 'Ziehen zum Ändern der Breite, Doppelklick zum Zurücksetzen';
 
   @override
   String get commonExpandAll => 'Alle aufklappen';

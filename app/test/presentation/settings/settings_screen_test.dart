@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:seclous_jdecompiler/core/common/errors/app_exception.dart';
 import 'package:seclous_jdecompiler/core/java_runtime/domain/java_runtime_entity.dart';
+import 'package:seclous_jdecompiler/core/layout/data/pane_layout_repo_impl.dart';
+import 'package:seclous_jdecompiler/core/layout/state/pane_layout_provider.dart';
 import 'package:seclous_jdecompiler/core/settings/data/settings_repo_impl.dart';
 import 'package:seclous_jdecompiler/core/settings/domain/app_settings_entity.dart';
 import 'package:seclous_jdecompiler/core/settings/state/settings_provider.dart';
@@ -50,6 +52,35 @@ void main() {
 
     final container = ProviderScope.containerOf(tester.element(find.byType(SettingsScreen)));
     expect(container.read(settingsProvider).value?.languageCode, 'de');
+  });
+
+  group('layout', () {
+    OutlinedButton resetButton(WidgetTester tester) =>
+        tester.widget<OutlinedButton>(find.byKey(const Key('settings.layout.reset')));
+
+    testWidgets('reset is disabled while no pane width is saved', (tester) async {
+      await tester.pumpScreen(const SettingsScreen(), overrides: await defaultTestOverrides());
+
+      expect(resetButton(tester).onPressed, isNull);
+    });
+
+    testWidgets('reset forgets all saved pane widths', (tester) async {
+      await tester.pumpScreen(
+        const SettingsScreen(),
+        overrides: await defaultTestOverrides({PaneLayoutRepoImpl.widthsKey: '{"classView.tree": 400}'}),
+      );
+      expect(resetButton(tester).onPressed, isNotNull);
+
+      await tester.ensureVisible(find.byKey(const Key('settings.layout.reset')));
+      await tester.tap(find.byKey(const Key('settings.layout.reset')));
+      await tester.pumpAndSettle();
+
+      final container = ProviderScope.containerOf(tester.element(find.byType(SettingsScreen)));
+      expect(container.read(paneLayoutProvider).value, isEmpty);
+      expect(await container.read(paneLayoutRepoProvider).load(), isEmpty);
+      expect(find.text('Layout reset'), findsOneWidget);
+      expect(resetButton(tester).onPressed, isNull);
+    });
   });
 
   group('Java (F4.1)', () {
