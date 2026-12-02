@@ -212,12 +212,6 @@ abstract class AppLocalizations {
   /// **'No workspace open'**
   String get dashboardStatusNoWorkspace;
 
-  /// Status bar indicator: the app never uses the network.
-  ///
-  /// In en, this message translates to:
-  /// **'Offline'**
-  String get dashboardStatusOffline;
-
   /// Tooltip of the disabled global search field while a workspace is open but not scanned.
   ///
   /// In en, this message translates to:
@@ -713,7 +707,7 @@ abstract class AppLocalizations {
   /// Error/finding: an archive file no longer matches the SHA-256 recorded by the scan (or was removed).
   ///
   /// In en, this message translates to:
-  /// **'{path} has changed since the last scan and was not extracted. Rescan to pick up the new content.'**
+  /// **'{path} has changed since the last scan. Rescan to pick up the new content.'**
   String errorArchiveChanged(String path);
 
   /// Error/finding: an archive entry could not be written to disk during extraction.
@@ -721,6 +715,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{path} could not be written to the workspace.'**
   String errorEntryWriteFailed(String path);
+
+  /// Error: a .class entry could not be parsed (bad magic, truncated, malformed constant pool).
+  ///
+  /// In en, this message translates to:
+  /// **'{path} is not a readable class file.'**
+  String errorClassFileCorrupt(String path);
 
   /// Error: no Java found.
   ///
@@ -805,6 +805,618 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'An unexpected error occurred.'**
   String get errorUnexpected;
+
+  /// Generic yes value.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes'**
+  String get commonYes;
+
+  /// Generic no value.
+  ///
+  /// In en, this message translates to:
+  /// **'No'**
+  String get commonNo;
+
+  /// Tooltip/snackbar after copying to the clipboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied'**
+  String get commonCopied;
+
+  /// Tooltip: expand a tree row.
+  ///
+  /// In en, this message translates to:
+  /// **'Expand'**
+  String get commonExpand;
+
+  /// Tooltip: collapse a tree row.
+  ///
+  /// In en, this message translates to:
+  /// **'Collapse'**
+  String get commonCollapse;
+
+  /// Button: expand all tree rows.
+  ///
+  /// In en, this message translates to:
+  /// **'Expand all'**
+  String get commonExpandAll;
+
+  /// Button: collapse all tree rows.
+  ///
+  /// In en, this message translates to:
+  /// **'Collapse all'**
+  String get commonCollapseAll;
+
+  /// Hint of a filter text field.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter'**
+  String get commonFilterHint;
+
+  /// Empty filtered list.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing matches the filter.'**
+  String get commonNothingFound;
+
+  /// Overview card link: open the full list.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all'**
+  String get overviewShowAll;
+
+  /// Archives tab title with the number of archive locations.
+  ///
+  /// In en, this message translates to:
+  /// **'Archives ({count})'**
+  String archivesTitleCount(String count);
+
+  /// Archives list filter hint.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter by name, path, GAV or SHA-256'**
+  String get archivesFilterHint;
+
+  /// Archives list mode: tree by nesting.
+  ///
+  /// In en, this message translates to:
+  /// **'Nested'**
+  String get archivesNested;
+
+  /// Archives list mode: flat sortable table.
+  ///
+  /// In en, this message translates to:
+  /// **'Flat'**
+  String get archivesFlat;
+
+  /// Archives list: empty after filtering.
+  ///
+  /// In en, this message translates to:
+  /// **'No archive matches the filter.'**
+  String get archivesNoMatch;
+
+  /// Archives table column.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive'**
+  String get archivesColumnArchive;
+
+  /// Archives table column: groupId:artifactId:version.
+  ///
+  /// In en, this message translates to:
+  /// **'Maven GAV'**
+  String get archivesColumnGav;
+
+  /// Archives table column.
+  ///
+  /// In en, this message translates to:
+  /// **'Findings'**
+  String get archivesColumnFindings;
+
+  /// Label: SHA-256 hash.
+  ///
+  /// In en, this message translates to:
+  /// **'SHA-256'**
+  String get archivesColumnSha256;
+
+  /// Archives facet: archive kind.
+  ///
+  /// In en, this message translates to:
+  /// **'Type'**
+  String get archivesFacetType;
+
+  /// Archives facet: class file version.
+  ///
+  /// In en, this message translates to:
+  /// **'Java version'**
+  String get archivesFacetJava;
+
+  /// Archives facet: flags.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get archivesFacetStatus;
+
+  /// Archives facet value.
+  ///
+  /// In en, this message translates to:
+  /// **'Java {version}'**
+  String archivesJavaVersion(String version);
+
+  /// Archive without class files.
+  ///
+  /// In en, this message translates to:
+  /// **'No classes'**
+  String get archivesNoClasses;
+
+  /// Status facet value.
+  ///
+  /// In en, this message translates to:
+  /// **'With findings'**
+  String get archivesStatusFindings;
+
+  /// Status facet value: archive occurs more than once.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicates'**
+  String get archivesStatusDuplicates;
+
+  /// Status facet value.
+  ///
+  /// In en, this message translates to:
+  /// **'Extracted'**
+  String get archivesStatusExtracted;
+
+  /// Status facet value.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed'**
+  String get archivesStatusSigned;
+
+  /// Status facet value.
+  ///
+  /// In en, this message translates to:
+  /// **'Multi-release'**
+  String get archivesStatusMultiRelease;
+
+  /// Button: reset all facets.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear filters'**
+  String get archivesClearFilters;
+
+  /// Archive detail tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Overview'**
+  String get archiveTabOverview;
+
+  /// Archive detail tab with count.
+  ///
+  /// In en, this message translates to:
+  /// **'Classes ({count})'**
+  String archiveTabClasses(int count);
+
+  /// Archive detail tab with count.
+  ///
+  /// In en, this message translates to:
+  /// **'Files ({count})'**
+  String archiveTabFiles(int count);
+
+  /// Archive detail tab with count.
+  ///
+  /// In en, this message translates to:
+  /// **'Nested archives ({count})'**
+  String archiveTabNested(int count);
+
+  /// Archive detail tab with count.
+  ///
+  /// In en, this message translates to:
+  /// **'Findings ({count})'**
+  String archiveTabFindings(int count);
+
+  /// Tag: Automatic-Module-Name from the manifest.
+  ///
+  /// In en, this message translates to:
+  /// **'module {name}'**
+  String archiveAutomaticModule(String name);
+
+  /// Tag/label: multi-release jar.
+  ///
+  /// In en, this message translates to:
+  /// **'Multi-release'**
+  String get archiveMultiRelease;
+
+  /// Tag/label: jar with signature files.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed'**
+  String get archiveSigned;
+
+  /// Tag: the archive occurs in several places.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 location} other{{count} locations}}'**
+  String archiveDuplicateCount(int count);
+
+  /// Archive detail: no extraction yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Not extracted'**
+  String get archiveNotExtracted;
+
+  /// Number of entries whose CRC32 did not match.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 checksum mismatch} other{{count} checksum mismatches}}'**
+  String archiveChecksumMismatches(int count);
+
+  /// All extracted entries matched their checksum.
+  ///
+  /// In en, this message translates to:
+  /// **'CRC32 verified'**
+  String get archiveVerified;
+
+  /// Stat card subtitle: number of packages.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No packages} =1{1 package} other{{count} packages}}'**
+  String archivePackages(int count);
+
+  /// Stat card/label: ZIP entries.
+  ///
+  /// In en, this message translates to:
+  /// **'Entries'**
+  String get archiveStatEntries;
+
+  /// Stat card subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} uncompressed'**
+  String archiveUncompressed(String size);
+
+  /// Stat card subtitle: class file major version(s).
+  ///
+  /// In en, this message translates to:
+  /// **'major {major}'**
+  String archiveMajor(String major);
+
+  /// Card title: packages by class count.
+  ///
+  /// In en, this message translates to:
+  /// **'Packages'**
+  String get archivePackagesTitle;
+
+  /// Packages card: empty.
+  ///
+  /// In en, this message translates to:
+  /// **'No classes.'**
+  String get archiveNoPackages;
+
+  /// Number of classes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 class} other{{count} classes}}'**
+  String archiveClassCount(int count);
+
+  /// Packages card: packages not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'+{count} more'**
+  String archiveMorePackages(int count);
+
+  /// Tooltip: copy the manifest.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy manifest'**
+  String get archiveCopyManifest;
+
+  /// Manifest card: none.
+  ///
+  /// In en, this message translates to:
+  /// **'No manifest.'**
+  String get archiveNoManifest;
+
+  /// Card title: hash, Maven metadata, signature.
+  ///
+  /// In en, this message translates to:
+  /// **'Identity'**
+  String get archiveIdentity;
+
+  /// Tooltip: copy the hash.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy SHA-256'**
+  String get archiveCopySha256;
+
+  /// Tooltip: copy a path.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy path'**
+  String get archiveCopyPath;
+
+  /// Empty value.
+  ///
+  /// In en, this message translates to:
+  /// **'none'**
+  String get archiveNone;
+
+  /// Multi-release versions (META-INF/versions/N).
+  ///
+  /// In en, this message translates to:
+  /// **'Yes · Java {releases}'**
+  String archiveReleases(String releases);
+
+  /// Card title: where the archive occurs.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Location} other{Locations ({count})}}'**
+  String archiveLocations(int count);
+
+  /// Card title.
+  ///
+  /// In en, this message translates to:
+  /// **'Extraction'**
+  String get archiveExtraction;
+
+  /// Label: extraction folder.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder'**
+  String get archiveExtractedTo;
+
+  /// Label: extraction time.
+  ///
+  /// In en, this message translates to:
+  /// **'Extracted'**
+  String get archiveExtractedAt;
+
+  /// Extracted file count and bytes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} files · {size}'**
+  String archiveExtractedFiles(String count, String size);
+
+  /// Label: entries not extracted.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped entries'**
+  String get archiveProblems;
+
+  /// Files table column.
+  ///
+  /// In en, this message translates to:
+  /// **'Compressed'**
+  String get archiveColumnCompressed;
+
+  /// Files table column: CRC32 checked.
+  ///
+  /// In en, this message translates to:
+  /// **'Verified'**
+  String get archiveColumnVerified;
+
+  /// Nested tab: empty.
+  ///
+  /// In en, this message translates to:
+  /// **'This archive contains no other archives.'**
+  String get archiveNoNested;
+
+  /// Classes without a package.
+  ///
+  /// In en, this message translates to:
+  /// **'(default package)'**
+  String get classViewDefaultPackage;
+
+  /// Package of a multi-release version folder.
+  ///
+  /// In en, this message translates to:
+  /// **'{package} (Java {release})'**
+  String classViewReleasePackage(String package, String release);
+
+  /// Class view without an open class.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a class on the left.'**
+  String get classViewPick;
+
+  /// Class view side panel title.
+  ///
+  /// In en, this message translates to:
+  /// **'Class info'**
+  String get classViewInfo;
+
+  /// Tooltip: close a class tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get classViewCloseTab;
+
+  /// Class sub-tab: declarations from the class file.
+  ///
+  /// In en, this message translates to:
+  /// **'Outline'**
+  String get classViewOutline;
+
+  /// Class sub-tab: decompiled source.
+  ///
+  /// In en, this message translates to:
+  /// **'Source'**
+  String get classViewSource;
+
+  /// Class sub-tab: javap output.
+  ///
+  /// In en, this message translates to:
+  /// **'Bytecode'**
+  String get classViewBytecode;
+
+  /// Sub-tab: hex dump.
+  ///
+  /// In en, this message translates to:
+  /// **'Hex'**
+  String get classViewHex;
+
+  /// Tooltip of disabled source/bytecode tabs.
+  ///
+  /// In en, this message translates to:
+  /// **'Available once the decompiler is integrated.'**
+  String get classViewNeedsDecompiler;
+
+  /// Class kind.
+  ///
+  /// In en, this message translates to:
+  /// **'Class'**
+  String get classKindClass;
+
+  /// Class kind.
+  ///
+  /// In en, this message translates to:
+  /// **'Interface'**
+  String get classKindInterface;
+
+  /// Class kind.
+  ///
+  /// In en, this message translates to:
+  /// **'Annotation'**
+  String get classKindAnnotation;
+
+  /// Class kind.
+  ///
+  /// In en, this message translates to:
+  /// **'Enum'**
+  String get classKindEnum;
+
+  /// Class kind.
+  ///
+  /// In en, this message translates to:
+  /// **'Record'**
+  String get classKindRecord;
+
+  /// Class kind (module-info).
+  ///
+  /// In en, this message translates to:
+  /// **'Module'**
+  String get classKindModule;
+
+  /// Class info label.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get classInfoName;
+
+  /// Class info label.
+  ///
+  /// In en, this message translates to:
+  /// **'Kind'**
+  String get classInfoKind;
+
+  /// Class info label: class file version.
+  ///
+  /// In en, this message translates to:
+  /// **'Version'**
+  String get classInfoVersion;
+
+  /// Class file version and Java release.
+  ///
+  /// In en, this message translates to:
+  /// **'{version} · Java {java}'**
+  String classInfoVersionValue(String version, String java);
+
+  /// Class info label: access flags.
+  ///
+  /// In en, this message translates to:
+  /// **'Access'**
+  String get classInfoAccess;
+
+  /// Class info label: super class.
+  ///
+  /// In en, this message translates to:
+  /// **'Extends'**
+  String get classInfoExtends;
+
+  /// Class info label: interfaces.
+  ///
+  /// In en, this message translates to:
+  /// **'Implements'**
+  String get classInfoImplements;
+
+  /// Class info label: SourceFile attribute.
+  ///
+  /// In en, this message translates to:
+  /// **'Source file'**
+  String get classInfoSourceFile;
+
+  /// Class info label: generic signature.
+  ///
+  /// In en, this message translates to:
+  /// **'Signature'**
+  String get classInfoSignature;
+
+  /// Class info label.
+  ///
+  /// In en, this message translates to:
+  /// **'Debug info'**
+  String get classInfoDebug;
+
+  /// Whether line numbers and local variable tables are present.
+  ///
+  /// In en, this message translates to:
+  /// **'Lines: {lines} · Locals: {locals}'**
+  String classInfoDebugValue(String lines, String locals);
+
+  /// Class info label.
+  ///
+  /// In en, this message translates to:
+  /// **'Deprecated'**
+  String get classInfoDeprecated;
+
+  /// Class info label: constant pool size.
+  ///
+  /// In en, this message translates to:
+  /// **'Constant pool'**
+  String get classInfoConstantPool;
+
+  /// Member list heading.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No fields} =1{1 field} other{{count} fields}}'**
+  String classInfoFields(int count);
+
+  /// Member list heading.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No methods} =1{1 method} other{{count} methods}}'**
+  String classInfoMethods(int count);
+
+  /// Entry view: text mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Text'**
+  String get entryText;
+
+  /// Tooltip: text mode unavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This entry is not text.'**
+  String get entryNotText;
+
+  /// ZIP method: no compression.
+  ///
+  /// In en, this message translates to:
+  /// **'stored'**
+  String get entryStored;
+
+  /// ZIP method with compressed size.
+  ///
+  /// In en, this message translates to:
+  /// **'deflated · {size}'**
+  String entryDeflated(String size);
+
+  /// Entry view: large entry cut off.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing the first {shown} of {total}.'**
+  String entryTruncated(String shown, String total);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

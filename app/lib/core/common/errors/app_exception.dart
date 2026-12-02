@@ -58,6 +58,12 @@ final class EntryWriteFailed extends AppException {
   final String entryPath;
 }
 
+/// A `.class` entry is not a readable class file (bad magic, truncated, malformed constant pool).
+final class ClassFileCorrupt extends AppException {
+  const ClassFileCorrupt({required this.entryPath, super.cause, super.stackTrace});
+  final String entryPath;
+}
+
 /// No usable Java runtime was found.
 final class JavaNotFound extends AppException {
   const JavaNotFound({super.cause, super.stackTrace});

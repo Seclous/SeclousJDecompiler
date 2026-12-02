@@ -4,10 +4,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:seclous_jdecompiler/config/constants.dart';
 import 'package:seclous_jdecompiler/config/routes.dart';
 import 'package:seclous_jdecompiler/core/extraction/state/extraction_provider.dart';
+import 'package:seclous_jdecompiler/core/scan/domain/archive_summary_entity.dart';
 import 'package:seclous_jdecompiler/core/scan/state/scan_provider.dart';
 import 'package:seclous_jdecompiler/core/workspace/domain/recent_workspace_entity.dart';
 import 'package:seclous_jdecompiler/core/workspace/domain/workspace_entity.dart';
 import 'package:seclous_jdecompiler/core/workspace/state/workspace_provider.dart';
+import 'package:seclous_jdecompiler/presentation/archives/archives_page.dart';
+import 'package:seclous_jdecompiler/presentation/archives/archives_route.dart';
 import 'package:seclous_jdecompiler/presentation/common/errors/app_error_view.dart';
 import 'package:seclous_jdecompiler/presentation/common/l10n/l10n_extension.dart';
 import 'package:seclous_jdecompiler/presentation/common/pickers/path_picker.dart';
@@ -23,7 +26,9 @@ import 'package:seclous_jdecompiler/presentation/workspace/create_workspace_dial
 /// switcher and the top-level tabs, the selected tab's page and the status bar.
 ///
 /// Without a workspace every tab shows the "no workspace" empty state with *New* / *Open* actions.
-/// With one, the overview shows the scan (job, results) and the inputs; the other tabs are placeholders.
+/// With one, the overview shows the scan (job, results) and the inputs; once scanned, the Archives
+/// tab shows the archives list and its drill-down (detail, class view, entry view). The other tabs are
+/// placeholders.
 final class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
 
@@ -37,6 +42,19 @@ final class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   final _searchFocusNode = FocusNode(debugLabel: 'dashboard.search');
   DashboardTab _selectedTab = DashboardTab.overview;
+
+  /// Drill-down steps of the Archives tab; reset when the workspace or its inventory changes.
+  List<ArchivesRoute> _archivesStack = const [];
+
+  void _openArchive(ArchiveSummaryEntity archive) => setState(() {
+    _archivesStack = [ArchiveDetailRoute(sha256: archive.sha256, path: archive.path)];
+    _selectedTab = DashboardTab.archives;
+  });
+
+  void _showArchives() => setState(() {
+    _archivesStack = const [];
+    _selectedTab = DashboardTab.archives;
+  });
 
   @override
   void dispose() {
@@ -167,6 +185,12 @@ final class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final job = ref.watch(scanJobProvider);
     final extractionState = ref.watch(extractionSummaryProvider);
     final extractionJob = ref.watch(extractionJobProvider);
+    // Routes point at archives of the current inventory; a switch or rescan invalidates them.
+    ref
+      ..listen(workspaceProvider.select((s) => s.value?.path), (_, _) => setState(() => _archivesStack = const []))
+      ..listen(scanSummaryProvider.select((s) => s.value?.lastScanAt), (previous, next) {
+        if (previous != null && previous != next) setState(() => _archivesStack = const []);
+      });
 
     return CallbackShortcuts(
       bindings: {
@@ -233,6 +257,12 @@ final class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                             onExtract: _extract,
                             onCancelExtract: _cancelExtract,
                             onRetrySummary: _retrySummary,
+                            onOpenArchive: _openArchive,
+                            onShowAllArchives: _showArchives,
+                          ),
+                          (_, DashboardTab.archives) when summary?.isScanned ?? false => ArchivesPage(
+                            stack: _archivesStack,
+                            onStackChanged: (stack) => setState(() => _archivesStack = stack),
                           ),
                           (_, _) => EmptyStateView(
                             icon: tab.icon,
@@ -256,7 +286,7 @@ final class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   }
 }
 
-/// Page of one tab. The overview of an open workspace brings its own header (with actions);
+/// Page of one tab. The overview of an open workspace and the archives page bring their own header;
 /// every other page gets the tab title as header.
 final class _TabPage extends StatelessWidget {
   final DashboardTab tab;
@@ -266,7 +296,8 @@ final class _TabPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hasOwnHeader = child is WorkspaceOverview;
+    // The archives list has a title with its count; drill-down views a back link + breadcrumb.
+    final hasOwnHeader = child is WorkspaceOverview || child is ArchivesPage;
 
     return Padding(
       key: Key('dashboard.page.${tab.name}'),

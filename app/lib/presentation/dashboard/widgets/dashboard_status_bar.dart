@@ -3,7 +3,7 @@ import 'package:seclous_jdecompiler/config/constants.dart';
 import 'package:seclous_jdecompiler/config/theme.dart';
 import 'package:seclous_jdecompiler/presentation/common/l10n/l10n_extension.dart';
 
-/// Status bar of the main window: workspace path and the offline indicator.
+/// Status bar of the main window: workspace path.
 final class DashboardStatusBar extends StatelessWidget {
   /// Path of the open workspace, or `null` when none is open.
   final String? workspacePath;
@@ -37,9 +37,6 @@ final class DashboardStatusBar extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
           ),
-          Icon(Icons.cloud_off_outlined, size: 14, color: theme.colorScheme.onSurfaceVariant),
-          const SizedBox(width: Spacing.xs),
-          Text(l10n.dashboardStatusOffline, style: textStyle),
         ],
       ),
     );

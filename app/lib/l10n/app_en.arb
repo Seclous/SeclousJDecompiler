@@ -43,8 +43,6 @@
   "@dashboardSettingsTooltip": { "description": "Tooltip of the settings button in the top bar, incl. shortcut." },
   "dashboardStatusNoWorkspace": "No workspace open",
   "@dashboardStatusNoWorkspace": { "description": "Status bar text when no workspace is open." },
-  "dashboardStatusOffline": "Offline",
-  "@dashboardStatusOffline": { "description": "Status bar indicator: the app never uses the network." },
   "dashboardSearchNotIndexed": "Search is available once the workspace has been scanned.",
   "@dashboardSearchNotIndexed": { "description": "Tooltip of the disabled global search field while a workspace is open but not scanned." },
   "dashboardNotScannedTitle": "Nothing to show yet",
@@ -281,7 +279,7 @@
     "description": "Error/finding: an extracted entry's CRC32 or size differs from the value declared in its archive.",
     "placeholders": { "path": { "type": "String" } }
   },
-  "errorArchiveChanged": "{path} has changed since the last scan and was not extracted. Rescan to pick up the new content.",
+  "errorArchiveChanged": "{path} has changed since the last scan. Rescan to pick up the new content.",
   "@errorArchiveChanged": {
     "description": "Error/finding: an archive file no longer matches the SHA-256 recorded by the scan (or was removed).",
     "placeholders": { "path": { "type": "String" } }
@@ -289,6 +287,11 @@
   "errorEntryWriteFailed": "{path} could not be written to the workspace.",
   "@errorEntryWriteFailed": {
     "description": "Error/finding: an archive entry could not be written to disk during extraction.",
+    "placeholders": { "path": { "type": "String" } }
+  },
+  "errorClassFileCorrupt": "{path} is not a readable class file.",
+  "@errorClassFileCorrupt": {
+    "description": "Error: a .class entry could not be parsed (bad magic, truncated, malformed constant pool).",
     "placeholders": { "path": { "type": "String" } }
   },
   "errorJavaNotFound": "No Java runtime found. Decompiling requires Java 17 or newer.",
@@ -351,5 +354,281 @@
     "placeholders": { "path": { "type": "String" } }
   },
   "errorUnexpected": "An unexpected error occurred.",
-  "@errorUnexpected": { "description": "Error: anything without a more specific message." }
+  "@errorUnexpected": { "description": "Error: anything without a more specific message." },
+  "commonYes": "Yes",
+  "@commonYes": { "description": "Generic yes value." },
+  "commonNo": "No",
+  "@commonNo": { "description": "Generic no value." },
+  "commonCopied": "Copied",
+  "@commonCopied": { "description": "Tooltip/snackbar after copying to the clipboard." },
+  "commonExpand": "Expand",
+  "@commonExpand": { "description": "Tooltip: expand a tree row." },
+  "commonCollapse": "Collapse",
+  "@commonCollapse": { "description": "Tooltip: collapse a tree row." },
+  "commonExpandAll": "Expand all",
+  "@commonExpandAll": { "description": "Button: expand all tree rows." },
+  "commonCollapseAll": "Collapse all",
+  "@commonCollapseAll": { "description": "Button: collapse all tree rows." },
+  "commonFilterHint": "Filter",
+  "@commonFilterHint": { "description": "Hint of a filter text field." },
+  "commonNothingFound": "Nothing matches the filter.",
+  "@commonNothingFound": { "description": "Empty filtered list." },
+  "overviewShowAll": "Show all",
+  "@overviewShowAll": { "description": "Overview card link: open the full list." },
+  "archivesTitleCount": "Archives ({count})",
+  "@archivesTitleCount": {
+    "description": "Archives tab title with the number of archive locations.",
+    "placeholders": { "count": { "type": "String" } }
+  },
+  "archivesFilterHint": "Filter by name, path, GAV or SHA-256",
+  "@archivesFilterHint": { "description": "Archives list filter hint." },
+  "archivesNested": "Nested",
+  "@archivesNested": { "description": "Archives list mode: tree by nesting." },
+  "archivesFlat": "Flat",
+  "@archivesFlat": { "description": "Archives list mode: flat sortable table." },
+  "archivesNoMatch": "No archive matches the filter.",
+  "@archivesNoMatch": { "description": "Archives list: empty after filtering." },
+  "archivesColumnArchive": "Archive",
+  "@archivesColumnArchive": { "description": "Archives table column." },
+  "archivesColumnGav": "Maven GAV",
+  "@archivesColumnGav": { "description": "Archives table column: groupId:artifactId:version." },
+  "archivesColumnFindings": "Findings",
+  "@archivesColumnFindings": { "description": "Archives table column." },
+  "archivesColumnSha256": "SHA-256",
+  "@archivesColumnSha256": { "description": "Label: SHA-256 hash." },
+  "archivesFacetType": "Type",
+  "@archivesFacetType": { "description": "Archives facet: archive kind." },
+  "archivesFacetJava": "Java version",
+  "@archivesFacetJava": { "description": "Archives facet: class file version." },
+  "archivesFacetStatus": "Status",
+  "@archivesFacetStatus": { "description": "Archives facet: flags." },
+  "archivesJavaVersion": "Java {version}",
+  "@archivesJavaVersion": {
+    "description": "Archives facet value.",
+    "placeholders": { "version": { "type": "String" } }
+  },
+  "archivesNoClasses": "No classes",
+  "@archivesNoClasses": { "description": "Archive without class files." },
+  "archivesStatusFindings": "With findings",
+  "@archivesStatusFindings": { "description": "Status facet value." },
+  "archivesStatusDuplicates": "Duplicates",
+  "@archivesStatusDuplicates": { "description": "Status facet value: archive occurs more than once." },
+  "archivesStatusExtracted": "Extracted",
+  "@archivesStatusExtracted": { "description": "Status facet value." },
+  "archivesStatusSigned": "Signed",
+  "@archivesStatusSigned": { "description": "Status facet value." },
+  "archivesStatusMultiRelease": "Multi-release",
+  "@archivesStatusMultiRelease": { "description": "Status facet value." },
+  "archivesClearFilters": "Clear filters",
+  "@archivesClearFilters": { "description": "Button: reset all facets." },
+  "archiveTabOverview": "Overview",
+  "@archiveTabOverview": { "description": "Archive detail tab." },
+  "archiveTabClasses": "Classes ({count})",
+  "@archiveTabClasses": {
+    "description": "Archive detail tab with count.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "archiveTabFiles": "Files ({count})",
+  "@archiveTabFiles": {
+    "description": "Archive detail tab with count.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "archiveTabNested": "Nested archives ({count})",
+  "@archiveTabNested": {
+    "description": "Archive detail tab with count.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "archiveTabFindings": "Findings ({count})",
+  "@archiveTabFindings": {
+    "description": "Archive detail tab with count.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "archiveAutomaticModule": "module {name}",
+  "@archiveAutomaticModule": {
+    "description": "Tag: Automatic-Module-Name from the manifest.",
+    "placeholders": { "name": { "type": "String" } }
+  },
+  "archiveMultiRelease": "Multi-release",
+  "@archiveMultiRelease": { "description": "Tag/label: multi-release jar." },
+  "archiveSigned": "Signed",
+  "@archiveSigned": { "description": "Tag/label: jar with signature files." },
+  "archiveDuplicateCount": "{count, plural, =1{1 location} other{{count} locations}}",
+  "@archiveDuplicateCount": {
+    "description": "Tag: the archive occurs in several places.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "archiveNotExtracted": "Not extracted",
+  "@archiveNotExtracted": { "description": "Archive detail: no extraction yet." },
+  "archiveChecksumMismatches": "{count, plural, =1{1 checksum mismatch} other{{count} checksum mismatches}}",
+  "@archiveChecksumMismatches": {
+    "description": "Number of entries whose CRC32 did not match.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "archiveVerified": "CRC32 verified",
+  "@archiveVerified": { "description": "All extracted entries matched their checksum." },
+  "archivePackages": "{count, plural, =0{No packages} =1{1 package} other{{count} packages}}",
+  "@archivePackages": {
+    "description": "Stat card subtitle: number of packages.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "archiveStatEntries": "Entries",
+  "@archiveStatEntries": { "description": "Stat card/label: ZIP entries." },
+  "archiveUncompressed": "{size} uncompressed",
+  "@archiveUncompressed": {
+    "description": "Stat card subtitle.",
+    "placeholders": { "size": { "type": "String" } }
+  },
+  "archiveMajor": "major {major}",
+  "@archiveMajor": {
+    "description": "Stat card subtitle: class file major version(s).",
+    "placeholders": { "major": { "type": "String" } }
+  },
+  "archivePackagesTitle": "Packages",
+  "@archivePackagesTitle": { "description": "Card title: packages by class count." },
+  "archiveNoPackages": "No classes.",
+  "@archiveNoPackages": { "description": "Packages card: empty." },
+  "archiveClassCount": "{count, plural, =1{1 class} other{{count} classes}}",
+  "@archiveClassCount": {
+    "description": "Number of classes.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "archiveMorePackages": "+{count} more",
+  "@archiveMorePackages": {
+    "description": "Packages card: packages not shown.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "archiveCopyManifest": "Copy manifest",
+  "@archiveCopyManifest": { "description": "Tooltip: copy the manifest." },
+  "archiveNoManifest": "No manifest.",
+  "@archiveNoManifest": { "description": "Manifest card: none." },
+  "archiveIdentity": "Identity",
+  "@archiveIdentity": { "description": "Card title: hash, Maven metadata, signature." },
+  "archiveCopySha256": "Copy SHA-256",
+  "@archiveCopySha256": { "description": "Tooltip: copy the hash." },
+  "archiveCopyPath": "Copy path",
+  "@archiveCopyPath": { "description": "Tooltip: copy a path." },
+  "archiveNone": "none",
+  "@archiveNone": { "description": "Empty value." },
+  "archiveReleases": "Yes · Java {releases}",
+  "@archiveReleases": {
+    "description": "Multi-release versions (META-INF/versions/N).",
+    "placeholders": { "releases": { "type": "String" } }
+  },
+  "archiveLocations": "{count, plural, =1{Location} other{Locations ({count})}}",
+  "@archiveLocations": {
+    "description": "Card title: where the archive occurs.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "archiveExtraction": "Extraction",
+  "@archiveExtraction": { "description": "Card title." },
+  "archiveExtractedTo": "Folder",
+  "@archiveExtractedTo": { "description": "Label: extraction folder." },
+  "archiveExtractedAt": "Extracted",
+  "@archiveExtractedAt": { "description": "Label: extraction time." },
+  "archiveExtractedFiles": "{count} files · {size}",
+  "@archiveExtractedFiles": {
+    "description": "Extracted file count and bytes.",
+    "placeholders": { "count": { "type": "String" }, "size": { "type": "String" } }
+  },
+  "archiveProblems": "Skipped entries",
+  "@archiveProblems": { "description": "Label: entries not extracted." },
+  "archiveColumnCompressed": "Compressed",
+  "@archiveColumnCompressed": { "description": "Files table column." },
+  "archiveColumnVerified": "Verified",
+  "@archiveColumnVerified": { "description": "Files table column: CRC32 checked." },
+  "archiveNoNested": "This archive contains no other archives.",
+  "@archiveNoNested": { "description": "Nested tab: empty." },
+  "classViewDefaultPackage": "(default package)",
+  "@classViewDefaultPackage": { "description": "Classes without a package." },
+  "classViewReleasePackage": "{package} (Java {release})",
+  "@classViewReleasePackage": {
+    "description": "Package of a multi-release version folder.",
+    "placeholders": { "package": { "type": "String" }, "release": { "type": "String" } }
+  },
+  "classViewPick": "Pick a class on the left.",
+  "@classViewPick": { "description": "Class view without an open class." },
+  "classViewInfo": "Class info",
+  "@classViewInfo": { "description": "Class view side panel title." },
+  "classViewCloseTab": "Close",
+  "@classViewCloseTab": { "description": "Tooltip: close a class tab." },
+  "classViewOutline": "Outline",
+  "@classViewOutline": { "description": "Class sub-tab: declarations from the class file." },
+  "classViewSource": "Source",
+  "@classViewSource": { "description": "Class sub-tab: decompiled source." },
+  "classViewBytecode": "Bytecode",
+  "@classViewBytecode": { "description": "Class sub-tab: javap output." },
+  "classViewHex": "Hex",
+  "@classViewHex": { "description": "Sub-tab: hex dump." },
+  "classViewNeedsDecompiler": "Available once the decompiler is integrated.",
+  "@classViewNeedsDecompiler": { "description": "Tooltip of disabled source/bytecode tabs." },
+  "classKindClass": "Class",
+  "@classKindClass": { "description": "Class kind." },
+  "classKindInterface": "Interface",
+  "@classKindInterface": { "description": "Class kind." },
+  "classKindAnnotation": "Annotation",
+  "@classKindAnnotation": { "description": "Class kind." },
+  "classKindEnum": "Enum",
+  "@classKindEnum": { "description": "Class kind." },
+  "classKindRecord": "Record",
+  "@classKindRecord": { "description": "Class kind." },
+  "classKindModule": "Module",
+  "@classKindModule": { "description": "Class kind (module-info)." },
+  "classInfoName": "Name",
+  "@classInfoName": { "description": "Class info label." },
+  "classInfoKind": "Kind",
+  "@classInfoKind": { "description": "Class info label." },
+  "classInfoVersion": "Version",
+  "@classInfoVersion": { "description": "Class info label: class file version." },
+  "classInfoVersionValue": "{version} · Java {java}",
+  "@classInfoVersionValue": {
+    "description": "Class file version and Java release.",
+    "placeholders": { "version": { "type": "String" }, "java": { "type": "String" } }
+  },
+  "classInfoAccess": "Access",
+  "@classInfoAccess": { "description": "Class info label: access flags." },
+  "classInfoExtends": "Extends",
+  "@classInfoExtends": { "description": "Class info label: super class." },
+  "classInfoImplements": "Implements",
+  "@classInfoImplements": { "description": "Class info label: interfaces." },
+  "classInfoSourceFile": "Source file",
+  "@classInfoSourceFile": { "description": "Class info label: SourceFile attribute." },
+  "classInfoSignature": "Signature",
+  "@classInfoSignature": { "description": "Class info label: generic signature." },
+  "classInfoDebug": "Debug info",
+  "@classInfoDebug": { "description": "Class info label." },
+  "classInfoDebugValue": "Lines: {lines} · Locals: {locals}",
+  "@classInfoDebugValue": {
+    "description": "Whether line numbers and local variable tables are present.",
+    "placeholders": { "lines": { "type": "String" }, "locals": { "type": "String" } }
+  },
+  "classInfoDeprecated": "Deprecated",
+  "@classInfoDeprecated": { "description": "Class info label." },
+  "classInfoConstantPool": "Constant pool",
+  "@classInfoConstantPool": { "description": "Class info label: constant pool size." },
+  "classInfoFields": "{count, plural, =0{No fields} =1{1 field} other{{count} fields}}",
+  "@classInfoFields": {
+    "description": "Member list heading.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "classInfoMethods": "{count, plural, =0{No methods} =1{1 method} other{{count} methods}}",
+  "@classInfoMethods": {
+    "description": "Member list heading.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "entryText": "Text",
+  "@entryText": { "description": "Entry view: text mode." },
+  "entryNotText": "This entry is not text.",
+  "@entryNotText": { "description": "Tooltip: text mode unavailable." },
+  "entryStored": "stored",
+  "@entryStored": { "description": "ZIP method: no compression." },
+  "entryDeflated": "deflated · {size}",
+  "@entryDeflated": {
+    "description": "ZIP method with compressed size.",
+    "placeholders": { "size": { "type": "String" } }
+  },
+  "entryTruncated": "Showing the first {shown} of {total}.",
+  "@entryTruncated": {
+    "description": "Entry view: large entry cut off.",
+    "placeholders": { "shown": { "type": "String" }, "total": { "type": "String" } }
+  }
 }

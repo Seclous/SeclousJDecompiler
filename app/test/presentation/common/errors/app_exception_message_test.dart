@@ -12,6 +12,7 @@ const _allExceptions = <AppException>[
   NestingTooDeep(archivePath: 'deep.jar', maxDepth: 10),
   ChecksumMismatch(entryPath: 'a.jar!/A.class'),
   ArchiveChanged(archivePath: 'c.jar'),
+  ClassFileCorrupt(entryPath: 'a.jar!/A.class'),
   EntryWriteFailed(entryPath: 'a.jar!/B.class'),
   JavaNotFound(),
   JavaTooOld(foundVersion: 11, requiredVersion: 17),

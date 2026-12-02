@@ -7,7 +7,9 @@ Java archives (jar/war/ear/zip/jmod/…), losing as little original information 
 > + **workspace feature (F10)**: create/open/close/switch, inputs, recent list, lock, SQLite DB (drift)
 > + **scan feature (F1)**: isolate scanner, own ZIP reader, inventory in DB schema v2, overview with job/stats/chart/lists. Tabs other than the overview are placeholders.
 > + **extraction feature (F2)**: incremental isolate job → `<ws>/extracted/<sha256>/`, portable escaped names, CRC32 verify, DB schema v3, overview *Extract* button + job/status cards.
-> No inspect/decompile/… yet.
+> + **inspect feature (F3)**: own class-file parser, archives read in place (input / parent's extracted copy / nested chain), DB schema v4 (GAV + flags),
+> **Archives tab** (list d1, archive detail d2, class view d3 with outline · hex, entry hex/text view).
+> No decompile/xref/search yet; Classes/Dependencies/Findings tabs are placeholders.
 > Before architectural work, read `docs/arc42/README.md` (especially §5 building blocks, §8 crosscutting concepts).
 
 ## Self-maintenance rules (read first)
@@ -17,7 +19,8 @@ Java archives (jar/war/ear/zip/jmod/…), losing as little original information 
    in the same change. No approval needed. Keep it short: facts and rules, not prose.
 2. **Everything else under `docs/` (arc42, feature list, quality requirements, UI guidelines,
    ADRs) changes only after explicit user approval.** Propose the change (diff or summary)
-   first, apply after "approved".
+   first, apply after "approved". **Exception:** `docs/TODO.md` is maintained by Claude without
+   approval — update it in the same change whenever a feature/sub-feature is started, finished or re-scoped.
 3. Record every resolved decision in the *Decision log* below (date, decision, short why).
    When a decision becomes an ADR in `docs/`, link it here.
 4. Never put secrets, credentials or customer data into the repo or into this file.
@@ -68,7 +71,7 @@ Java archives (jar/war/ear/zip/jmod/…), losing as little original information 
 | 2026-12-02 | docs: UI guidelines §9 Main window (Dashboard first); B2 closed; arc42 §1.2/§5/R13 updated | User approval |
 | 2026-12-02 | Drill-down views accepted as mocked (`mockups/d1–d6`): Archives tab, archive detail, class view (in-page, not a separate window), Classes tab, Dependencies tab (graph/matrix/table), Findings tab; incl. strings/constants search and unresolved-references list | User approval of mockups |
 | 2026-12-02 | docs: UI guidelines §9 drill-down views; feature list F6.4 (unresolved refs) + F7.3 (string-constant search); R13 narrowed to CI/release | User approval |
-| 2026-12-02 | Dashboard frame = `presentation/dashboard/` (`DashboardScreen` at route `/`, replaces the placeholder home): top bar (logo, workspace switcher, `DashboardTab` tabs, search, settings), `IndexedStack` of tab pages, status bar (workspace path, offline). Selected tab is local widget state (no provider) until something outside the screen needs it | Pure UI state; IndexedStack keeps per-tab state |
+| 2026-12-02 | Dashboard frame = `presentation/dashboard/` (`DashboardScreen` at route `/`, replaces the placeholder home): top bar (logo, workspace switcher, `DashboardTab` tabs, search, settings), `IndexedStack` of tab pages, status bar (workspace path). Selected tab is local widget state (no provider) until something outside the screen needs it | Pure UI state; IndexedStack keeps per-tab state |
 | 2026-12-02 | Shortcuts `Ctrl+F` (focus search) and `Ctrl+,` (settings) via `CallbackShortcuts` on the dashboard; listed in hint/tooltip | UI guidelines §7 |
 | 2026-12-02 | Without a workspace: switcher + search disabled (search has an explanatory tooltip), every tab shows `EmptyStateView` | UI guidelines §6 |
 | 2026-12-02 | Theme: `outlineVariant` = border (`#DDD8CF` / `#2C3A52`), `surfaceContainerHighest` = alt surface (`#EDEAE4` / `#172031`), `DividerTheme` uses the border; frame sizes in `Styling` (top bar 44, status bar 26) | Colors from `mockups/mockup.css` |
@@ -104,6 +107,15 @@ Java archives (jar/war/ear/zip/jmod/…), losing as little original information 
 | 2026-12-02 | Generic isolate plumbing `services/jobs/runIsolateJob` (cooperative cancel + 2 s kill, messages, original error object rethrown) used by scan + extraction runners. **Isolate bodies must be built in a static function** (a closure in the caller captures its non-sendable callbacks). Job ViewModels stay per feature. UI: generic `JobCard` (keys `<job>` / `<job>.cancel`) | arc42 §5.2 "extract `jobs` once a second job exists" |
 | 2026-12-02 | docs: feature list F2 → in progress (F2.1–F2.3 done, F2.4 open until tree/export); arc42 §5.3 `extracted/<sha256>/`, §5.2 `jobs` = `services/jobs` runner, §8.1 new extraction exceptions | User approval |
 | 2026-12-02 | Overview header on windows < 760 px: *Add inputs* / *Extract* collapse to icon buttons (label in tooltip). Riverpod 3 pauses un-listened providers → tests of providers that depend on other providers must `container.listen` them | Narrow-window overflow; test pitfall |
+| 2026-12-02 | `docs/TODO.md` = open-work tracker, maintained by Claude without approval (exception to rule 2); `feature-list.md` stays the approved scope | User request |
+| 2026-12-02 | "Offline" label removed from the status bar; docs: UI guidelines §9 status bar = workspace path only | User decision: read like a connectivity status; the offline guarantee stays in docs + architecture test |
+| 2026-12-02 | Inspect (F3) reads archives **in place**, never copies or modifies inputs: `services/inspection/InspectionService` resolves an archive (by SHA-256) to its input file, else the parent's extracted copy, else the nested chain from the shallowest location (`ArchiveOpener`; nested > 64 MB via `<ws>/tmp/inspect`, deleted after the read). One-shot reads run in `Isolate.run` (task closures built in static functions). Entry reads cut off at 16 MiB, class files up to 64 MiB. Unknown SHA-256 or changed input → `ArchiveChanged` (message made generic: "changed since the last scan, rescan") | Works without extraction; same fidelity rules as F2 |
+| 2026-12-02 | Own class-file parser `services/classfile/ClassFileParser` (JVMS §4: every constant-pool tag, modified UTF-8, `Code` sub-attributes); unparsable → new `AppException` `ClassFileCorrupt(entryPath)`. Outline = `domain/ClassOutline` (Java-like declarations from descriptors, erased types; synthetic members hidden) | No Java needed for F3.2; ASM stays in the bridge (F4) |
+| 2026-12-02 | DB schema **v4**: `archives.group_id/artifact_id/version/multi_release/signed` filled by the scan (`ArchiveMetadata`: GAV from `pom.properties` — single candidate, else the one matching the file name, else none); scan findings now carry `archive_sha256` (per-archive finding counts). Workspaces scanned with v3 show "–" until rescanned | Archives list needs GAV/flags for ~5k archives without reading them |
+| 2026-12-02 | Archives tab = `presentation/archives/`: `ArchivesPage` shows `ArchiveListView` or the last of a `List<ArchivesRoute>` (detail / class view / entry view) with back link + breadcrumb (prefixes that are workspace archives are clickable). The stack is **local state of `DashboardScreen`** (overview *Largest archives* rows open a detail, *Show all* opens the list), reset on workspace switch or rescan. List is loaded fully (`archiveListProvider`, ~5k rows) and filtered in memory (`domain/ArchiveListing` + `ArchiveListQuery`: nested tree / flat sortable, facets type · Java · status shown ≥ 980 px). Class view: tree hidden < 760 px, info panel < 1100 px | No router needed for in-tab drill-down; other tabs can open archives later |
+| 2026-12-02 | Shared widgets in `presentation/common/widgets/`: `HexView` (virtualized, 16 B/line), `CopyButton`, `MiddleEllipsisText`, `FindingRow` (also used by *Latest findings*), `ArchiveKindBadge`. Domain class `ArchiveListing` (not `ArchiveListView`: that name is the widget) | Reuse across d1–d6 |
+| 2026-12-02 | docs: feature list F3 → done, F2.4 UI part done (export open); arc42 §5.3 `tmp/inspect`, §8.1 `ClassFileCorrupt` | User gave full permission for F3 ("implement the whole thing full permission") |
+| 2026-12-02 | Edit files with the Edit tool or Git-Bash `sed`, **never** PowerShell `Get-Content`/`Set-Content` round trips (5.1 reads UTF-8 without BOM as ANSI → mojibake, writes a BOM) | Corrupted `–`/`…`/`§` once |
 
 ## Repository layout
 
@@ -111,22 +123,26 @@ Java archives (jar/war/ear/zip/jmod/…), losing as little original information 
 app/                Flutter app, package `seclous_jdecompiler` (Flutter 3.50.1 pinned in app/.fvmrc)
   lib/config/       theme.dart (AppTheme, CodeTheme), constants.dart (AppColors, Styling, Spacing), routes.dart
   lib/core/common/  errors/ (AppException, ExceptionMapper, guardExceptions, ErrorReporter, global handlers)
-  lib/core/<feat>/  domain/ data/ state/        (existing: settings, workspace, scan, extraction)
-  lib/presentation/ common/ (errors, format/formatters, l10n, pickers/path_picker, widgets/empty_state_view) + one folder per screen
-                    (dashboard, settings, workspace = create dialog)
+  lib/core/<feat>/  domain/ data/ state/        (existing: settings, workspace, scan, extraction, inspection)
+  lib/presentation/ common/ (errors, format/formatters, l10n, pickers/path_picker, widgets/: empty_state_view, hex_view, copy_button,
+                    middle_ellipsis_text, finding_row, archive_kind_badge) + one folder per screen
+                    (dashboard, archives = Archives tab + drill-down, settings, workspace = create dialog)
   lib/services/     storage/ (SharedPreferences client + KeyValueStoreService),
                     workspace/ (drift WorkspaceDatabase + .g.dart, WorkspaceStoreService, FindingKindIn, *In models),
                     zip/ (ByteSource, ZipReader, Crc32, ZipFormatException/ZipUnsupportedException),
                     jobs/ (runIsolateJob: generic background-isolate runner),
                     scan/ (ArchiveScanner, ScanIsolateRunner, ScanService = run + store + summary queries, *In models),
-                    extraction/ (ArchiveExtractor, DiskNameAllocator, LongPath, ExtractionIsolateRunner, ExtractionService)
+                    extraction/ (ArchiveExtractor, DiskNameAllocator, LongPath, ExtractionIsolateRunner, ExtractionService),
+                    classfile/ (ClassFileParser, ClassFileIn), inspection/ (InspectionService, ArchiveOpener, ArchiveMetadata, *In models)
   lib/l10n/         app_en.arb (template), app_de.arb, generated/ (gen-l10n output, committed)
-  test/             mirrors lib/; helpers/ (pump_app.dart `pumpScreen(..., routes:)`, FakeWorkspaceRepo, FakeScanRepo, FakeExtractionRepo,
-                    FakePathPicker, zip_builder.dart = independent ZIP writer for fixtures, `crc:` override for corrupt entries); services/scan/scan_fixtures.dart builds the scan input tree;
+  test/             mirrors lib/; helpers/ (pump_app.dart `pumpScreen(..., routes:)`, FakeWorkspaceRepo, FakeScanRepo, FakeExtractionRepo, FakeInspectionRepo,
+                    class_file_builder.dart = class-file writer for fixtures,
+                    FakePathPicker, zip_builder.dart = independent ZIP writer for fixtures, `crc:` override for corrupt entries); services/scan/scan_fixtures.dart builds the scan input tree; services/inspection/inspection_fixtures.dart the ear → war → jar tree;
                     architecture/ + l10n/ rule tests; services tests use real temp dirs + real SQLite
   tool/             check_coverage.dart (skips *.g.dart)
   build.yaml        drift options
-docs/               arc42/, feature-list.md, ui-guidelines.md (all approved; changes via /propose-doc-change)
+docs/               arc42/, feature-list.md, ui-guidelines.md (all approved; changes via /propose-doc-change);
+                    TODO.md (open work, Claude-maintained, no approval needed)
 mockups/            static HTML layout concepts 1–6 (index.html); **3-dashboard.html is the chosen main-window layout**;
                     d1–d6 = accepted drill-down views (Archives, archive detail, class view, Classes, Dependencies, Findings)
 README.md           project README (approved doc)
@@ -191,6 +207,6 @@ Run from `app/`. `fvm` is installed user-locally at `%LOCALAPPDATA%\fvm-cli\fvm\
 | Format / lint | `fvm dart format .` · `fvm flutter analyze` (must be "No issues found!") |
 | Apply automated migrations | `fvm dart fix --apply` |
 | Tests + coverage gate | `fvm flutter test --coverage` then `fvm dart run tool/check_coverage.dart` (≥ 80 %) |
-| Run app | `fvm flutter run -d windows` / `-d linux` (Windows build needs VS 2022 C++ workload — not installed here) |
+| Run app | `fvm flutter run -d windows` / `-d linux` (Windows build needs VS 2022 C++ workload — Build Tools 2022 installed here 2026-12-02); debug exe: `build\windows\x64\runner\Debug\seclous_jdecompiler.exe` |
 
-Definition of done for any change: format + analyze clean, all tests green, coverage gate passes, CLAUDE.md updated.
+Definition of done for any change: format + analyze clean, all tests green, coverage gate passes, CLAUDE.md + `docs/TODO.md` updated.

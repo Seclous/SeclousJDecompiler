@@ -3,6 +3,7 @@ import 'package:seclous_jdecompiler/config/constants.dart';
 import 'package:seclous_jdecompiler/config/theme.dart';
 import 'package:seclous_jdecompiler/core/extraction/domain/extraction_summary_entity.dart';
 import 'package:seclous_jdecompiler/core/extraction/state/extraction_provider.dart';
+import 'package:seclous_jdecompiler/core/scan/domain/archive_summary_entity.dart';
 import 'package:seclous_jdecompiler/core/scan/domain/scan_summary_entity.dart';
 import 'package:seclous_jdecompiler/core/scan/domain/scan_usecases.dart';
 import 'package:seclous_jdecompiler/core/scan/state/scan_provider.dart';
@@ -41,6 +42,10 @@ final class WorkspaceOverview extends StatelessWidget {
   final VoidCallback onCancelExtract;
   final VoidCallback onRetrySummary;
 
+  /// Opens an archive in the Archives tab / shows the tab (`null` hides the links).
+  final ValueChanged<ArchiveSummaryEntity>? onOpenArchive;
+  final VoidCallback? onShowAllArchives;
+
   const WorkspaceOverview({
     required this.workspace,
     required this.summary,
@@ -55,6 +60,8 @@ final class WorkspaceOverview extends StatelessWidget {
     required this.onCancelExtract,
     required this.onRetrySummary,
     this.summaryError,
+    this.onOpenArchive,
+    this.onShowAllArchives,
     super.key,
   });
 
@@ -119,7 +126,11 @@ final class WorkspaceOverview extends StatelessWidget {
                     ],
                     _Pair(
                       wide: wide,
-                      left: LargestArchivesCard(archives: summary.largestArchives),
+                      left: LargestArchivesCard(
+                        archives: summary.largestArchives,
+                        onOpen: onOpenArchive,
+                        onShowAll: onShowAllArchives,
+                      ),
                       right: JavaVersionChart(classesByMajor: summary.classesByMajor),
                     ),
                     const SizedBox(height: Spacing.l),

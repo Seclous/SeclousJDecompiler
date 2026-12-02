@@ -60,7 +60,7 @@ lib/
 <workspace>/
 ├── workspace.db                 SQLite: inputs, archives, entries, name mapping, classes, refs, findings, FTS
 ├── workspace.lock               exclusive OS lock while the workspace is open (one app instance per workspace)
-├── tmp/                         temporary files of running jobs (e.g. `tmp/scan`: nested archives > 64 MB), removed afterwards
+├── tmp/                         temporary files (`tmp/scan`, `tmp/inspect`: nested archives > 64 MB read during a scan or inspection), removed afterwards
 ├── extracted/<sha256>/…         one folder per unique archive, named by its SHA-256 (archive ids change on rescans), mirroring entry paths (escaped)
 ├── decompiled/<archive-id>/…    .java output per archive
 ├── exports/

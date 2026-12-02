@@ -1,0 +1,400 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:seclous_jdecompiler/config/constants.dart';
+import 'package:seclous_jdecompiler/config/theme.dart';
+import 'package:seclous_jdecompiler/core/inspection/domain/archive_content_entity.dart';
+import 'package:seclous_jdecompiler/core/inspection/domain/class_info_entity.dart';
+import 'package:seclous_jdecompiler/core/inspection/domain/class_outline.dart';
+import 'package:seclous_jdecompiler/core/inspection/domain/entry_tree.dart';
+import 'package:seclous_jdecompiler/core/inspection/state/inspection_provider.dart';
+import 'package:seclous_jdecompiler/l10n/generated/app_localizations.dart';
+import 'package:seclous_jdecompiler/presentation/archives/archives_route.dart';
+import 'package:seclous_jdecompiler/presentation/archives/widgets/archive_nav.dart';
+import 'package:seclous_jdecompiler/presentation/archives/widgets/entry_tree_view.dart';
+import 'package:seclous_jdecompiler/presentation/common/errors/app_error_view.dart';
+import 'package:seclous_jdecompiler/presentation/common/format/formatters.dart';
+import 'package:seclous_jdecompiler/presentation/common/l10n/l10n_extension.dart';
+import 'package:seclous_jdecompiler/presentation/common/widgets/hex_view.dart';
+
+enum _ClassTab { outline, hex }
+
+/// Class view inside the Archives tab (`mockups/d3-class-view.html`, F3.2): the archive's classes as
+/// a package tree, opened classes as tabs (outline · hex; source and bytecode come with the
+/// decompiler), and a side panel with class info and members.
+final class ClassView extends ConsumerStatefulWidget {
+  final ClassViewRoute route;
+  final String backLabel;
+  final VoidCallback onBack;
+  final VoidCallback? Function(String prefix) onOpenPrefix;
+
+  const ClassView({
+    required this.route,
+    required this.backLabel,
+    required this.onBack,
+    required this.onOpenPrefix,
+    super.key,
+  });
+
+  @override
+  ConsumerState<ClassView> createState() => _ClassViewState();
+}
+
+final class _ClassViewState extends ConsumerState<ClassView> {
+  static const _treeWidth = 260.0;
+  static const _infoWidth = 300.0;
+
+  late final List<ArchiveEntryEntity> _open = [?widget.route.entry];
+  late ArchiveEntryEntity? _active = widget.route.entry;
+  var _tab = _ClassTab.outline;
+
+  void _openClass(ArchiveEntryEntity entry) => setState(() {
+    if (!_open.contains(entry)) _open.add(entry);
+    _active = entry;
+  });
+
+  void _close(ArchiveEntryEntity entry) => setState(() {
+    final index = _open.indexOf(entry);
+    _open.removeAt(index);
+    if (_active == entry) _active = _open.isEmpty ? null : _open[index.clamp(0, _open.length - 1)];
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final sha256 = widget.route.sha256;
+    final contentState = ref.watch(archiveContentProvider(sha256));
+    final active = _active;
+    final path = active == null ? widget.route.path : '${widget.route.path}!/${active.name}';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        BackLink(label: widget.backLabel, onPressed: widget.onBack),
+        const SizedBox(height: Spacing.xs),
+        ArchivePathBreadcrumb(path: path, onOpenPrefix: widget.onOpenPrefix),
+        const SizedBox(height: Spacing.s),
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final showTree = constraints.maxWidth >= 760;
+              final showInfo = constraints.maxWidth >= 1100;
+              final content = contentState.value;
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (showTree) ...[
+                    SizedBox(
+                      width: _treeWidth,
+                      child: _Panel(
+                        title: widget.route.archiveName,
+                        child: content != null
+                            ? EntryTreeView(
+                                keyPrefix: 'classView.tree',
+                                tree: EntryTree.classes(content.entries),
+                                onOpen: _openClass,
+                                selected: active,
+                                expandAll: content.classEntries.length <= 200,
+                              )
+                            : contentState.hasError
+                            ? AppErrorView(error: contentState.error!)
+                            : const Center(child: CircularProgressIndicator()),
+                      ),
+                    ),
+                    const SizedBox(width: Spacing.m),
+                  ],
+                  Expanded(
+                    child: _Panel(
+                      child: active == null
+                          ? Center(child: Text(l10n.classViewPick, style: Theme.of(context).textTheme.bodySmall))
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                _OpenTabs(open: _open, active: active, onSelect: _openClass, onClose: _close),
+                                _SubTabs(tab: _tab, onSelect: (tab) => setState(() => _tab = tab)),
+                                const Divider(height: 1),
+                                Expanded(
+                                  child: _ClassBody(
+                                    key: ValueKey((active, _tab)),
+                                    sha256: sha256,
+                                    entry: active,
+                                    tab: _tab,
+                                  ),
+                                ),
+                              ],
+                            ),
+                    ),
+                  ),
+                  if (showInfo && active != null) ...[
+                    const SizedBox(width: Spacing.m),
+                    SizedBox(
+                      width: _infoWidth,
+                      child: _Panel(
+                        title: l10n.classViewInfo,
+                        child: _ClassInfoPanel(sha256: sha256, entry: active),
+                      ),
+                    ),
+                  ],
+                ],
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+final class _Panel extends StatelessWidget {
+  final String? title;
+  final Widget child;
+
+  const _Panel({required this.child, this.title});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (title != null) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Spacing.m, Spacing.s, Spacing.m, Spacing.s),
+              child: Text(title!, style: theme.textTheme.titleSmall, overflow: TextOverflow.ellipsis),
+            ),
+            const Divider(height: 1),
+          ],
+          Expanded(child: child),
+        ],
+      ),
+    );
+  }
+}
+
+final class _OpenTabs extends StatelessWidget {
+  final List<ArchiveEntryEntity> open;
+  final ArchiveEntryEntity active;
+  final ValueChanged<ArchiveEntryEntity> onSelect;
+  final ValueChanged<ArchiveEntryEntity> onClose;
+
+  const _OpenTabs({required this.open, required this.active, required this.onSelect, required this.onClose});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    return SizedBox(
+      height: 36,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: [
+          for (final entry in open)
+            InkWell(
+              key: Key('classView.tab.${entry.index}'),
+              onTap: () => onSelect(entry),
+              child: Container(
+                padding: const EdgeInsets.only(left: Spacing.m),
+                decoration: BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(
+                      color: entry == active ? theme.colorScheme.primary : Colors.transparent,
+                      width: 2,
+                    ),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Text(
+                      entry.simpleClassName,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: entry == active ? FontWeight.w600 : FontWeight.normal,
+                      ),
+                    ),
+                    IconButton(
+                      key: Key('classView.close.${entry.index}'),
+                      tooltip: l10n.classViewCloseTab,
+                      iconSize: 14,
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.close),
+                      onPressed: () => onClose(entry),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+final class _SubTabs extends StatelessWidget {
+  final _ClassTab tab;
+  final ValueChanged<_ClassTab> onSelect;
+
+  const _SubTabs({required this.tab, required this.onSelect});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    Widget chip(String label, {_ClassTab? value, String? unavailable}) {
+      final selected = value != null && value == tab;
+      final button = ChoiceChip(
+        key: Key('classView.sub.${value?.name ?? label}'),
+        label: Text(label),
+        selected: selected,
+        showCheckmark: false,
+        visualDensity: VisualDensity.compact,
+        onSelected: value == null ? null : (_) => onSelect(value),
+      );
+      return unavailable == null ? button : Tooltip(message: unavailable, child: button);
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: Spacing.m, vertical: Spacing.s),
+      child: Wrap(
+        spacing: Spacing.s,
+        children: [
+          chip(l10n.classViewOutline, value: _ClassTab.outline),
+          chip(l10n.classViewSource, unavailable: l10n.classViewNeedsDecompiler),
+          chip(l10n.classViewBytecode, unavailable: l10n.classViewNeedsDecompiler),
+          chip(l10n.classViewHex, value: _ClassTab.hex),
+        ],
+      ),
+    );
+  }
+}
+
+final class _ClassBody extends ConsumerWidget {
+  final String sha256;
+  final ArchiveEntryEntity entry;
+  final _ClassTab tab;
+
+  const _ClassBody({required this.sha256, required this.entry, required this.tab, super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final key = (sha256: sha256, entry: entry);
+    switch (tab) {
+      case _ClassTab.hex:
+        final state = ref.watch(entryContentProvider(key));
+        return state.when(
+          data: (content) => HexView(bytes: content.bytes),
+          error: (error, _) => AppErrorView(error: error, onRetry: () => ref.invalidate(entryContentProvider(key))),
+          loading: () => const Center(child: CircularProgressIndicator()),
+        );
+      case _ClassTab.outline:
+        final state = ref.watch(classInfoProvider(key));
+        return state.when(
+          data: (info) => SingleChildScrollView(
+            padding: const EdgeInsets.all(Spacing.l),
+            child: SelectableText(
+              ClassOutline.render(info),
+              key: const Key('classView.outline'),
+              style: Theme.of(context).extension<CodeTheme>()!.textStyle,
+            ),
+          ),
+          error: (error, _) => AppErrorView(error: error, onRetry: () => ref.invalidate(classInfoProvider(key))),
+          loading: () => const Center(child: CircularProgressIndicator()),
+        );
+    }
+  }
+}
+
+final class _ClassInfoPanel extends ConsumerWidget {
+  final String sha256;
+  final ArchiveEntryEntity entry;
+
+  const _ClassInfoPanel({required this.sha256, required this.entry});
+
+  static String kindLabel(ClassKind kind, AppLocalizations l10n) => switch (kind) {
+    ClassKind.classType => l10n.classKindClass,
+    ClassKind.interfaceType => l10n.classKindInterface,
+    ClassKind.annotationType => l10n.classKindAnnotation,
+    ClassKind.enumType => l10n.classKindEnum,
+    ClassKind.recordType => l10n.classKindRecord,
+    ClassKind.module => l10n.classKindModule,
+  };
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final mono = theme.extension<CodeTheme>()!.textStyle.copyWith(fontSize: 12);
+    final muted = theme.textTheme.bodySmall;
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    final state = ref.watch(classInfoProvider((sha256: sha256, entry: entry)));
+    final info = state.value;
+    if (info == null) {
+      return state.hasError ? AppErrorView(error: state.error!) : const Center(child: CircularProgressIndicator());
+    }
+
+    String yesNo(bool value) => value ? l10n.commonYes : l10n.commonNo;
+    Widget value(String text, {bool code = false}) =>
+        SelectableText(text, style: code ? mono : theme.textTheme.bodyMedium);
+
+    final methods = info.methods.where((m) => !m.isSynthetic).toList();
+    final fields = info.fields.where((f) => !f.isSynthetic).toList();
+
+    Widget member(MemberEntity m, {required bool isMethod}) => Tooltip(
+      message: isMethod ? ClassOutline.method(m, info.simpleName) : ClassOutline.field(m),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 14,
+              child: Text(m.visibility, style: mono.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+            ),
+            Icon(isMethod ? Icons.functions : Icons.label_outline, size: 14, color: theme.colorScheme.onSurfaceVariant),
+            const SizedBox(width: Spacing.xs),
+            Expanded(
+              child: Text(
+                ClassOutline.memberLabel(m, isMethod: isMethod, simpleClassName: info.simpleName),
+                style: m.isStatic ? mono.copyWith(fontStyle: FontStyle.italic) : mono,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    return ListView(
+      key: const Key('classView.info'),
+      padding: const EdgeInsets.all(Spacing.m),
+      children: [
+        KeyValueList(
+          labelWidth: 96,
+          rows: [
+            (l10n.classInfoName, value(info.name, code: true)),
+            (l10n.classInfoKind, value(kindLabel(info.kind, l10n))),
+            (l10n.classInfoVersion, value(l10n.classInfoVersionValue('${info.major}.${info.minor}', info.javaVersion))),
+            (l10n.classInfoAccess, value(AccessFlags.classFlagNames(info.accessFlags).join(' '), code: true)),
+            if (info.superClassName != null) (l10n.classInfoExtends, value(info.superClassName!, code: true)),
+            if (info.interfaceNames.isNotEmpty)
+              (l10n.classInfoImplements, value(info.interfaceNames.join('\n'), code: true)),
+            if (info.sourceFile != null) (l10n.classInfoSourceFile, value(info.sourceFile!, code: true)),
+            if (info.signature != null) (l10n.classInfoSignature, value(info.signature!, code: true)),
+            (
+              l10n.classInfoDebug,
+              value(l10n.classInfoDebugValue(yesNo(info.hasLineNumbers), yesNo(info.hasLocalVariables))),
+            ),
+            if (info.isDeprecated) (l10n.classInfoDeprecated, value(l10n.commonYes)),
+            (l10n.classInfoConstantPool, value(Formatters.count(info.constantPoolCount, locale))),
+            (l10n.overviewColumnSize, value(Formatters.bytes(info.size, locale))),
+          ],
+        ),
+        const SizedBox(height: Spacing.m),
+        Text(l10n.classInfoFields(fields.length), style: muted?.copyWith(fontWeight: FontWeight.w600)),
+        for (final f in fields) member(f, isMethod: false),
+        const SizedBox(height: Spacing.m),
+        Text(l10n.classInfoMethods(methods.length), style: muted?.copyWith(fontWeight: FontWeight.w600)),
+        for (final m in methods) member(m, isMethod: true),
+      ],
+    );
+  }
+}

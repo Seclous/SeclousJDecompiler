@@ -1,3 +1,4 @@
+import 'package:seclous_jdecompiler/services/inspection/archive_metadata.dart';
 import 'package:seclous_jdecompiler/services/workspace/finding_kind_in.dart';
 
 export 'package:seclous_jdecompiler/services/workspace/finding_kind_in.dart';
@@ -20,7 +21,10 @@ final class ScanFindingIn {
   /// Technical detail for the "details" view (never shown as the main message).
   final String? detail;
 
-  const ScanFindingIn({required this.kind, required this.path, this.detail});
+  /// SHA-256 of the archive the finding belongs to (per-archive finding lists), if known.
+  final String? archiveSha256;
+
+  const ScanFindingIn({required this.kind, required this.path, this.detail, this.archiveSha256});
 }
 
 /// A unique archive (by SHA-256).
@@ -35,12 +39,24 @@ final class ScannedArchiveIn {
   /// Number of `.class` entries per class-file major version.
   final Map<int, int> classVersions;
 
+  /// Maven coordinates of the archive itself (from `pom.properties`), if they are unambiguous.
+  final MavenCoordinatesIn? coordinates;
+
+  /// `Multi-Release: true` in the manifest.
+  final bool multiRelease;
+
+  /// Contains JAR signature files (`META-INF/*.SF`, …).
+  final bool signed;
+
   const ScannedArchiveIn({
     required this.sha256,
     required this.size,
     required this.kind,
     required this.entryCount,
     required this.classVersions,
+    this.coordinates,
+    this.multiRelease = false,
+    this.signed = false,
   });
 
   int get classCount => classVersions.values.fold(0, (a, b) => a + b);

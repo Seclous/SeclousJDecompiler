@@ -167,6 +167,11 @@ final class ScanService {
               classCount: archive.classCount,
               minClassMajor: Value(majors.isEmpty ? null : majors.reduce((a, b) => a < b ? a : b)),
               maxClassMajor: Value(majors.isEmpty ? null : majors.reduce((a, b) => a > b ? a : b)),
+              groupId: Value(archive.coordinates?.groupId),
+              artifactId: Value(archive.coordinates?.artifactId),
+              version: Value(archive.coordinates?.version),
+              multiRelease: Value(archive.multiRelease),
+              signed: Value(archive.signed),
             ),
           );
           batch.insertAll(database.archiveClassVersions, [
@@ -203,6 +208,7 @@ final class ScanService {
               path: f.path,
               detail: Value(f.detail),
               createdAt: scannedAt,
+              archiveSha256: Value(f.archiveSha256),
             ),
         ]);
         batch.insert(
