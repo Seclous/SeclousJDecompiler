@@ -15,6 +15,7 @@ import 'package:seclous_jdecompiler/presentation/archives/archives_route.dart';
 import 'package:seclous_jdecompiler/presentation/common/errors/app_error_view.dart';
 import 'package:seclous_jdecompiler/presentation/common/l10n/l10n_extension.dart';
 import 'package:seclous_jdecompiler/presentation/common/pickers/path_picker.dart';
+import 'package:seclous_jdecompiler/presentation/common/widgets/app_backdrop.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/empty_state_view.dart';
 import 'package:seclous_jdecompiler/presentation/dashboard/dashboard_tab.dart';
 import 'package:seclous_jdecompiler/presentation/dashboard/widgets/dashboard_status_bar.dart';
@@ -221,87 +222,92 @@ final class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       child: Focus(
         autofocus: true,
         child: Scaffold(
-          body: Column(
-            children: [
-              DashboardTopBar(
-                selectedTab: _selectedTab,
-                onTabSelected: (tab) => setState(() => _selectedTab = tab),
-                workspaceName: workspace?.name,
-                workspaceMenuItems: _workspaceMenuItems(workspace, recent),
-                searchFocusNode: _searchFocusNode,
-                // Search needs the index built by the scan feature.
-                searchEnabled: false,
-                searchUnavailableReason: workspace == null
-                    ? l10n.dashboardSearchUnavailable
-                    : l10n.dashboardSearchNotIndexed,
-                onSettingsPressed: _openSettings,
-              ),
-              SizedBox(height: 2, child: workspaceState.isLoading ? const LinearProgressIndicator(minHeight: 2) : null),
-              Expanded(
-                // IndexedStack keeps each tab's state (scroll position, filters) while switching.
-                child: IndexedStack(
-                  index: _selectedTab.index,
-                  children: [
-                    for (final tab in DashboardTab.values)
-                      _TabPage(
-                        tab: tab,
-                        child: switch ((workspace, tab)) {
-                          (null, _) => EmptyStateView(
-                            icon: tab.icon,
-                            title: l10n.dashboardEmptyTitle,
-                            message: l10n.dashboardEmptyMessage,
-                            action: NoWorkspaceActions(
-                              onNew: _newWorkspace,
-                              onOpen: _openWorkspace,
-                              recent: tab == DashboardTab.overview ? recent : const [],
-                              onOpenRecent: _openRecent,
-                              onForgetRecent: _forgetRecent,
-                            ),
-                          ),
-                          (final WorkspaceEntity ws, DashboardTab.overview) => WorkspaceOverview(
-                            workspace: ws,
-                            summary: summary,
-                            summaryError: summaryState.hasError
-                                ? summaryState.error
-                                : extractionState.hasError
-                                ? extractionState.error
-                                : null,
-                            job: job,
-                            extraction: extractionState.value,
-                            extractionJob: extractionJob,
-                            decompilation: decompilationState.value,
-                            decompileJob: decompileJob,
-                            onAddFiles: _addFiles,
-                            onAddFolder: _addFolder,
-                            onScan: _scan,
-                            onCancelScan: _cancelScan,
-                            onExtract: _extract,
-                            onCancelExtract: _cancelExtract,
-                            onDecompile: _decompile,
-                            onCancelDecompile: _cancelDecompile,
-                            onRetrySummary: _retrySummary,
-                            onOpenArchive: _openArchive,
-                            onShowAllArchives: _showArchives,
-                          ),
-                          (_, DashboardTab.archives) when summary?.isScanned ?? false => ArchivesPage(
-                            stack: _archivesStack,
-                            onStackChanged: (stack) => setState(() => _archivesStack = stack),
-                          ),
-                          (_, _) => EmptyStateView(
-                            icon: tab.icon,
-                            title: l10n.dashboardNotScannedTitle,
-                            // The drill-down views come with later features (extraction, xref, …).
-                            message: summary?.isScanned ?? false
-                                ? l10n.dashboardTabUnavailableMessage
-                                : l10n.dashboardNotScannedMessage,
-                          ),
-                        },
-                      ),
-                  ],
+          body: AppBackdrop(
+            child: Column(
+              children: [
+                DashboardTopBar(
+                  selectedTab: _selectedTab,
+                  onTabSelected: (tab) => setState(() => _selectedTab = tab),
+                  workspaceName: workspace?.name,
+                  workspaceMenuItems: _workspaceMenuItems(workspace, recent),
+                  searchFocusNode: _searchFocusNode,
+                  // Search needs the index built by the scan feature.
+                  searchEnabled: false,
+                  searchUnavailableReason: workspace == null
+                      ? l10n.dashboardSearchUnavailable
+                      : l10n.dashboardSearchNotIndexed,
+                  onSettingsPressed: _openSettings,
                 ),
-              ),
-              DashboardStatusBar(workspacePath: workspace?.path),
-            ],
+                SizedBox(
+                  height: 2,
+                  child: workspaceState.isLoading ? const LinearProgressIndicator(minHeight: 2) : null,
+                ),
+                Expanded(
+                  // IndexedStack keeps each tab's state (scroll position, filters) while switching.
+                  child: IndexedStack(
+                    index: _selectedTab.index,
+                    children: [
+                      for (final tab in DashboardTab.values)
+                        _TabPage(
+                          tab: tab,
+                          child: switch ((workspace, tab)) {
+                            (null, _) => EmptyStateView(
+                              icon: tab.icon,
+                              title: l10n.dashboardEmptyTitle,
+                              message: l10n.dashboardEmptyMessage,
+                              action: NoWorkspaceActions(
+                                onNew: _newWorkspace,
+                                onOpen: _openWorkspace,
+                                recent: tab == DashboardTab.overview ? recent : const [],
+                                onOpenRecent: _openRecent,
+                                onForgetRecent: _forgetRecent,
+                              ),
+                            ),
+                            (final WorkspaceEntity ws, DashboardTab.overview) => WorkspaceOverview(
+                              workspace: ws,
+                              summary: summary,
+                              summaryError: summaryState.hasError
+                                  ? summaryState.error
+                                  : extractionState.hasError
+                                  ? extractionState.error
+                                  : null,
+                              job: job,
+                              extraction: extractionState.value,
+                              extractionJob: extractionJob,
+                              decompilation: decompilationState.value,
+                              decompileJob: decompileJob,
+                              onAddFiles: _addFiles,
+                              onAddFolder: _addFolder,
+                              onScan: _scan,
+                              onCancelScan: _cancelScan,
+                              onExtract: _extract,
+                              onCancelExtract: _cancelExtract,
+                              onDecompile: _decompile,
+                              onCancelDecompile: _cancelDecompile,
+                              onRetrySummary: _retrySummary,
+                              onOpenArchive: _openArchive,
+                              onShowAllArchives: _showArchives,
+                            ),
+                            (_, DashboardTab.archives) when summary?.isScanned ?? false => ArchivesPage(
+                              stack: _archivesStack,
+                              onStackChanged: (stack) => setState(() => _archivesStack = stack),
+                            ),
+                            (_, _) => EmptyStateView(
+                              icon: tab.icon,
+                              title: l10n.dashboardNotScannedTitle,
+                              // The drill-down views come with later features (extraction, xref, …).
+                              message: summary?.isScanned ?? false
+                                  ? l10n.dashboardTabUnavailableMessage
+                                  : l10n.dashboardNotScannedMessage,
+                            ),
+                          },
+                        ),
+                    ],
+                  ),
+                ),
+                DashboardStatusBar(workspacePath: workspace?.path),
+              ],
+            ),
           ),
         ),
       ),
