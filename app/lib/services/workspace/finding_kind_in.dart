@@ -28,4 +28,10 @@ enum FindingKindIn {
 
   /// Extraction: an entry could not be written to the workspace.
   writeFailed,
+
+  /// Decompilation: Vineflower and the CFR fallback both failed on a class.
+  decompilerFailed,
+
+  /// Decompilation: Vineflower and the CFR fallback both timed out on a class.
+  decompilerTimeout,
 }

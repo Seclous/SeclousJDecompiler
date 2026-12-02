@@ -62,7 +62,7 @@ lib/
 ├── workspace.lock               exclusive OS lock while the workspace is open (one app instance per workspace)
 ├── tmp/                         temporary files (`tmp/scan`, `tmp/inspect`: nested archives > 64 MB read during a scan or inspection), removed afterwards
 ├── extracted/<sha256>/…         one folder per unique archive, named by its SHA-256 (archive ids change on rescans), mirroring entry paths (escaped)
-├── decompiled/<archive-id>/…    .java output per archive
+├── (decompiled sources)         stored in workspace.db (`decompiled_classes`, `decompiled_archives`), not as files: avoids up to 1M small files (AV/disk, R2); a `decompiled/` folder is only for a later export
 ├── exports/
 └── logs/
 ```

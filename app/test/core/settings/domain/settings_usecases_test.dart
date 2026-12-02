@@ -14,6 +14,9 @@ final class _FakeSettingsRepo implements SettingsRepo {
 
   @override
   Future<void> saveLanguageCode(String? value) async => stored = stored.withLanguageCode(value);
+
+  @override
+  Future<void> saveJavaPath(String? value) async => stored = stored.withJavaPath(value);
 }
 
 void main() {
@@ -40,5 +43,24 @@ void main() {
 
   test('ChangeLanguageUseCase rejects unsupported languages', () {
     expect(() => ChangeLanguageUseCase(repo).call('fr'), throwsArgumentError);
+  });
+
+  test('ChangeJavaPathUseCase trims the path; blank means automatic detection', () async {
+    expect(await ChangeJavaPathUseCase(repo).call('  /opt/jdk-21 '), '/opt/jdk-21');
+    expect(repo.stored.javaPath, '/opt/jdk-21');
+    expect(await ChangeJavaPathUseCase(repo).call('   '), isNull);
+    expect(repo.stored.javaPath, isNull);
+    await ChangeJavaPathUseCase(repo).call('/opt/jdk-17');
+    expect(await ChangeJavaPathUseCase(repo).call(null), isNull);
+    expect(repo.stored.javaPath, isNull);
+  });
+
+  test('withJavaPath keeps the other settings', () {
+    const settings = AppSettingsEntity(themePreference: ThemePreference.dark, languageCode: 'de');
+    final changed = settings.withJavaPath('/jdk');
+    expect((changed.themePreference, changed.languageCode, changed.javaPath), (ThemePreference.dark, 'de', '/jdk'));
+    expect(changed, isNot(settings));
+    expect(changed.withThemePreference(ThemePreference.light).javaPath, '/jdk');
+    expect(changed.withLanguageCode('en').javaPath, '/jdk');
   });
 }

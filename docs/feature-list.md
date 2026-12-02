@@ -25,11 +25,11 @@
 ### F3 Inspect · done · no Java
 - F3.1 Archive details: size, entry count, SHA-256, `MANIFEST.MF`, `pom.properties` (GAV), multi-release versions, nesting path.
 - F3.2 Class details: major/minor version → Java version, access flags, super class, interfaces, fields and methods.
-- F3.3 Raw/hex view of any entry; text view of text entries. *(Done: Archives tab with archive detail, class view (outline · hex; source/bytecode with F4/F5) and entry view; entries over 16 MiB are cut off.)*
+- F3.3 Raw/hex view of any entry; text view of text entries. *(Done: Archives tab with archive detail, class view (outline · source · hex; bytecode with F5) and entry view; entries over 16 MiB are cut off.)*
 
-### F4 Decompile · planned · Java ≥ 17
+### F4 Decompile · done · Java ≥ 17
 - F4.1 Detect Java (configured path → `JAVA_HOME` → `PATH`); if it's missing or < 17, ask for a Java home directory and persist it.
-- F4.2 Lazy decompilation when a class is opened; results cached in the workspace.
+- F4.2 Lazy decompilation when a class is opened; results cached in the workspace. *(Done: cached in the workspace DB; nested classes are shown as part of their top-level class.)*
 - F4.3 Batch decompilation per archive or for the whole workspace, as a cancellable job.
 - F4.4 Vineflower first, with all workspace archives (or the dependency closure) as library context.
 - F4.5 Per-class timeout (30 s) → CFR fallback → placeholder with the error as a finding.

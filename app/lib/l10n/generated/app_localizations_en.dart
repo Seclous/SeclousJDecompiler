@@ -216,6 +216,67 @@ class AppLocalizationsEn extends AppLocalizations {
   String get extractionFolder => 'Folder';
 
   @override
+  String get decompileStart => 'Decompile';
+
+  @override
+  String get decompileNotScanned => 'Scan the inputs before decompiling.';
+
+  @override
+  String get decompileAllDone => 'All archives are decompiled.';
+
+  @override
+  String get decompileJobTitle => 'Decompilation';
+
+  @override
+  String decompileProgress(
+    String done,
+    String total,
+    String archives,
+    String archivesTotal,
+    String failed,
+    String elapsed,
+  ) {
+    return '$done / $total classes · $archives / $archivesTotal archives · $failed failed · $elapsed';
+  }
+
+  @override
+  String get decompileCancelled => 'The decompilation was cancelled. Classes decompiled so far are kept.';
+
+  @override
+  String get decompileArchive => 'Decompile archive';
+
+  @override
+  String get decompileBusy => 'Another job is running.';
+
+  @override
+  String get decompilationCardTitle => 'Decompilation';
+
+  @override
+  String get decompilationNoneMessage =>
+      'Classes are decompiled when you open them (Vineflower, CFR as fallback), or all at once with Decompile. Needs Java 17 or newer.';
+
+  @override
+  String decompilationStatus(String done, String total) {
+    return '$done of $total archives completely decompiled';
+  }
+
+  @override
+  String decompilationClasses(String count, String fallback) {
+    return '$count classes cached · $fallback via CFR';
+  }
+
+  @override
+  String decompilationFailed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count classes could not be decompiled (see findings)',
+      one: '1 class could not be decompiled (see findings)',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String overviewLastScan(int count, String date) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -358,6 +419,51 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsLanguageSystem => 'System';
 
   @override
+  String get settingsJavaLabel => 'Java for the decompiler';
+
+  @override
+  String get settingsJavaHelp =>
+      'Java 17 or newer. Enter a Java home, its bin folder or the java executable — or leave it empty to use JAVA_HOME, then PATH.';
+
+  @override
+  String get settingsJavaPath => 'Java path';
+
+  @override
+  String get settingsJavaAutomatic => 'Automatic (JAVA_HOME, then PATH)';
+
+  @override
+  String get settingsJavaBrowse => 'Browse…';
+
+  @override
+  String get settingsJavaApply => 'Apply';
+
+  @override
+  String get settingsJavaReset => 'Detect automatically';
+
+  @override
+  String get settingsJavaRedetect => 'Detect again';
+
+  @override
+  String get settingsJavaDetecting => 'Looking for Java…';
+
+  @override
+  String settingsJavaFound(String version, String source) {
+    return 'Java $version ($source)';
+  }
+
+  @override
+  String get settingsJavaSourceConfigured => 'configured path';
+
+  @override
+  String get settingsJavaSourceJavaHome => 'from JAVA_HOME';
+
+  @override
+  String get settingsJavaSourcePath => 'from PATH';
+
+  @override
+  String get settingsJavaNoJavap => 'No javap found (a JRE, not a JDK): the bytecode view will not be available.';
+
+  @override
   String errorArchiveCorrupt(String path) {
     return 'The archive $path is corrupt or truncated.';
   }
@@ -414,6 +520,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String errorDecompilerTimeout(String className, int seconds) {
     return 'Decompiling $className took longer than $seconds seconds and was stopped.';
   }
+
+  @override
+  String get errorDecompilerUnavailable => 'The decompiler could not be started. Check the Java setting.';
 
   @override
   String errorWorkspaceLocked(String path) {
@@ -739,7 +848,42 @@ class AppLocalizationsEn extends AppLocalizations {
   String get classViewHex => 'Hex';
 
   @override
-  String get classViewNeedsDecompiler => 'Available once the decompiler is integrated.';
+  String get classViewNeedsDecompiler => 'Coming with the code viewer.';
+
+  @override
+  String get sourceByVineflower => 'Decompiled with Vineflower';
+
+  @override
+  String get sourceByCfr => 'Decompiled with CFR (Vineflower failed)';
+
+  @override
+  String sourceNestedNote(String className) {
+    return 'Shown as part of $className';
+  }
+
+  @override
+  String get sourceDecompiling => 'Decompiling…';
+
+  @override
+  String get sourceFailedTitle => 'This class could not be decompiled';
+
+  @override
+  String get sourceFailedMessage => 'Vineflower and CFR both failed. The outline and hex views still work.';
+
+  @override
+  String get sourceRetry => 'Decompile again';
+
+  @override
+  String get sourceCopy => 'Copy source';
+
+  @override
+  String get sourceDetails => 'Details';
+
+  @override
+  String get sourceChooseJava => 'Choose Java…';
+
+  @override
+  String get sourceOpenSettings => 'Settings';
 
   @override
   String get classKindClass => 'Class';

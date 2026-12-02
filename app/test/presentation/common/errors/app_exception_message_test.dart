@@ -18,6 +18,7 @@ const _allExceptions = <AppException>[
   JavaTooOld(foundVersion: 11, requiredVersion: 17),
   DecompilerFailed(className: 'com.acme.Foo'),
   DecompilerTimeout(className: 'com.acme.Bar', timeout: Duration(seconds: 30)),
+  DecompilerUnavailable(),
   WorkspaceLocked(workspacePath: '/ws'),
   WorkspaceSchemaMismatch(foundVersion: 1, expectedVersion: 2),
   WorkspaceNotFound(workspacePath: '/ws'),

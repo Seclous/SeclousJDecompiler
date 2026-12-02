@@ -1,0 +1,4 @@
+tags:
+  # Needs a real Java installation (skipped when none is found, see test/helpers/test_java.dart).
+  java:
+    timeout: 3x

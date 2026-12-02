@@ -1,0 +1,162 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:seclous_jdecompiler/config/routes.dart';
+import 'package:seclous_jdecompiler/config/theme.dart';
+import 'package:seclous_jdecompiler/core/common/errors/app_exception.dart';
+import 'package:seclous_jdecompiler/core/inspection/domain/archive_content_entity.dart';
+import 'package:seclous_jdecompiler/core/settings/state/settings_provider.dart';
+import 'package:seclous_jdecompiler/presentation/archives/widgets/source_view.dart';
+import 'package:seclous_jdecompiler/presentation/common/errors/app_error_view.dart';
+import 'package:seclous_jdecompiler/presentation/common/l10n/app_localizations_delegates.dart';
+import 'package:seclous_jdecompiler/presentation/common/pickers/path_picker.dart';
+
+import '../../../helpers/fake_decompilation_repo.dart';
+import '../../../helpers/fake_path_picker.dart';
+import '../../../helpers/pump_app.dart';
+
+const _entry = ArchiveEntryEntity(index: 1, name: 'com/acme/Invoice.class', size: 100, compressedSize: 80);
+const _nested = ArchiveEntryEntity(index: 2, name: r'com/acme/Invoice$Line.class', size: 50, compressedSize: 40);
+
+void main() {
+  late FakeDecompilationRepo repo;
+
+  setUp(() => repo = FakeDecompilationRepo());
+
+  Future<ProviderContainer> pump(
+    WidgetTester tester, {
+    ArchiveEntryEntity entry = _entry,
+    FakePathPicker? picker,
+    ThemeMode themeMode = ThemeMode.light,
+    Locale locale = const Locale('en'),
+    bool settle = true,
+  }) async {
+    final widget = Scaffold(
+      body: SourceView(sha256: 'abc', entry: entry),
+    );
+    final overrides = [
+      ...await defaultTestOverrides(const {}, null, repo),
+      pathPickerProvider.overrideWithValue(picker ?? FakePathPicker()),
+    ];
+    if (settle) {
+      await tester.pumpScreen(
+        widget,
+        overrides: overrides,
+        themeMode: themeMode,
+        locale: locale,
+        routes: {Routes.settings: (_) => const Scaffold(body: Text('settings-route'))},
+      );
+    } else {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: overrides,
+          child: MaterialApp(
+            theme: AppTheme.light,
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: appSupportedLocales,
+            home: widget,
+          ),
+        ),
+      );
+    }
+    return ProviderScope.containerOf(tester.element(find.byType(SourceView)));
+  }
+
+  for (final themeMode in [ThemeMode.light, ThemeMode.dark]) {
+    for (final locale in const [Locale('en'), Locale('de')]) {
+      testWidgets('renders in ${themeMode.name} / ${locale.languageCode}', (tester) async {
+        await pump(tester, themeMode: themeMode, locale: locale);
+        expect(find.byKey(const Key('source.text')), findsOneWidget);
+        expect(find.byKey(const Key('source.engine')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+
+  testWidgets('shows a progress indicator while decompiling', (tester) async {
+    repo.classRelease = Completer<void>();
+    await pump(tester, settle: false);
+    await tester.pump();
+    expect(find.byKey(const Key('source.loading')), findsOneWidget);
+    repo.classRelease!.complete();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('source.text')), findsOneWidget);
+  });
+
+  testWidgets('Vineflower output; a nested class names its top-level class', (tester) async {
+    await pump(tester, entry: _nested);
+    expect(find.textContaining('public class Invoice'), findsOneWidget);
+    expect(find.text('Decompiled with Vineflower · Shown as part of com.acme.Invoice'), findsOneWidget);
+    expect(find.byIcon(Icons.warning_amber_outlined), findsNothing);
+  });
+
+  testWidgets('CFR fallback is marked with a warning; retry forces a new run', (tester) async {
+    repo.source = FakeDecompilationRepo.cfrSource;
+    await pump(tester);
+    expect(find.text('Decompiled with CFR (Vineflower failed)'), findsOneWidget);
+    expect(find.byIcon(Icons.warning_amber_outlined), findsOneWidget);
+
+    repo.source = FakeDecompilationRepo.vineflowerSource;
+    await tester.tap(find.byKey(const Key('source.retry')));
+    await tester.pumpAndSettle();
+    expect(find.text('Decompiled with Vineflower'), findsOneWidget);
+    expect(repo.calls.last, endsWith(':force'));
+  });
+
+  testWidgets('both engines failed: placeholder with details and retry', (tester) async {
+    repo.source = FakeDecompilationRepo.failedSource;
+    await pump(tester);
+    expect(find.byKey(const Key('source.failed')), findsOneWidget);
+    expect(find.text('This class could not be decompiled'), findsOneWidget);
+
+    await tester.tap(find.text('Details'));
+    await tester.pumpAndSettle();
+    expect(find.text('Vineflower: boom\nCFR: bang'), findsOneWidget);
+
+    repo.source = FakeDecompilationRepo.vineflowerSource;
+    await tester.tap(find.byKey(const Key('source.retry')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('source.text')), findsOneWidget);
+  });
+
+  for (final failure in const <AppException>[
+    JavaNotFound(),
+    JavaTooOld(foundVersion: 11, requiredVersion: 17),
+    DecompilerUnavailable(),
+  ]) {
+    testWidgets('${failure.runtimeType} offers to choose a Java home', (tester) async {
+      repo.failure = failure;
+      final container = await pump(tester, picker: FakePathPicker(directories: ['/opt/jdk-21']));
+      expect(find.byKey(const Key('source.needsJava')), findsOneWidget);
+
+      repo.failure = null;
+      await tester.tap(find.byKey(const Key('source.chooseJava')));
+      await tester.pumpAndSettle();
+      expect(container.read(settingsProvider).value?.javaPath, '/opt/jdk-21');
+      // The new Java path re-runs the decompilation.
+      expect(find.byKey(const Key('source.text')), findsOneWidget);
+      expect(repo.calls.last, contains(':/opt/jdk-21:'));
+    });
+  }
+
+  testWidgets('the Java prompt opens the settings and can retry', (tester) async {
+    repo.failure = const JavaNotFound();
+    await pump(tester);
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(repo.calls.where((c) => c.endsWith(':force')), hasLength(1));
+
+    await tester.tap(find.byKey(const Key('source.openSettings')));
+    await tester.pumpAndSettle();
+    expect(find.text('settings-route'), findsOneWidget);
+  });
+
+  testWidgets('other errors are shown with a retry', (tester) async {
+    repo.failure = const ArchiveChanged(archivePath: '/data/app.jar');
+    await pump(tester);
+    expect(find.byKey(const Key('source.needsJava')), findsNothing);
+    expect(find.byType(AppErrorView), findsOneWidget);
+  });
+}

@@ -147,6 +147,41 @@ class ExtractedEntries extends Table {
   BoolColumn get verified => boolean()();
 }
 
+/// Decompiled source of a top-level class (F4.2), keyed by archive SHA-256 and the class's entry name; nested
+/// classes are part of their top-level class. Cached until the archive leaves the inventory.
+@DataClassName('DecompiledClassRow')
+class DecompiledClasses extends Table {
+  TextColumn get archiveSha256 => text()();
+
+  /// Entry name of the top-level class (`com/acme/Foo.class`).
+  TextColumn get entryName => text()();
+
+  /// `vineflower`, `cfr` (fallback) or `none` (both failed; [source] is null).
+  TextColumn get engine => text()();
+  TextColumn get source => text().nullable()();
+
+  /// Why Vineflower (and CFR) failed, if they did.
+  TextColumn get error => text().nullable()();
+  DateTimeColumn get decompiledAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {archiveSha256, entryName};
+}
+
+/// An archive whose classes were all decompiled by a batch run (F4.3).
+@DataClassName('DecompiledArchiveRow')
+class DecompiledArchives extends Table {
+  TextColumn get sha256 => text()();
+
+  /// Top-level classes and how many of them failed.
+  IntColumn get classCount => integer()();
+  IntColumn get failedCount => integer()();
+  DateTimeColumn get decompiledAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {sha256};
+}
+
 /// The SQLite database inside a workspace (`<workspace>/workspace.db`, arc42 §5.3).
 ///
 /// Later features (extraction, xref, …) add their tables here and bump [schemaVersion]
@@ -162,6 +197,8 @@ class ExtractedEntries extends Table {
     Findings,
     ExtractedArchives,
     ExtractedEntries,
+    DecompiledClasses,
+    DecompiledArchives,
   ],
 )
 final class WorkspaceDatabase extends _$WorkspaceDatabase {
@@ -171,7 +208,8 @@ final class WorkspaceDatabase extends _$WorkspaceDatabase {
   /// 1: meta + inputs. 2: scan inventory (archives, class versions, locations, loose classes, findings).
   /// 3: extraction (extracted archives + entries, `findings.archive_sha256`).
   /// 4: inspection (archive GAV, multi-release and signed flags; filled by the next scan).
-  static const currentSchemaVersion = 4;
+  /// 5: decompilation cache (decompiled classes + archives).
+  static const currentSchemaVersion = 5;
 
   /// Identifies the file as a workspace of this app (`PRAGMA application_id`, ASCII "SJDC").
   static const applicationId = 0x534A4443;
@@ -206,6 +244,10 @@ final class WorkspaceDatabase extends _$WorkspaceDatabase {
         if (from >= 2) await m.addColumn(findings, findings.archiveSha256);
         await m.createTable(extractedArchives);
         await m.createTable(extractedEntries);
+      }
+      if (from < 5) {
+        await m.createTable(decompiledClasses);
+        await m.createTable(decompiledArchives);
       }
     },
     beforeOpen: (details) async {

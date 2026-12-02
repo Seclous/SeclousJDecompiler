@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:seclous_jdecompiler/core/common/errors/app_exception.dart';
 import 'package:seclous_jdecompiler/core/common/errors/guard_exceptions.dart';
+import 'package:seclous_jdecompiler/core/decompilation/domain/decompilation_limits.dart';
 import 'package:seclous_jdecompiler/core/scan/domain/archive_summary_entity.dart';
 import 'package:seclous_jdecompiler/core/scan/domain/finding_entity.dart';
 import 'package:seclous_jdecompiler/core/scan/domain/scan_progress_entity.dart';
@@ -76,6 +77,8 @@ final class ScanRepoImpl implements ScanRepo {
       FindingKindIn.checksumMismatch => ChecksumMismatch(entryPath: path),
       FindingKindIn.archiveChanged => ArchiveChanged(archivePath: path),
       FindingKindIn.writeFailed => EntryWriteFailed(entryPath: path),
+      FindingKindIn.decompilerFailed => DecompilerFailed(className: path),
+      FindingKindIn.decompilerTimeout => DecompilerTimeout(className: path, timeout: DecompilationLimits.timeout),
       null => const Unexpected(),
     };
   }

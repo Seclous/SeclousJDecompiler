@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:seclous_jdecompiler/config/constants.dart';
 import 'package:seclous_jdecompiler/config/routes.dart';
+import 'package:seclous_jdecompiler/core/decompilation/state/decompilation_provider.dart';
 import 'package:seclous_jdecompiler/core/extraction/state/extraction_provider.dart';
 import 'package:seclous_jdecompiler/core/scan/domain/archive_summary_entity.dart';
 import 'package:seclous_jdecompiler/core/scan/state/scan_provider.dart';
@@ -129,9 +130,25 @@ final class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   void _cancelExtract() => ref.read(extractionJobProvider.notifier).cancel();
 
+  /// Decompiles every class not decompiled yet and reports an error or cancellation as a SnackBar once it ends.
+  Future<void> _decompile() async {
+    await ref.read(decompileJobProvider.notifier).start();
+    if (!mounted) return;
+    final job = ref.read(decompileJobProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    if (job.error != null) {
+      showAppError(messenger, context, job.error!);
+    } else if (job.cancelled) {
+      messenger.showSnackBar(SnackBar(content: Text(context.l10n.decompileCancelled)));
+    }
+  }
+
+  void _cancelDecompile() => ref.read(decompileJobProvider.notifier).cancel();
+
   void _retrySummary() => ref
     ..invalidate(scanSummaryProvider)
-    ..invalidate(extractionSummaryProvider);
+    ..invalidate(extractionSummaryProvider)
+    ..invalidate(decompilationSummaryProvider);
 
   List<Widget> _workspaceMenuItems(WorkspaceEntity? workspace, List<RecentWorkspaceEntity> recent) {
     final l10n = context.l10n;
@@ -185,6 +202,8 @@ final class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final job = ref.watch(scanJobProvider);
     final extractionState = ref.watch(extractionSummaryProvider);
     final extractionJob = ref.watch(extractionJobProvider);
+    final decompilationState = ref.watch(decompilationSummaryProvider);
+    final decompileJob = ref.watch(decompileJobProvider);
     // Routes point at archives of the current inventory; a switch or rescan invalidates them.
     ref
       ..listen(workspaceProvider.select((s) => s.value?.path), (_, _) => setState(() => _archivesStack = const []))
@@ -250,12 +269,16 @@ final class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                             job: job,
                             extraction: extractionState.value,
                             extractionJob: extractionJob,
+                            decompilation: decompilationState.value,
+                            decompileJob: decompileJob,
                             onAddFiles: _addFiles,
                             onAddFolder: _addFolder,
                             onScan: _scan,
                             onCancelScan: _cancelScan,
                             onExtract: _extract,
                             onCancelExtract: _cancelExtract,
+                            onDecompile: _decompile,
+                            onCancelDecompile: _cancelDecompile,
                             onRetrySummary: _retrySummary,
                             onOpenArchive: _openArchive,
                             onShowAllArchives: _showArchives,

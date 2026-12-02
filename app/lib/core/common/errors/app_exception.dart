@@ -89,6 +89,11 @@ final class DecompilerTimeout extends AppException {
   final Duration timeout;
 }
 
+/// The decompiler bridge could not be started (missing jar, JVM crashed on start, …).
+final class DecompilerUnavailable extends AppException {
+  const DecompilerUnavailable({super.cause, super.stackTrace});
+}
+
 /// The workspace is opened by another instance.
 final class WorkspaceLocked extends AppException {
   const WorkspaceLocked({required this.workspacePath, super.cause, super.stackTrace});
