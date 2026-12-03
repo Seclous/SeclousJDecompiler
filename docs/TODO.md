@@ -19,7 +19,7 @@
 - UI: resizable side panes (Archives facets, class-view tree + info panel), widths remembered
 - Fix: Windows "Failed to update ui::AXTree … will not be in the tree" log spam (Flutter 3.50 `OverlayPortal` semantics bug; workaround `PopupOwner`/`AppTooltip`, arc42 §11 TD-1)
 - F6 Cross-reference index: incremental *Index* job (F6.1), *Usages* sub-tab in the class view (F6.2), archive *Dependencies* sub-tab (F6.3), unresolved references (F6.4). The top-level Dependencies tab (d5) was dropped by user decision
-- F5 Code viewer: highlighted source with line numbers (F5.1), *Bytecode* tab via `javap -c -p`, only with a JDK (F5.2), clickable type names resolved through the xref index (F5.3)
+- F5 Code viewer: highlighted source with line numbers (F5.1), *Bytecode* tab via `javap -c -p`, only with a JDK (F5.2), clickable type names and method/field names (open their usages) resolved through the xref index (F5.3)
 
 ## Open — MVP
 
@@ -55,7 +55,7 @@
 ### Follow-ups from F5
 
 - [ ] Very large sources (≳ 20k lines) are laid out as one paragraph (tokenizing + link resolution measured ~80 ms each for 20k lines; layout not measured on the real engine) — virtualize by line if it shows
-- [ ] Type links cover types only (no members: method/field names don't navigate) and only classes in scanned archives (JDK classes aren't clickable unless a `.jmod` is an input)
+- [ ] Links cover classes and members of scanned archives only (JDK classes/methods aren't clickable unless a `.jmod` is an input); member uses are matched by name against what the class references (no receiver type inference: same-named members on several classes give a menu); inherited methods called unqualified aren't linked (self references aren't indexed); declarations of nested classes' members aren't linked
 - [ ] Clicking a nested class opens its own tab, which shows the same (top-level) source; no scroll to the declaration yet
 - [ ] Outline and entry text views are not highlighted (Outline could reuse the Java tokenizer)
 

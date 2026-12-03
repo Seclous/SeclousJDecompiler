@@ -1572,8 +1572,14 @@ abstract class AppLocalizations {
   /// Tooltip of the link-off icon in the source header: archive not indexed (F5.3).
   ///
   /// In en, this message translates to:
-  /// **'Build the index on the overview to make type names clickable.'**
+  /// **'Build the index on the overview to make type and member names clickable.'**
   String get sourceLinksNeedIndex;
+
+  /// Title of the menu when a clicked method/field name in the source matches several members.
+  ///
+  /// In en, this message translates to:
+  /// **'Show usages of'**
+  String get sourceMemberMenuTitle;
 
   /// Header of the bytecode view.
   ///

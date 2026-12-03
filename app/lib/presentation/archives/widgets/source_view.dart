@@ -4,13 +4,16 @@ import 'package:seclous_jdecompiler/config/constants.dart';
 import 'package:seclous_jdecompiler/config/routes.dart';
 import 'package:seclous_jdecompiler/config/theme.dart';
 import 'package:seclous_jdecompiler/core/code_view/domain/java_tokenizer.dart';
+import 'package:seclous_jdecompiler/core/code_view/domain/member_links.dart';
 import 'package:seclous_jdecompiler/core/code_view/domain/type_links.dart';
 import 'package:seclous_jdecompiler/core/common/errors/app_exception.dart';
 import 'package:seclous_jdecompiler/core/common/errors/exception_mapper.dart';
 import 'package:seclous_jdecompiler/core/decompilation/domain/decompiled_source_entity.dart';
 import 'package:seclous_jdecompiler/core/decompilation/state/decompilation_provider.dart';
 import 'package:seclous_jdecompiler/core/inspection/domain/archive_content_entity.dart';
+import 'package:seclous_jdecompiler/core/inspection/domain/class_info_entity.dart';
 import 'package:seclous_jdecompiler/core/inspection/domain/java_descriptors.dart';
+import 'package:seclous_jdecompiler/core/inspection/state/inspection_provider.dart';
 import 'package:seclous_jdecompiler/core/settings/state/settings_provider.dart';
 import 'package:seclous_jdecompiler/core/xref/domain/class_usage_entity.dart';
 import 'package:seclous_jdecompiler/core/xref/state/xref_provider.dart';
@@ -24,7 +27,8 @@ import 'package:seclous_jdecompiler/presentation/common/widgets/popup_owner.dart
 
 /// *Source* sub-tab of the class view (F4.2): the decompiled source of the class (its top-level class for
 /// nested classes), decompiled on first open and cached, shown highlighted with line numbers (F5.1). Type
-/// names the xref index resolves to a scanned archive are links that open that class ([onOpenClass], F5.3).
+/// names the xref index resolves to a scanned archive are links that open that class ([onOpenClass], F5.3); method
+/// and field names (declared here or referenced) open their usages ([onOpenMemberUsages]), like the info panel.
 /// Without a usable Java it offers to pick one.
 final class SourceView extends ConsumerWidget {
   final String sha256;
@@ -33,7 +37,10 @@ final class SourceView extends ConsumerWidget {
   /// Opens a referenced class (type links); without it, type names are not clickable.
   final OpenClassCallback? onOpenClass;
 
-  const SourceView({required this.sha256, required this.entry, this.onOpenClass, super.key});
+  /// Shows the usages of a member (member links); without it, member names are not clickable.
+  final ValueChanged<MemberReferenceEntity>? onOpenMemberUsages;
+
+  const SourceView({required this.sha256, required this.entry, this.onOpenClass, this.onOpenMemberUsages, super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -49,6 +56,7 @@ final class SourceView extends ConsumerWidget {
         entry: entry,
         onRetry: retry,
         onOpenClass: onOpenClass,
+        onOpenMemberUsages: onOpenMemberUsages,
       ),
       AsyncError(:final error) when !state.isLoading => _JavaOrError(error: error, onRetry: retry),
       _ => Center(
@@ -72,6 +80,7 @@ final class _Result extends ConsumerWidget {
   final ArchiveEntryEntity entry;
   final VoidCallback onRetry;
   final OpenClassCallback? onOpenClass;
+  final ValueChanged<MemberReferenceEntity>? onOpenMemberUsages;
 
   const _Result({
     required this.sha256,
@@ -79,6 +88,7 @@ final class _Result extends ConsumerWidget {
     required this.entry,
     required this.onRetry,
     required this.onOpenClass,
+    required this.onOpenMemberUsages,
   });
 
   @override
@@ -180,28 +190,60 @@ final class _Result extends ConsumerWidget {
         Expanded(
           child: _SourceCode(
             text: text,
+            sha256: sha256,
             topLevelClass: source.entryName.replaceAll(RegExp(r'\.class$'), ''),
             targets: onOpenClass == null
                 ? const []
                 : ref.watch(sourceLinkTargetsProvider((sha256: sha256, entryName: source.entryName))).value ?? const [],
+            classInfo: onOpenMemberUsages == null ? null : _topLevelInfo(ref),
+            memberTargets: onOpenMemberUsages == null
+                ? const []
+                : ref.watch(sourceMemberTargetsProvider((sha256: sha256, entryName: source.entryName))).value ??
+                      const [],
             onOpenClass: onOpenClass,
+            onOpenMemberUsages: onOpenMemberUsages,
           ),
         ),
       ],
     );
   }
+
+  /// Class file of the top-level class the source shows (its declared members link to their usages).
+  ClassInfoEntity? _topLevelInfo(WidgetRef ref) {
+    final top = source.entryName == entry.name
+        ? entry
+        : ref.watch(archiveContentProvider(sha256)).value?.entries.where((e) => e.name == source.entryName).firstOrNull;
+    return top == null ? null : ref.watch(classInfoProvider((sha256: sha256, entry: top))).value;
+  }
 }
 
-/// The highlighted source; tokens and type links are computed once per source / link targets.
+/// The highlighted source; tokens and links are computed once per source / link targets.
 final class _SourceCode extends StatefulWidget {
   final String text;
+  final String sha256;
 
   /// Internal name of the class the source shows.
   final String topLevelClass;
   final List<ClassDependencyEntity> targets;
-  final OpenClassCallback? onOpenClass;
 
-  const _SourceCode({required this.text, required this.topLevelClass, required this.targets, this.onOpenClass});
+  /// Declared members of the top-level class, `null` while unknown.
+  final ClassInfoEntity? classInfo;
+
+  /// Members of other classes the source references.
+  final List<MemberReferenceEntity> memberTargets;
+  final OpenClassCallback? onOpenClass;
+  final ValueChanged<MemberReferenceEntity>? onOpenMemberUsages;
+
+  const _SourceCode({
+    required this.text,
+    required this.sha256,
+    required this.topLevelClass,
+    required this.targets,
+    required this.classInfo,
+    required this.memberTargets,
+    this.onOpenClass,
+    this.onOpenMemberUsages,
+  });
 
   @override
   State<_SourceCode> createState() => _SourceCodeState();
@@ -218,24 +260,91 @@ final class _SourceCodeState extends State<_SourceCode> {
     if (textChanged) _tokens = JavaTokenizer.tokenize(widget.text);
     if (textChanged ||
         !identical(oldWidget.targets, widget.targets) ||
+        !identical(oldWidget.classInfo, widget.classInfo) ||
+        !identical(oldWidget.memberTargets, widget.memberTargets) ||
         oldWidget.topLevelClass != widget.topLevelClass) {
       _links = _resolveLinks();
     }
   }
 
-  List<CodeLink> _resolveLinks() => [
-    for (final link in TypeLinks.resolve(
-      widget.text,
-      _tokens.identifiers,
-      widget.targets,
-      (target) => target.className,
-      topLevelClass: widget.topLevelClass,
-    ))
-      CodeLink(link.start, link.end, () {
-        final t = link.target;
-        widget.onOpenClass?.call(t.archiveSha256!, t.archivePath!, t.entryName!);
-      }),
-  ];
+  /// The top-level class's own (non-synthetic) fields and methods as link targets in this archive.
+  List<MemberReferenceEntity> _declared() {
+    final info = widget.classInfo;
+    if (info == null) return const [];
+    MemberReferenceEntity of(MemberEntity m, XrefMemberKind kind) => MemberReferenceEntity(
+      ownerClass: info.internalName,
+      kind: kind,
+      name: m.name,
+      descriptor: m.descriptor,
+      archiveSha256: widget.sha256,
+      archivePath: '', // the shown archive: opened as a tab, its path is not needed
+      entryName: '${widget.topLevelClass}.class',
+    );
+    return [
+      for (final f in info.fields)
+        if (!f.isSynthetic) of(f, XrefMemberKind.field),
+      for (final m in info.methods)
+        if (!m.isSynthetic && !m.name.startsWith('<')) of(m, XrefMemberKind.method),
+    ];
+  }
+
+  List<CodeLink> _resolveLinks() {
+    final types = [
+      for (final link in TypeLinks.resolve(
+        widget.text,
+        _tokens.identifiers,
+        widget.targets,
+        (target) => target.className,
+        topLevelClass: widget.topLevelClass,
+      ))
+        CodeLink(link.start, link.end, (_) {
+          final t = link.target;
+          widget.onOpenClass?.call(t.archiveSha256!, t.archivePath!, t.entryName!);
+        }),
+    ];
+    final members = [
+      for (final link in MemberLinks.resolve(
+        widget.text,
+        _tokens,
+        declared: _declared(),
+        referenced: widget.memberTargets,
+      ))
+        CodeLink(link.start, link.end, (position) => _openMember(link.targets, position), member: true),
+    ];
+    return [...types, ...members]..sort((a, b) => a.start - b.start);
+  }
+
+  /// One target opens its usages; several (overloads, the same name on other classes) offer a menu.
+  Future<void> _openMember(List<MemberReferenceEntity> targets, Offset position) async {
+    final open = widget.onOpenMemberUsages;
+    if (open == null) return;
+    if (targets.length == 1) return open(targets.single);
+    final overlay = Overlay.of(context).context.findRenderObject()! as RenderBox;
+    final local = overlay.globalToLocal(position);
+    final mono = Theme.of(context).extension<CodeTheme>()!.textStyle.copyWith(fontSize: 12);
+    final picked = await showMenu<MemberReferenceEntity>(
+      context: context,
+      position: RelativeRect.fromRect(local & const Size(1, 1), Offset.zero & overlay.size),
+      items: [
+        PopupMenuItem(enabled: false, height: 32, child: Text(context.l10n.sourceMemberMenuTitle)),
+        for (final (index, t) in targets.indexed)
+          PopupMenuItem(
+            key: Key('source.memberMenu.$index'),
+            value: t,
+            child: Row(
+              children: [
+                Icon(t.isMethod ? Icons.functions : Icons.label_outline, size: 14),
+                const SizedBox(width: Spacing.xs),
+                Flexible(
+                  child: Text(t.label, style: mono, overflow: TextOverflow.ellipsis),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+    if (picked != null && mounted) open(picked);
+  }
 
   @override
   Widget build(BuildContext context) => HighlightedCodeView(

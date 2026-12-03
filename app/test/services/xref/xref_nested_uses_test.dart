@@ -55,4 +55,22 @@ void main() {
     final plain = await service.uses(modelSha, 'com/acme/model/Money.class');
     expect(money.map((u) => u.className), plain.map((u) => u.className));
   });
+
+  test('memberReferences: fields and methods of classes in scanned archives, nested classes included', () async {
+    final refs = await service.memberReferences(appSha, 'com/acme/app/Invoice.class');
+    final labels = {for (final r in refs) '${r.ownerClass}.${r.name}${r.descriptor}'};
+    expect(
+      labels,
+      containsAll([
+        'com/acme/model/Money.plus(Lcom/acme/model/Money;)Lcom/acme/model/Money;',
+        r'com/acme/app/Invoice$Line.price()Lcom/acme/model/Money;',
+        r'com/acme/app/Invoice$Line.text()Ljava/lang/String;',
+      ]),
+    );
+    // JDK owners have no archive; self references are not indexed.
+    expect(labels.where((l) => l.startsWith('java/')), isEmpty);
+    final plus = refs.firstWhere((r) => r.name == 'plus');
+    expect((plus.archiveSha256, plus.entryName), (modelSha, 'com/acme/model/Money.class'));
+    expect(plus.archivePath, endsWith('acme-model.jar'));
+  });
 }

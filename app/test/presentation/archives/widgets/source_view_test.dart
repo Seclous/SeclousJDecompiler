@@ -10,6 +10,7 @@ import 'package:seclous_jdecompiler/core/common/errors/app_exception.dart';
 import 'package:seclous_jdecompiler/core/decompilation/domain/decompiled_source_entity.dart';
 import 'package:seclous_jdecompiler/core/inspection/domain/archive_content_entity.dart';
 import 'package:seclous_jdecompiler/core/settings/state/settings_provider.dart';
+import 'package:seclous_jdecompiler/core/xref/domain/class_usage_entity.dart';
 import 'package:seclous_jdecompiler/presentation/archives/widgets/source_view.dart';
 import 'package:seclous_jdecompiler/presentation/archives/widgets/usages_view.dart';
 import 'package:seclous_jdecompiler/presentation/common/errors/app_error_view.dart';
@@ -38,10 +39,11 @@ void main() {
     Locale locale = const Locale('en'),
     bool settle = true,
     OpenClassCallback? onOpenClass,
+    ValueChanged<MemberReferenceEntity>? onOpenMemberUsages,
     FakeXrefRepo? xref,
   }) async {
     final widget = Scaffold(
-      body: SourceView(sha256: 'abc', entry: entry, onOpenClass: onOpenClass),
+      body: SourceView(sha256: 'abc', entry: entry, onOpenClass: onOpenClass, onOpenMemberUsages: onOpenMemberUsages),
     );
     final overrides = [
       ...await defaultTestOverrides(const {}, null, repo, xref),
@@ -247,11 +249,11 @@ void main() {
       final xref = FakeXrefRepo(indexedArchives: {'abc'});
       await pump(tester, xref: xref, onOpenClass: (sha256, path, entry) => opened.add((sha256, path, entry)));
 
-      final links = spans(tester).where((s) => s.recognizer != null).toList();
+      final links = spans(tester).where((s) => s.recognizer != null && s.style?.decorationStyle == null).toList();
       // `Entity` in the import and in `extends`; `Strings` is not imported (another package).
       expect(links.map((s) => s.text), ['Entity', 'Entity']);
       expect(links.first.style!.decoration, TextDecoration.underline);
-      (links.last.recognizer! as TapGestureRecognizer).onTap!();
+      (links.last.recognizer! as TapGestureRecognizer).onTapUp!(TapUpDetails(kind: PointerDeviceKind.mouse));
       expect(opened, [('core', '/data/app.ear!/lib/core.jar', 'com/acme/core/Entity.class')]);
       expect(xref.calls, contains('uses abc com/acme/Invoice.class +nested'));
       expect(find.byKey(const Key('source.linksNeedIndex')), findsNothing);
@@ -269,6 +271,51 @@ void main() {
       await pump(tester, xref: FakeXrefRepo(indexedArchives: {'abc'}));
       expect(find.byKey(const Key('source.linksNeedIndex')), findsNothing);
       expect(spans(tester).where((s) => s.recognizer != null), isEmpty);
+    });
+
+    MemberReferenceEntity plus(String owner, String sha) => MemberReferenceEntity(
+      ownerClass: owner,
+      kind: XrefMemberKind.method,
+      name: 'plus',
+      descriptor: '(I)I',
+      archiveSha256: sha,
+      archivePath: '/data/$sha.jar',
+      entryName: '$owner.class',
+    );
+
+    testWidgets('a referenced method opens its usages; member links keep their color, dotted underline', (
+      tester,
+    ) async {
+      repo.source = sourceOf('package com.acme;\nclass Invoice {\n  int total(Money a) { return a.plus(1); }\n}');
+      final opened = <MemberReferenceEntity>[];
+      final xref = FakeXrefRepo(indexedArchives: {'abc'})..memberReferenceList = [plus('com/acme/Money', 'model')];
+      await pump(tester, xref: xref, onOpenMemberUsages: opened.add);
+
+      final link = spans(tester).singleWhere((s) => s.text == 'plus');
+      expect(link.style!.decorationStyle, TextDecorationStyle.dotted);
+      expect(link.style!.color, isNull);
+      (link.recognizer! as TapGestureRecognizer).onTapUp!(TapUpDetails(kind: PointerDeviceKind.mouse));
+      expect(opened.single.ownerClass, 'com/acme/Money');
+      expect(xref.calls, contains('memberReferences abc com/acme/Invoice.class'));
+    });
+
+    testWidgets('a name with several candidates offers a menu', (tester) async {
+      repo.source = sourceOf('package com.acme;\nclass Invoice {\n  void m(X x) { x.plus(1); }\n}');
+      final opened = <MemberReferenceEntity>[];
+      final xref = FakeXrefRepo(indexedArchives: {'abc'})
+        ..memberReferenceList = [plus('com/acme/Money', 'model'), plus('com/acme/Rate', 'model')];
+      await pump(tester, xref: xref, onOpenMemberUsages: opened.add);
+
+      final link = spans(tester).singleWhere((s) => s.text == 'plus');
+      (link.recognizer! as TapGestureRecognizer).onTapUp!(
+        TapUpDetails(kind: PointerDeviceKind.mouse, globalPosition: const Offset(200, 100)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Show usages of'), findsOneWidget);
+      expect(find.text('Money.plus(int)'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('source.memberMenu.1')));
+      await tester.pumpAndSettle();
+      expect(opened.single.ownerClass, 'com/acme/Rate');
     });
   });
 }

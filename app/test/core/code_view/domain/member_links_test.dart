@@ -1,0 +1,141 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:seclous_jdecompiler/core/code_view/domain/java_tokenizer.dart';
+import 'package:seclous_jdecompiler/core/code_view/domain/member_links.dart';
+import 'package:seclous_jdecompiler/core/xref/domain/class_usage_entity.dart';
+
+MemberReferenceEntity member(String owner, String name, String descriptor, {bool method = true, String sha = 'a'}) =>
+    MemberReferenceEntity(
+      ownerClass: owner,
+      kind: method ? XrefMemberKind.method : XrefMemberKind.field,
+      name: name,
+      descriptor: descriptor,
+      archiveSha256: sha,
+      archivePath: '/data/$sha.jar',
+      entryName: '$owner.class',
+    );
+
+/// `linked text → target labels` in source order.
+List<String> links(
+  String source, {
+  List<MemberReferenceEntity> declared = const [],
+  List<MemberReferenceEntity> referenced = const [],
+}) => [
+  for (final l in MemberLinks.resolve(
+    source,
+    JavaTokenizer.tokenize(source),
+    declared: declared,
+    referenced: referenced,
+  ))
+    '${source.substring(l.start, l.end)} → ${[for (final t in l.targets) t.label].join(' | ')}',
+];
+
+void main() {
+  const invoice = '''
+package com.acme.app;
+
+import com.acme.model.Money;
+import java.util.ArrayList;
+import java.util.List;
+
+public class Invoice {
+   private final List<Invoice.Line> lines = new ArrayList<>();
+
+   public void add(String text, Money price) {
+      this.lines.add(new Invoice.Line(text, price));
+   }
+
+   public Money total() {
+      return this.lines.stream().map(Invoice.Line::price).reduce(Money::plus).orElseThrow();
+   }
+
+   public Runnable printer() {
+      return new Runnable() {
+         public void run() {
+            Invoice.this.lines.forEach(l -> System.out.println(l.text()));
+         }
+      };
+   }
+
+   static record Line(String text, Money price) {
+   }
+}
+''';
+  final declared = [
+    member('com/acme/app/Invoice', 'lines', 'Ljava/util/List;', method: false),
+    member('com/acme/app/Invoice', 'add', '(Ljava/lang/String;Lcom/acme/model/Money;)V'),
+    member('com/acme/app/Invoice', 'total', '()Lcom/acme/model/Money;'),
+    member('com/acme/app/Invoice', 'printer', '()Ljava/lang/Runnable;'),
+  ];
+  final referenced = [
+    member('com/acme/model/Money', 'plus', '(Lcom/acme/model/Money;)Lcom/acme/model/Money;', sha: 'model'),
+    member(r'com/acme/app/Invoice$Line', 'price', '()Lcom/acme/model/Money;'),
+    member(r'com/acme/app/Invoice$Line', 'text', '()Ljava/lang/String;'),
+    member('com/acme/app/Invoice', 'lines', 'Ljava/util/List;', method: false), // from Invoice$1
+  ];
+
+  test('declarations, this-qualified fields, method references and calls into other classes', () {
+    expect(links(invoice, declared: declared, referenced: referenced), [
+      'lines → Invoice.lines', // field declaration
+      'add → Invoice.add(String, Money)', // method declaration; List.add (JDK) is not referenced
+      'lines → Invoice.lines', // this.lines
+      'total → Invoice.total()',
+      'lines → Invoice.lines',
+      'price → Invoice.Line.price()', // Invoice.Line::price
+      'plus → Money.plus(Money)', // Money::plus
+      'printer → Invoice.printer()',
+      'lines → Invoice.lines', // Invoice.this.lines (referenced by the anonymous class)
+      'text → Invoice.Line.text()', // l.text()
+    ]);
+  });
+
+  test('parameters, locals and JDK calls are not linked; neither is anything without candidates', () {
+    expect(links('class A { void m(int lines) { int total = lines; } }', declared: declared), isEmpty);
+    expect(links(invoice), isEmpty);
+  });
+
+  test('overloads: declarations by parameter types, uses offer every candidate', () {
+    const source = '''
+class A {
+   void put(String key) { }
+   void put(java.util.List<String> keys, int n) { }
+   <T> void put(T value, final int... more) { }
+   void go(B b) { b.put(1); put("x"); }
+}
+''';
+    final overloads = [
+      member('A', 'put', '(Ljava/lang/String;)V'),
+      member('A', 'put', '(Ljava/util/List;I)V'),
+      member('A', 'put', '(Ljava/lang/Object;[I)V'),
+      member('A', 'go', '(LB;)V'),
+    ];
+    final otherPut = member('B', 'put', '(I)V', sha: 'b');
+    expect(links(source, declared: overloads, referenced: [otherPut]), [
+      'put → A.put(String)',
+      'put → A.put(List, int)',
+      // Type variable T erases to Object: no exact match, so by count (2): both two-parameter overloads.
+      'put → A.put(List, int) | A.put(Object, int[])',
+      'go → A.go(B)',
+      'put → B.put(int)', // b.put: only referenced members
+      'put → A.put(String) | A.put(List, int) | A.put(Object, int[]) | B.put(int)', // unqualified
+    ]);
+  });
+
+  test('annotation arguments and nested-class bodies are not declarations of the shown class', () {
+    const source = '''
+class A {
+   @Named(value = "x") String value;
+   static class B { String value; }
+}
+''';
+    expect(links(source, declared: [member('A', 'value', 'Ljava/lang/String;', method: false)]), ['value → A.value']);
+  });
+
+  test('labels and equality of member references', () {
+    final a = member('a/B', 'x', 'I', method: false);
+    expect(a, member('a/B', 'x', 'I', method: false));
+    expect(a.hashCode, member('a/B', 'x', 'I', method: false).hashCode);
+    expect(a, isNot(member('a/B', 'x', 'J', method: false)));
+    expect(a.label, 'B.x');
+    expect(member('B', 'm', '([[Ljava/lang/String;J)V').label, 'B.m(String[][], long)');
+  });
+}

@@ -5,13 +5,15 @@ import 'package:seclous_jdecompiler/config/theme.dart';
 import 'package:seclous_jdecompiler/core/code_view/domain/code_token.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/code_scroll_view.dart';
 
-/// A clickable range `[start, end)` of the code (F5.3).
+/// A clickable range `[start, end)` of the code (F5.3). [onTap] gets the global tap position (for a menu).
+/// Type links are drawn in the type color; member links keep their color and get a dotted underline.
 final class CodeLink {
   final int start;
   final int end;
-  final VoidCallback onTap;
+  final void Function(Offset globalPosition) onTap;
+  final bool member;
 
-  const CodeLink(this.start, this.end, this.onTap);
+  const CodeLink(this.start, this.end, this.onTap, {this.member = false});
 }
 
 /// Read-only code with syntax highlighting (F5.1), a line-number gutter and optional clickable ranges.
@@ -94,7 +96,7 @@ final class _HighlightedCodeViewState extends State<HighlightedCodeView> {
   };
 
   /// Splits the text at every token and link boundary; each piece gets its token's color, link pieces the
-  /// type color, an underline and a tap recognizer.
+  /// link style and a tap recognizer.
   TextSpan _build(CodeTheme theme) {
     _disposeRecognizers();
     final text = widget.text;
@@ -129,18 +131,25 @@ final class _HighlightedCodeViewState extends State<HighlightedCodeView> {
 
       final piece = text.substring(i, end);
       if (link != null) {
-        final recognizer = TapGestureRecognizer()..onTap = link.onTap;
+        final recognizer = TapGestureRecognizer()..onTapUp = (details) => link.onTap(details.globalPosition);
         _recognizers.add(recognizer);
         children.add(
           TextSpan(
             text: piece,
             recognizer: recognizer,
             mouseCursor: SystemMouseCursors.click,
-            style: TextStyle(
-              color: theme.typeName,
-              decoration: TextDecoration.underline,
-              decorationColor: theme.typeName.withValues(alpha: 0.5),
-            ),
+            style: link.member
+                ? TextStyle(
+                    color: token == null ? null : _colorOf(token.kind, theme),
+                    decoration: TextDecoration.underline,
+                    decorationStyle: TextDecorationStyle.dotted,
+                    decorationColor: theme.lineNumber,
+                  )
+                : TextStyle(
+                    color: theme.typeName,
+                    decoration: TextDecoration.underline,
+                    decorationColor: theme.typeName.withValues(alpha: 0.5),
+                  ),
           ),
         );
       } else if (token != null) {

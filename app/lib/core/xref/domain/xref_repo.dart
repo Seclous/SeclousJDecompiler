@@ -16,6 +16,10 @@ abstract interface class XrefRepo {
   Future<List<ClassUsageEntity>> usedBy(XrefTarget target);
 
   /// Classes the class [entryName] of archive [sha256] references.
+  /// Fields and methods the class [entryName] of archive [sha256] and its nested classes reference, whose
+  /// owner a scanned archive defines (references to its own members are not indexed).
+  Future<List<MemberReferenceEntity>> memberReferences(String sha256, String entryName);
+
   /// [withNested] adds the references of its nested classes (shown together in one decompiled source).
   Future<List<ClassDependencyEntity>> uses(String sha256, String entryName, {bool withNested = false});
 

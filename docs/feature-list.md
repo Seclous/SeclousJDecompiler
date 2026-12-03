@@ -38,7 +38,7 @@
 ### F5 Code viewer · done
 - F5.1 Read-only Java source with syntax highlighting (light/dark). *(Done: own lenient Java tokenizer, line-number gutter, no wrapping; colors from `CodeTheme`, each ≥ 4.5:1.)*
 - F5.2 Bytecode view via `javap -c -p` if the configured Java has `javap`; hidden otherwise. *(Done: class view *Bytecode* tab, one `javap` run per class file, highlighted; nested classes have their own.)*
-- F5.3 Clickable type references that navigate to the referenced class (via the xref index). *(Done: type names resolved like javac would — imports, own package, nested classes — against the classes the index says the class references; without an index the source header says so.)*
+- F5.3 Clickable type references that navigate to the referenced class (via the xref index). *(Done: type names resolved like javac would — imports, own package, nested classes — against the classes the index says the class references; without an index the source header says so. Method and field names are links too: they open the member's *Usages*.)*
 
 ### F6 Cross-reference index · done · no Java
 - F6.1 Index built from constant pools (Class, Methodref, InterfaceMethodref, Fieldref). *(Done: explicit, incremental "Index" job (per SHA-256, cancellable); also descriptor and annotation types; multi-release copies and loose `.class` files are not indexed.)*

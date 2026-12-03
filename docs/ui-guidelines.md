@@ -91,7 +91,7 @@
     manifest, identity (SHA-256, pom.properties, multi-release, signed, mapping), locations, depends on / used by.
   - **Class view** (in-page, not a separate window): class tree of the archive; open classes as tabs with
     Outline · Source · Bytecode (only with a JDK) · Usages · Hex, decompiler used + "re-decompile with CFR"; *Source* and
-    *Bytecode* are highlighted with line numbers, type names in *Source* open their class (needs the index); side panel with class info and
+    *Bytecode* are highlighted with line numbers, type names in *Source* open their class, method and field names their *Usages* (needs the index); side panel with class info and
     members (a member opens its *Usages*). *Usages*: used by (class or picked member) and uses (archive · JDK · unresolved);
     rows open the class, in another archive on top of the drill-down stack.
   - **Classes:** workspace-wide search with scopes class names · members · source text · strings/constants,

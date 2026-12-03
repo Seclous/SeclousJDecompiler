@@ -428,12 +428,66 @@ void main() {
     final root = tester.widget<Text>(find.byKey(const Key('source.text'))).textSpan! as TextSpan;
     final link = root.children!.cast<TextSpan>().singleWhere((s) => s.recognizer != null);
     expect(link.text, 'Invoice');
-    (link.recognizer! as TapGestureRecognizer).onTap!();
+    (link.recognizer! as TapGestureRecognizer).onTapUp!(TapUpDetails(kind: PointerDeviceKind.mouse));
     await tester.pumpAndSettle();
     // Same archive: opened as another tab, which becomes active.
     expect(find.byKey(const Key('classView.tab.4')), findsOneWidget);
     final tab = find.ancestor(of: find.byKey(const Key('classView.tab.4')), matching: find.byType(Semantics));
     expect(tester.widget<Semantics>(tab.first).properties.selected, isTrue);
+  });
+
+  testWidgets('class view: a method in the source opens its usages; the info panel stays (F5.3)', (tester) async {
+    xref
+      ..indexedArchives = {FakeInspectionRepo.coreSha}
+      ..memberReferenceList = const [
+        MemberReferenceEntity(
+          ownerClass: 'com/acme/core/Entity',
+          kind: XrefMemberKind.method,
+          name: 'save',
+          descriptor: '()V',
+          archiveSha256: 'core',
+          archivePath: '/data/app.ear!/lib/core.jar',
+          entryName: 'com/acme/core/Entity.class',
+        ),
+      ];
+    decompilation.source = DecompiledSourceEntity(
+      entryName: 'com/acme/billing/InvoiceService.class',
+      engine: DecompilerEngine.vineflower,
+      source:
+          'package com.acme.billing;\n\npublic class InvoiceService {\n'
+          '   public Invoice finalize(long id) {\n      this.entity.save();\n      return null;\n   }\n}\n',
+      decompiledAt: DateTime.utc(2026, 12, 3),
+    );
+    await pumpPage(
+      tester,
+      stack: const [ClassViewRoute(sha256: FakeInspectionRepo.coreSha, path: FakeInspectionRepo.corePath)],
+    );
+    await tap(tester, find.byKey(const Key('classView.tree.e:3')));
+    await tap(tester, find.byKey(const Key('classView.sub.source')));
+    expect(find.byKey(const Key('classView.info')), findsOneWidget);
+
+    TextSpan linkOf(String text) => (tester.widget<Text>(find.byKey(const Key('source.text'))).textSpan! as TextSpan)
+        .children!
+        .cast<TextSpan>()
+        .singleWhere((s) => s.text == text && s.recognizer != null);
+
+    // Declared here: the Usages tab of this class, with the method selected.
+    (linkOf('finalize').recognizer! as TapGestureRecognizer).onTapUp!(TapUpDetails(kind: PointerDeviceKind.mouse));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('usages.target')), findsOneWidget);
+    expect(
+      find.descendant(of: find.byKey(const Key('usages.target')), matching: find.textContaining('finalize(long)')),
+      findsWidgets,
+    );
+    expect(find.byKey(const Key('classView.info')), findsOneWidget);
+
+    // Declared in another archive: a class view of that archive opens on the member's usages.
+    await tap(tester, find.byKey(const Key('classView.sub.source')));
+    (linkOf('save').recognizer! as TapGestureRecognizer).onTapUp!(TapUpDetails(kind: PointerDeviceKind.mouse));
+    await tester.pumpAndSettle();
+    final route = tester.widget<ClassView>(find.byType(ClassView)).route;
+    expect((route.sha256, route.entryName), ('core', 'com/acme/core/Entity.class'));
+    expect(route.usagesOf, (name: 'save', descriptor: '()V', isMethod: true));
   });
 
   testWidgets('class view: tabs that do not fit collapse into a three-dots menu', (tester) async {

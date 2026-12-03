@@ -8,6 +8,7 @@ import 'package:seclous_jdecompiler/core/inspection/domain/class_info_entity.dar
 import 'package:seclous_jdecompiler/core/inspection/domain/class_outline.dart';
 import 'package:seclous_jdecompiler/core/inspection/domain/entry_tree.dart';
 import 'package:seclous_jdecompiler/core/inspection/state/inspection_provider.dart';
+import 'package:seclous_jdecompiler/core/xref/domain/class_usage_entity.dart';
 import 'package:seclous_jdecompiler/l10n/generated/app_localizations.dart';
 import 'package:seclous_jdecompiler/presentation/archives/archives_route.dart';
 import 'package:seclous_jdecompiler/presentation/archives/widgets/archive_nav.dart';
@@ -37,12 +38,16 @@ final class ClassView extends ConsumerStatefulWidget {
   /// Opens a class of another archive (usages); classes of this archive open as tabs here.
   final OpenClassCallback? onOpenClass;
 
+  /// Opens a class of another archive with the usages of [MemberKey] (member links in the source).
+  final void Function(String sha256, String path, String entryName, MemberKey member)? onOpenMemberUsages;
+
   const ClassView({
     required this.route,
     required this.backLabel,
     required this.onBack,
     required this.onOpenPrefix,
     this.onOpenClass,
+    this.onOpenMemberUsages,
     super.key,
   });
 
@@ -56,10 +61,15 @@ final class _ClassViewState extends ConsumerState<ClassView> {
 
   late final List<ArchiveEntryEntity> _open = [?widget.route.entry];
   late ArchiveEntryEntity? _active = widget.route.entry;
-  var _tab = _ClassTab.outline;
+  late var _tab = widget.route.usagesOf == null ? _ClassTab.outline : _ClassTab.usages;
 
   /// Member whose usages the *Usages* tab shows (`null` = the class); reset when another class is shown.
-  UsageMember? _usageMember;
+  late UsageMember? _usageMember = _usageMemberOf(widget.route.usagesOf);
+
+  /// A member by key; the *Usages* tab matches it by name and descriptor.
+  static UsageMember? _usageMemberOf(MemberKey? key) => key == null
+      ? null
+      : (member: MemberEntity(accessFlags: 0, name: key.name, descriptor: key.descriptor), isMethod: key.isMethod);
 
   /// Entry name to open once the archive's entries are known ([ClassViewRoute.entryName]).
   late String? _pendingEntryName = widget.route.entry == null ? widget.route.entryName : null;
@@ -74,7 +84,9 @@ final class _ClassViewState extends ConsumerState<ClassView> {
         if (content == null || name == null) return;
         _pendingEntryName = null;
         final entry = content.entries.where((e) => e.name == name).firstOrNull;
-        if (entry != null) _openClass(entry);
+        if (entry == null) return;
+        _openClass(entry);
+        if (widget.route.usagesOf case final member?) _showUsages(_usageMemberOf(member)!);
       }, fireImmediately: true);
     }
   }
@@ -100,6 +112,20 @@ final class _ClassViewState extends ConsumerState<ClassView> {
     _usageMember = member;
     _tab = _ClassTab.usages;
   });
+
+  /// A member link in the source: its usages, in the owner's class view (a tab here, or another archive's).
+  void _showMemberUsages(MemberReferenceEntity m) {
+    final key = (name: m.name, descriptor: m.descriptor, isMethod: m.isMethod);
+    if (m.archiveSha256 != widget.route.sha256) {
+      widget.onOpenMemberUsages?.call(m.archiveSha256, m.archivePath, m.entryName, key);
+      return;
+    }
+    final content = ref.read(archiveContentProvider(m.archiveSha256)).value;
+    final entry = content?.entries.where((e) => e.name == m.entryName).firstOrNull;
+    if (entry == null) return;
+    _openClass(entry);
+    _showUsages(_usageMemberOf(key)!);
+  }
 
   void _close(ArchiveEntryEntity entry) => setState(() {
     final index = _open.indexOf(entry);
@@ -192,6 +218,7 @@ final class _ClassViewState extends ConsumerState<ClassView> {
                                     usageMember: _usageMember,
                                     onSelectUsageMember: (member) => setState(() => _usageMember = member),
                                     onOpenClass: _openOtherClass,
+                                    onOpenMemberUsages: _showMemberUsages,
                                   ),
                                 ),
                               ],
@@ -510,6 +537,7 @@ final class _ClassBody extends ConsumerWidget {
   final UsageMember? usageMember;
   final ValueChanged<UsageMember?> onSelectUsageMember;
   final OpenClassCallback onOpenClass;
+  final ValueChanged<MemberReferenceEntity> onOpenMemberUsages;
 
   const _ClassBody({
     required this.sha256,
@@ -518,6 +546,7 @@ final class _ClassBody extends ConsumerWidget {
     required this.usageMember,
     required this.onSelectUsageMember,
     required this.onOpenClass,
+    required this.onOpenMemberUsages,
     super.key,
   });
 
@@ -526,7 +555,12 @@ final class _ClassBody extends ConsumerWidget {
     final key = (sha256: sha256, entry: entry);
     switch (tab) {
       case _ClassTab.source:
-        return SourceView(sha256: sha256, entry: entry, onOpenClass: onOpenClass);
+        return SourceView(
+          sha256: sha256,
+          entry: entry,
+          onOpenClass: onOpenClass,
+          onOpenMemberUsages: onOpenMemberUsages,
+        );
       case _ClassTab.bytecode:
         return BytecodeView(sha256: sha256, entry: entry);
       case _ClassTab.usages:

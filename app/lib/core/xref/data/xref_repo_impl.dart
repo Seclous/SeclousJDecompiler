@@ -87,6 +87,23 @@ final class XrefRepoImpl implements XrefRepo {
       });
 
   @override
+  Future<List<MemberReferenceEntity>> memberReferences(String sha256, String entryName) => guardExceptions(() async {
+    final rows = await _service.memberReferences(sha256, entryName);
+    return [
+      for (final r in rows)
+        MemberReferenceEntity(
+          ownerClass: r.ownerClass,
+          kind: r.kind == MemberRefKindIn.field ? XrefMemberKind.field : XrefMemberKind.method,
+          name: r.name,
+          descriptor: r.descriptor,
+          archiveSha256: r.archiveSha256,
+          archivePath: r.archivePath,
+          entryName: r.entryName,
+        ),
+    ];
+  });
+
+  @override
   Future<bool> isIndexed(String sha256) => guardExceptions(() => _service.isIndexed(sha256));
 
   @override

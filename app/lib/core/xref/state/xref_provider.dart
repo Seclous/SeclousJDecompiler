@@ -173,6 +173,23 @@ final class SourceLinkTargetsNotifier extends AsyncNotifier<List<ClassDependency
 final sourceLinkTargetsProvider = AsyncNotifierProvider.autoDispose
     .family<SourceLinkTargetsNotifier, List<ClassDependencyEntity>, ClassEntryKey>(SourceLinkTargetsNotifier.new);
 
+/// ViewModel of the fields and methods a decompiled source can link to through its references (F5.3): those
+/// the top-level class [key] and its nested classes use, owned by classes of scanned archives.
+final class SourceMemberTargetsNotifier extends AsyncNotifier<List<MemberReferenceEntity>> {
+  final ClassEntryKey key;
+
+  SourceMemberTargetsNotifier(this.key);
+
+  @override
+  FutureOr<List<MemberReferenceEntity>> build() {
+    _watchIndex(ref);
+    return LoadMemberReferencesUseCase(ref.read(xrefRepoProvider)).call(key.sha256, key.entryName);
+  }
+}
+
+final sourceMemberTargetsProvider = AsyncNotifierProvider.autoDispose
+    .family<SourceMemberTargetsNotifier, List<MemberReferenceEntity>, ClassEntryKey>(SourceMemberTargetsNotifier.new);
+
 /// Whether an archive is in the index (the class view explains missing usages otherwise).
 final class ArchiveIndexedNotifier extends AsyncNotifier<bool> {
   final String sha256;

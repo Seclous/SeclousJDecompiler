@@ -927,7 +927,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sourceCopy => 'Copy source';
 
   @override
-  String get sourceLinksNeedIndex => 'Build the index on the overview to make type names clickable.';
+  String get sourceLinksNeedIndex => 'Build the index on the overview to make type and member names clickable.';
+
+  @override
+  String get sourceMemberMenuTitle => 'Show usages of';
 
   @override
   String get bytecodeByJavap => 'Disassembled with javap -c -p';

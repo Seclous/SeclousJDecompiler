@@ -27,13 +27,18 @@ final class ArchiveDetailRoute extends ArchivesRoute {
   const ArchiveDetailRoute({required super.sha256, required super.path});
 }
 
+/// A field or method of a class, by name and descriptor.
+typedef MemberKey = ({String name, String descriptor, bool isMethod});
+
 /// Class view of an archive (`mockups/d3-class-view.html`), with [entry] opened first — or the class entry
-/// named [entryName], looked up once the archive's entries are read (links from other archives, F6).
+/// named [entryName], looked up once the archive's entries are read (links from other archives, F6) — and,
+/// with [usagesOf], its *Usages* tab showing that member (member links in another archive's source, F5.3).
 final class ClassViewRoute extends ArchivesRoute {
   final ArchiveEntryEntity? entry;
   final String? entryName;
+  final MemberKey? usagesOf;
 
-  const ClassViewRoute({required super.sha256, required super.path, this.entry, this.entryName});
+  const ClassViewRoute({required super.sha256, required super.path, this.entry, this.entryName, this.usagesOf});
 }
 
 /// Hex/text view of one entry (F3.3).

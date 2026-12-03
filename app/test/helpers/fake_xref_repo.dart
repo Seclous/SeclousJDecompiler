@@ -30,6 +30,9 @@ final class FakeXrefRepo implements XrefRepo {
   /// What `uses` returns.
   List<ClassDependencyEntity> classDependencies = dependencies;
 
+  /// What `memberReferences` returns.
+  List<MemberReferenceEntity> memberReferenceList = const [];
+
   final calls = <String>[];
 
   FakeXrefRepo({XrefSummaryEntity? summary, DependencyGraph? graph, Set<String>? indexedArchives})
@@ -183,6 +186,13 @@ final class FakeXrefRepo implements XrefRepo {
     calls.add('uses $sha256 $entryName${withNested ? ' +nested' : ''}');
     _maybeFail();
     return classDependencies;
+  }
+
+  @override
+  Future<List<MemberReferenceEntity>> memberReferences(String sha256, String entryName) async {
+    calls.add('memberReferences $sha256 $entryName');
+    _maybeFail();
+    return memberReferenceList;
   }
 
   @override

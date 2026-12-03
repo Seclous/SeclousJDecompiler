@@ -54,3 +54,11 @@ final class LoadUnresolvedClassesUseCase {
 
   Future<List<UnresolvedClassEntity>> call({String? sha256}) => _repo.loadUnresolved(sha256: sha256);
 }
+
+final class LoadMemberReferencesUseCase {
+  final XrefRepo _repo;
+  const LoadMemberReferencesUseCase(this._repo);
+
+  Future<List<MemberReferenceEntity>> call(String sha256, String entryName) =>
+      _repo.memberReferences(sha256, entryName);
+}
