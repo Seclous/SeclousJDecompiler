@@ -94,3 +94,50 @@ final class ClassDependencyEntity {
   /// `com.acme.Foo`.
   String get name => JavaDescriptors.className(className);
 }
+
+/// A field or method of a class in a scanned archive: what a member name in a source links to (F5.3).
+final class MemberReferenceEntity {
+  /// Internal name of the owner (the class the reference was compiled against, or the declaring class).
+  final String ownerClass;
+  final XrefMemberKind kind;
+  final String name;
+  final String descriptor;
+  final String archiveSha256;
+  final String archivePath;
+
+  /// Class entry of [ownerClass].
+  final String entryName;
+
+  const MemberReferenceEntity({
+    required this.ownerClass,
+    required this.kind,
+    required this.name,
+    required this.descriptor,
+    required this.archiveSha256,
+    required this.archivePath,
+    required this.entryName,
+  });
+
+  bool get isMethod => kind == XrefMemberKind.method;
+
+  @override
+  bool operator ==(Object other) =>
+      other is MemberReferenceEntity &&
+      other.ownerClass == ownerClass &&
+      other.kind == kind &&
+      other.name == name &&
+      other.descriptor == descriptor &&
+      other.archiveSha256 == archiveSha256;
+
+  @override
+  int get hashCode => Object.hash(ownerClass, kind, name, descriptor, archiveSha256);
+
+  /// `Money.plus(Money)` / `Invoice.lines`: owner's simple name, member, erased simple parameter types.
+  String get label {
+    final owner = ownerClass.substring(ownerClass.lastIndexOf('/') + 1).replaceAll(r'$', '.');
+    if (!isMethod) return '$owner.$name';
+    final types = JavaDescriptors.methodTypes(descriptor)?.parameters ?? const [];
+    final simple = [for (final t in types) t.substring(t.lastIndexOf('.') + 1).replaceAll(r'$', '.')];
+    return '$owner.$name(${simple.join(', ')})';
+  }
+}

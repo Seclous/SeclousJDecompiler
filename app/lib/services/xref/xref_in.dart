@@ -1,3 +1,5 @@
+import 'package:seclous_jdecompiler/services/classfile/class_file_in.dart';
+
 import 'package:seclous_jdecompiler/services/workspace/finding_kind_in.dart';
 
 /// An archive location in the plan of an index run: a file on disk (root, [filePath]) or entry
@@ -202,4 +204,26 @@ final class UnresolvedClassIn {
   final int archiveCount;
 
   const UnresolvedClassIn({required this.className, required this.refCount, required this.archiveCount});
+}
+
+/// A field or method a class references, with an archive defining its owner.
+final class MemberReferenceIn {
+  /// Internal name of the owner the reference was compiled against.
+  final String ownerClass;
+  final MemberRefKindIn kind;
+  final String name;
+  final String descriptor;
+  final String archiveSha256;
+  final String archivePath;
+  final String entryName;
+
+  const MemberReferenceIn({
+    required this.ownerClass,
+    required this.kind,
+    required this.name,
+    required this.descriptor,
+    required this.archiveSha256,
+    required this.archivePath,
+    required this.entryName,
+  });
 }

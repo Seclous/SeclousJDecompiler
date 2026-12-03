@@ -94,6 +94,17 @@ final class DecompilerUnavailable extends AppException {
   const DecompilerUnavailable({super.cause, super.stackTrace});
 }
 
+/// The bytecode view needs `javap`, which only a JDK has (F5.2).
+final class DisassemblerUnavailable extends AppException {
+  const DisassemblerUnavailable({super.cause, super.stackTrace});
+}
+
+/// `javap` failed or timed out for a class.
+final class DisassemblerFailed extends AppException {
+  const DisassemblerFailed({required this.className, super.cause, super.stackTrace});
+  final String className;
+}
+
 /// The workspace is opened by another instance.
 final class WorkspaceLocked extends AppException {
   const WorkspaceLocked({required this.workspacePath, super.cause, super.stackTrace});

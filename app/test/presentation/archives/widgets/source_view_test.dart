@@ -10,13 +10,16 @@ import 'package:seclous_jdecompiler/core/common/errors/app_exception.dart';
 import 'package:seclous_jdecompiler/core/decompilation/domain/decompiled_source_entity.dart';
 import 'package:seclous_jdecompiler/core/inspection/domain/archive_content_entity.dart';
 import 'package:seclous_jdecompiler/core/settings/state/settings_provider.dart';
+import 'package:seclous_jdecompiler/core/xref/domain/class_usage_entity.dart';
 import 'package:seclous_jdecompiler/presentation/archives/widgets/source_view.dart';
+import 'package:seclous_jdecompiler/presentation/archives/widgets/usages_view.dart';
 import 'package:seclous_jdecompiler/presentation/common/errors/app_error_view.dart';
 import 'package:seclous_jdecompiler/presentation/common/l10n/app_localizations_delegates.dart';
 import 'package:seclous_jdecompiler/presentation/common/pickers/path_picker.dart';
 
 import '../../../helpers/fake_decompilation_repo.dart';
 import '../../../helpers/fake_path_picker.dart';
+import '../../../helpers/fake_xref_repo.dart';
 import '../../../helpers/overlay_semantics.dart';
 import '../../../helpers/pump_app.dart';
 
@@ -35,12 +38,15 @@ void main() {
     ThemeMode themeMode = ThemeMode.light,
     Locale locale = const Locale('en'),
     bool settle = true,
+    OpenClassCallback? onOpenClass,
+    ValueChanged<MemberReferenceEntity>? onOpenMemberUsages,
+    FakeXrefRepo? xref,
   }) async {
     final widget = Scaffold(
-      body: SourceView(sha256: 'abc', entry: entry),
+      body: SourceView(sha256: 'abc', entry: entry, onOpenClass: onOpenClass, onOpenMemberUsages: onOpenMemberUsages),
     );
     final overrides = [
-      ...await defaultTestOverrides(const {}, null, repo),
+      ...await defaultTestOverrides(const {}, null, repo, xref),
       pathPickerProvider.overrideWithValue(picker ?? FakePathPicker()),
     ];
     if (settle) {
@@ -199,5 +205,117 @@ void main() {
     await pump(tester);
     expect(find.byKey(const Key('source.needsJava')), findsNothing);
     expect(find.byType(AppErrorView), findsOneWidget);
+  });
+
+  group('code viewer (F5)', () {
+    /// The text spans of the source (one per highlighted piece).
+    List<TextSpan> spans(WidgetTester tester) {
+      final root = tester.widget<Text>(find.byKey(const Key('source.text'))).textSpan! as TextSpan;
+      return [for (final s in root.children!) s as TextSpan];
+    }
+
+    TextSpan spanOf(WidgetTester tester, String text) => spans(tester).firstWhere((s) => s.text == text);
+
+    DecompiledSourceEntity sourceOf(String text) => DecompiledSourceEntity(
+      entryName: _entry.name,
+      engine: DecompilerEngine.vineflower,
+      source: text,
+      decompiledAt: DateTime.utc(2026, 12, 3),
+    );
+
+    for (final themeMode in [ThemeMode.light, ThemeMode.dark]) {
+      testWidgets('keywords, types, strings, numbers and comments are colored (${themeMode.name})', (tester) async {
+        repo.source = sourceOf('// c\npublic class Invoice { String s = "x"; int n = 42; @Deprecated void m() {} }');
+        await pump(tester, themeMode: themeMode);
+        final code = Theme.of(tester.element(find.byKey(const Key('source.text')))).extension<CodeTheme>()!;
+        expect(spanOf(tester, '// c').style!.color, code.comment);
+        expect(spanOf(tester, 'public').style!.color, code.keyword);
+        expect(spanOf(tester, 'Invoice').style!.color, code.typeName);
+        expect(spanOf(tester, '"x"').style!.color, code.string);
+        expect(spanOf(tester, '42').style!.color, code.number);
+        expect(spanOf(tester, '@Deprecated').style!.color, code.annotation);
+        expect(spanOf(tester, ' s = ').style?.color, isNull);
+        // Line numbers in the gutter, one per line.
+        expect(find.text('1\n2'), findsOneWidget);
+      });
+    }
+
+    testWidgets('type names the index resolves open their class; others stay plain', (tester) async {
+      repo.source = sourceOf(
+        'package com.acme;\n\nimport com.acme.core.Entity;\n\npublic class Invoice extends Entity {\n'
+        '    Strings missing;\n}\n',
+      );
+      final opened = <(String, String, String)>[];
+      final xref = FakeXrefRepo(indexedArchives: {'abc'});
+      await pump(tester, xref: xref, onOpenClass: (sha256, path, entry) => opened.add((sha256, path, entry)));
+
+      final links = spans(tester).where((s) => s.recognizer != null && s.style?.decorationStyle == null).toList();
+      // `Entity` in the import and in `extends`; `Strings` is not imported (another package).
+      expect(links.map((s) => s.text), ['Entity', 'Entity']);
+      expect(links.first.style!.decoration, TextDecoration.underline);
+      (links.last.recognizer! as TapGestureRecognizer).onTapUp!(TapUpDetails(kind: PointerDeviceKind.mouse));
+      expect(opened, [('core', '/data/app.ear!/lib/core.jar', 'com/acme/core/Entity.class')]);
+      expect(xref.calls, contains('uses abc com/acme/Invoice.class +nested'));
+      expect(find.byKey(const Key('source.linksNeedIndex')), findsNothing);
+    });
+
+    testWidgets('without the index the header says how to get type links', (tester) async {
+      await pump(tester, onOpenClass: (_, _, _) {});
+      expect(find.byKey(const Key('source.linksNeedIndex')), findsOneWidget);
+      expect(spans(tester).where((s) => s.recognizer != null), isEmpty);
+      await tester.expectOverlayPortalsOwnSemanticsNodes();
+    });
+
+    testWidgets('without an open callback nothing is linked and no hint is shown', (tester) async {
+      repo.source = sourceOf('package com.acme;\nimport com.acme.core.Entity;\nclass Invoice extends Entity {}');
+      await pump(tester, xref: FakeXrefRepo(indexedArchives: {'abc'}));
+      expect(find.byKey(const Key('source.linksNeedIndex')), findsNothing);
+      expect(spans(tester).where((s) => s.recognizer != null), isEmpty);
+    });
+
+    MemberReferenceEntity plus(String owner, String sha) => MemberReferenceEntity(
+      ownerClass: owner,
+      kind: XrefMemberKind.method,
+      name: 'plus',
+      descriptor: '(I)I',
+      archiveSha256: sha,
+      archivePath: '/data/$sha.jar',
+      entryName: '$owner.class',
+    );
+
+    testWidgets('a referenced method opens its usages; member links keep their color, dotted underline', (
+      tester,
+    ) async {
+      repo.source = sourceOf('package com.acme;\nclass Invoice {\n  int total(Money a) { return a.plus(1); }\n}');
+      final opened = <MemberReferenceEntity>[];
+      final xref = FakeXrefRepo(indexedArchives: {'abc'})..memberReferenceList = [plus('com/acme/Money', 'model')];
+      await pump(tester, xref: xref, onOpenMemberUsages: opened.add);
+
+      final link = spans(tester).singleWhere((s) => s.text == 'plus');
+      expect(link.style!.decorationStyle, TextDecorationStyle.dotted);
+      expect(link.style!.color, isNull);
+      (link.recognizer! as TapGestureRecognizer).onTapUp!(TapUpDetails(kind: PointerDeviceKind.mouse));
+      expect(opened.single.ownerClass, 'com/acme/Money');
+      expect(xref.calls, contains('memberReferences abc com/acme/Invoice.class'));
+    });
+
+    testWidgets('a name with several candidates offers a menu', (tester) async {
+      repo.source = sourceOf('package com.acme;\nclass Invoice {\n  void m(X x) { x.plus(1); }\n}');
+      final opened = <MemberReferenceEntity>[];
+      final xref = FakeXrefRepo(indexedArchives: {'abc'})
+        ..memberReferenceList = [plus('com/acme/Money', 'model'), plus('com/acme/Rate', 'model')];
+      await pump(tester, xref: xref, onOpenMemberUsages: opened.add);
+
+      final link = spans(tester).singleWhere((s) => s.text == 'plus');
+      (link.recognizer! as TapGestureRecognizer).onTapUp!(
+        TapUpDetails(kind: PointerDeviceKind.mouse, globalPosition: const Offset(200, 100)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Show usages of'), findsOneWidget);
+      expect(find.text('Money.plus(int)'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('source.memberMenu.1')));
+      await tester.pumpAndSettle();
+      expect(opened.single.ownerClass, 'com/acme/Rate');
+    });
   });
 }

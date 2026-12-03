@@ -352,9 +352,61 @@ final class XrefService {
     ];
   }
 
+  /// Fields and methods the class [entryName] of archive [sha256] and its nested classes reference whose owner
+  /// a scanned archive defines (the archive itself first), distinct, by owner and name. References to the
+  /// class's own members are not indexed (F6.1), so they are not here.
+  Future<List<MemberReferenceIn>> memberReferences(String sha256, String entryName) async {
+    final (:database, path: _) = _open();
+    final rows = await database
+        .customSelect(
+          '''
+          SELECT o.name AS owner, u.kind, mn.name AS name, md.name AS descriptor,
+            d.archive_sha256 AS def_sha256, d.entry_name AS def_entry, ${_pathOf('d.archive_sha256')} AS def_path
+          FROM (
+            SELECT DISTINCT r.owner_id, r.kind, r.name_id, r.descriptor_id,
+              (SELECT x.id FROM xref_classes x WHERE x.name_id = r.owner_id
+                 AND x.archive_sha256 IN (SELECT sha256 FROM archives)
+               ORDER BY x.archive_sha256 = ?1 DESC, x.id LIMIT 1) AS def_id
+            FROM xref_classes c
+            JOIN xref_refs r ON r.class_id = c.id
+            WHERE c.archive_sha256 = ?1
+              AND (c.entry_name = ?2 OR substr(c.entry_name, 1, length(?3)) = ?3)
+              AND r.kind IN (?4, ?5)
+          ) u
+          JOIN xref_classes d ON d.id = u.def_id
+          JOIN xref_names o ON o.id = u.owner_id
+          JOIN xref_names mn ON mn.id = u.name_id
+          JOIN xref_names md ON md.id = u.descriptor_id
+          ORDER BY o.name, mn.name, md.name
+        ''',
+          variables: [
+            Variable.withString(sha256),
+            Variable.withString(entryName),
+            Variable.withString('${entryName.replaceAll(RegExp(r'\.class$'), '')}\$'),
+            Variable.withInt(kindField),
+            Variable.withInt(kindMethod),
+          ],
+        )
+        .get();
+    return [
+      for (final row in rows)
+        if (row.readNullable<String>('def_path') case final path?)
+          MemberReferenceIn(
+            ownerClass: row.read<String>('owner'),
+            kind: row.read<int>('kind') == kindField ? MemberRefKindIn.field : MemberRefKindIn.method,
+            name: row.read<String>('name'),
+            descriptor: row.read<String>('descriptor'),
+            archiveSha256: row.read<String>('def_sha256'),
+            archivePath: path,
+            entryName: row.read<String>('def_entry'),
+          ),
+    ];
+  }
+
   /// Classes the class [entryName] of archive [sha256] references, by name, with an archive defining
-  /// each (the archive itself if it does).
-  Future<List<ClassDependencyIn>> uses(String sha256, String entryName) async {
+  /// each (the archive itself if it does). [withNested] adds the references of its nested classes
+  /// (`A$B.class` for `A.class`), as shown together in one decompiled source.
+  Future<List<ClassDependencyIn>> uses(String sha256, String entryName, {bool withNested = false}) async {
     final (:database, path: _) = _open();
     final rows = await database
         .customSelect(
@@ -369,13 +421,19 @@ final class XrefService {
             FROM xref_classes c
             JOIN xref_refs r ON r.class_id = c.id
             JOIN xref_names n ON n.id = r.owner_id
-            WHERE c.archive_sha256 = ?1 AND c.entry_name = ?2
+            WHERE c.archive_sha256 = ?1
+              AND (c.entry_name = ?2 OR (?3 AND substr(c.entry_name, 1, length(?4)) = ?4))
             GROUP BY r.owner_id
           ) u
           LEFT JOIN xref_classes d ON d.id = u.def_id
           ORDER BY u.name
         ''',
-          variables: [Variable.withString(sha256), Variable.withString(entryName)],
+          variables: [
+            Variable.withString(sha256),
+            Variable.withString(entryName),
+            Variable.withBool(withNested),
+            Variable.withString('${entryName.replaceAll(RegExp(r'\.class$'), '')}\$'),
+          ],
         )
         .get();
     return [

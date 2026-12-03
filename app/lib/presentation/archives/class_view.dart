@@ -2,14 +2,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:seclous_jdecompiler/config/constants.dart';
 import 'package:seclous_jdecompiler/config/theme.dart';
+import 'package:seclous_jdecompiler/core/bytecode/state/bytecode_provider.dart';
 import 'package:seclous_jdecompiler/core/inspection/domain/archive_content_entity.dart';
 import 'package:seclous_jdecompiler/core/inspection/domain/class_info_entity.dart';
 import 'package:seclous_jdecompiler/core/inspection/domain/class_outline.dart';
 import 'package:seclous_jdecompiler/core/inspection/domain/entry_tree.dart';
 import 'package:seclous_jdecompiler/core/inspection/state/inspection_provider.dart';
+import 'package:seclous_jdecompiler/core/xref/domain/class_usage_entity.dart';
 import 'package:seclous_jdecompiler/l10n/generated/app_localizations.dart';
 import 'package:seclous_jdecompiler/presentation/archives/archives_route.dart';
 import 'package:seclous_jdecompiler/presentation/archives/widgets/archive_nav.dart';
+import 'package:seclous_jdecompiler/presentation/archives/widgets/bytecode_view.dart';
 import 'package:seclous_jdecompiler/presentation/archives/widgets/entry_tree_view.dart';
 import 'package:seclous_jdecompiler/presentation/archives/widgets/source_view.dart';
 import 'package:seclous_jdecompiler/presentation/archives/widgets/usages_view.dart';
@@ -21,11 +24,11 @@ import 'package:seclous_jdecompiler/presentation/common/widgets/hex_view.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/popup_owner.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/resizable_pane.dart';
 
-enum _ClassTab { outline, source, usages, hex }
+enum _ClassTab { outline, source, bytecode, usages, hex }
 
 /// Class view inside the Archives tab (`mockups/d3-class-view.html`, F3.2): the archive's classes as
-/// a package tree, opened classes as tabs (outline · source (F4) · usages (F6) · hex; bytecode comes with
-/// the code viewer), and a side panel with class info and members (a member opens its usages).
+/// a package tree, opened classes as tabs (outline · source (F4/F5) · bytecode (F5.2, only with a JDK) · usages (F6)
+/// · hex), and a side panel with class info and members (a member opens its usages).
 final class ClassView extends ConsumerStatefulWidget {
   final ClassViewRoute route;
   final String backLabel;
@@ -35,12 +38,16 @@ final class ClassView extends ConsumerStatefulWidget {
   /// Opens a class of another archive (usages); classes of this archive open as tabs here.
   final OpenClassCallback? onOpenClass;
 
+  /// Opens a class of another archive with the usages of [MemberKey] (member links in the source).
+  final void Function(String sha256, String path, String entryName, MemberKey member)? onOpenMemberUsages;
+
   const ClassView({
     required this.route,
     required this.backLabel,
     required this.onBack,
     required this.onOpenPrefix,
     this.onOpenClass,
+    this.onOpenMemberUsages,
     super.key,
   });
 
@@ -54,10 +61,15 @@ final class _ClassViewState extends ConsumerState<ClassView> {
 
   late final List<ArchiveEntryEntity> _open = [?widget.route.entry];
   late ArchiveEntryEntity? _active = widget.route.entry;
-  var _tab = _ClassTab.outline;
+  late var _tab = widget.route.usagesOf == null ? _ClassTab.outline : _ClassTab.usages;
 
   /// Member whose usages the *Usages* tab shows (`null` = the class); reset when another class is shown.
-  UsageMember? _usageMember;
+  late UsageMember? _usageMember = _usageMemberOf(widget.route.usagesOf);
+
+  /// A member by key; the *Usages* tab matches it by name and descriptor.
+  static UsageMember? _usageMemberOf(MemberKey? key) => key == null
+      ? null
+      : (member: MemberEntity(accessFlags: 0, name: key.name, descriptor: key.descriptor), isMethod: key.isMethod);
 
   /// Entry name to open once the archive's entries are known ([ClassViewRoute.entryName]).
   late String? _pendingEntryName = widget.route.entry == null ? widget.route.entryName : null;
@@ -72,7 +84,9 @@ final class _ClassViewState extends ConsumerState<ClassView> {
         if (content == null || name == null) return;
         _pendingEntryName = null;
         final entry = content.entries.where((e) => e.name == name).firstOrNull;
-        if (entry != null) _openClass(entry);
+        if (entry == null) return;
+        _openClass(entry);
+        if (widget.route.usagesOf case final member?) _showUsages(_usageMemberOf(member)!);
       }, fireImmediately: true);
     }
   }
@@ -99,6 +113,20 @@ final class _ClassViewState extends ConsumerState<ClassView> {
     _tab = _ClassTab.usages;
   });
 
+  /// A member link in the source: its usages, in the owner's class view (a tab here, or another archive's).
+  void _showMemberUsages(MemberReferenceEntity m) {
+    final key = (name: m.name, descriptor: m.descriptor, isMethod: m.isMethod);
+    if (m.archiveSha256 != widget.route.sha256) {
+      widget.onOpenMemberUsages?.call(m.archiveSha256, m.archivePath, m.entryName, key);
+      return;
+    }
+    final content = ref.read(archiveContentProvider(m.archiveSha256)).value;
+    final entry = content?.entries.where((e) => e.name == m.entryName).firstOrNull;
+    if (entry == null) return;
+    _openClass(entry);
+    _showUsages(_usageMemberOf(key)!);
+  }
+
   void _close(ArchiveEntryEntity entry) => setState(() {
     final index = _open.indexOf(entry);
     _open.removeAt(index);
@@ -116,6 +144,9 @@ final class _ClassViewState extends ConsumerState<ClassView> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final sha256 = widget.route.sha256;
+    final bytecode = ref.watch(bytecodeAvailableProvider);
+    // The bytecode tab disappears when the Java setting no longer points to a JDK.
+    final tab = _tab == _ClassTab.bytecode && !bytecode ? _ClassTab.outline : _tab;
     final contentState = ref.watch(archiveContentProvider(sha256));
     final active = _active;
     final path = active == null ? widget.route.path : '${widget.route.path}!/${active.name}';
@@ -172,17 +203,22 @@ final class _ClassViewState extends ConsumerState<ClassView> {
                                   onClose: _close,
                                   onCloseMany: _closeMany,
                                 ),
-                                _SubTabs(tab: _tab, onSelect: (tab) => setState(() => _tab = tab)),
+                                _SubTabs(
+                                  tab: tab,
+                                  showBytecode: bytecode,
+                                  onSelect: (tab) => setState(() => _tab = tab),
+                                ),
                                 const Divider(height: 1),
                                 Expanded(
                                   child: _ClassBody(
-                                    key: ValueKey((active, _tab)),
+                                    key: ValueKey((active, tab)),
                                     sha256: sha256,
                                     entry: active,
-                                    tab: _tab,
+                                    tab: tab,
                                     usageMember: _usageMember,
                                     onSelectUsageMember: (member) => setState(() => _usageMember = member),
                                     onOpenClass: _openOtherClass,
+                                    onOpenMemberUsages: _showMemberUsages,
                                   ),
                                 ),
                               ],
@@ -459,36 +495,35 @@ final class _ContextMenuState extends State<_ContextMenu> {
 
 final class _SubTabs extends StatelessWidget {
   final _ClassTab tab;
+
+  /// The configured Java has `javap` (F5.2); otherwise the bytecode tab is hidden.
+  final bool showBytecode;
   final ValueChanged<_ClassTab> onSelect;
 
-  const _SubTabs({required this.tab, required this.onSelect});
+  const _SubTabs({required this.tab, required this.showBytecode, required this.onSelect});
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    Widget chip(String label, {_ClassTab? value, String? unavailable}) {
-      final selected = value != null && value == tab;
-      final button = ChoiceChip(
-        key: Key('classView.sub.${value?.name ?? label}'),
-        label: Text(label),
-        selected: selected,
-        showCheckmark: false,
-        visualDensity: VisualDensity.compact,
-        onSelected: value == null ? null : (_) => onSelect(value),
-      );
-      return unavailable == null ? button : AppTooltip(message: unavailable, child: button);
-    }
+    Widget chip(String label, _ClassTab value) => ChoiceChip(
+      key: Key('classView.sub.${value.name}'),
+      label: Text(label),
+      selected: value == tab,
+      showCheckmark: false,
+      visualDensity: VisualDensity.compact,
+      onSelected: (_) => onSelect(value),
+    );
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: Spacing.m, vertical: Spacing.s),
       child: Wrap(
         spacing: Spacing.s,
         children: [
-          chip(l10n.classViewOutline, value: _ClassTab.outline),
-          chip(l10n.classViewSource, value: _ClassTab.source),
-          chip(l10n.classViewBytecode, unavailable: l10n.classViewNeedsDecompiler),
-          chip(l10n.classViewUsages, value: _ClassTab.usages),
-          chip(l10n.classViewHex, value: _ClassTab.hex),
+          chip(l10n.classViewOutline, _ClassTab.outline),
+          chip(l10n.classViewSource, _ClassTab.source),
+          if (showBytecode) chip(l10n.classViewBytecode, _ClassTab.bytecode),
+          chip(l10n.classViewUsages, _ClassTab.usages),
+          chip(l10n.classViewHex, _ClassTab.hex),
         ],
       ),
     );
@@ -502,6 +537,7 @@ final class _ClassBody extends ConsumerWidget {
   final UsageMember? usageMember;
   final ValueChanged<UsageMember?> onSelectUsageMember;
   final OpenClassCallback onOpenClass;
+  final ValueChanged<MemberReferenceEntity> onOpenMemberUsages;
 
   const _ClassBody({
     required this.sha256,
@@ -510,6 +546,7 @@ final class _ClassBody extends ConsumerWidget {
     required this.usageMember,
     required this.onSelectUsageMember,
     required this.onOpenClass,
+    required this.onOpenMemberUsages,
     super.key,
   });
 
@@ -518,7 +555,14 @@ final class _ClassBody extends ConsumerWidget {
     final key = (sha256: sha256, entry: entry);
     switch (tab) {
       case _ClassTab.source:
-        return SourceView(sha256: sha256, entry: entry);
+        return SourceView(
+          sha256: sha256,
+          entry: entry,
+          onOpenClass: onOpenClass,
+          onOpenMemberUsages: onOpenMemberUsages,
+        );
+      case _ClassTab.bytecode:
+        return BytecodeView(sha256: sha256, entry: entry);
       case _ClassTab.usages:
         return UsagesView(
           sha256: sha256,

@@ -30,7 +30,8 @@ final class LoadClassDependenciesUseCase {
   final XrefRepo _repo;
   const LoadClassDependenciesUseCase(this._repo);
 
-  Future<List<ClassDependencyEntity>> call(String sha256, String entryName) => _repo.uses(sha256, entryName);
+  Future<List<ClassDependencyEntity>> call(String sha256, String entryName, {bool withNested = false}) =>
+      _repo.uses(sha256, entryName, withNested: withNested);
 }
 
 final class IsArchiveIndexedUseCase {
@@ -52,4 +53,12 @@ final class LoadUnresolvedClassesUseCase {
   const LoadUnresolvedClassesUseCase(this._repo);
 
   Future<List<UnresolvedClassEntity>> call({String? sha256}) => _repo.loadUnresolved(sha256: sha256);
+}
+
+final class LoadMemberReferencesUseCase {
+  final XrefRepo _repo;
+  const LoadMemberReferencesUseCase(this._repo);
+
+  Future<List<MemberReferenceEntity>> call(String sha256, String entryName) =>
+      _repo.memberReferences(sha256, entryName);
 }

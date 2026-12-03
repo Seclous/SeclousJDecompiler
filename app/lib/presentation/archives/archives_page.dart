@@ -74,6 +74,8 @@ final class ArchivesPage extends ConsumerWidget {
         // Classes of the same archive open as tabs inside the view itself.
         onOpenClass: (sha256, path, entryName) =>
             push(ClassViewRoute(sha256: sha256, path: path, entryName: entryName)),
+        onOpenMemberUsages: (sha256, path, entryName, member) =>
+            push(ClassViewRoute(sha256: sha256, path: path, entryName: entryName, usagesOf: member)),
       ),
       EntryRoute() => EntryView(
         key: ValueKey(route),

@@ -544,6 +544,15 @@ class AppLocalizationsDe extends AppLocalizations {
       'Der Decompiler konnte nicht gestartet werden. Prüfen Sie die Java-Einstellung.';
 
   @override
+  String get errorDisassemblerUnavailable =>
+      'Die Bytecode-Ansicht braucht ein JDK (javap). Wählen Sie in den Einstellungen ein JDK.';
+
+  @override
+  String errorDisassemblerFailed(String className) {
+    return 'javap konnte $className nicht disassemblieren.';
+  }
+
+  @override
   String errorWorkspaceLocked(String path) {
     return 'Der Arbeitsbereich $path ist bereits in einem anderen Fenster geöffnet.';
   }
@@ -900,9 +909,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get classViewHex => 'Hex';
 
   @override
-  String get classViewNeedsDecompiler => 'Kommt mit dem Code-Viewer.';
-
-  @override
   String get sourceByVineflower => 'Mit Vineflower dekompiliert';
 
   @override
@@ -928,6 +934,22 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get sourceCopy => 'Quelltext kopieren';
+
+  @override
+  String get sourceLinksNeedIndex =>
+      'Erstellen Sie den Index in der Übersicht, damit Typ- und Membernamen anklickbar werden.';
+
+  @override
+  String get sourceMemberMenuTitle => 'Verwendungen anzeigen von';
+
+  @override
+  String get bytecodeByJavap => 'Disassembliert mit javap -c -p';
+
+  @override
+  String get bytecodeCopy => 'Bytecode kopieren';
+
+  @override
+  String get bytecodeRunning => 'javap läuft…';
 
   @override
   String get sourceDetails => 'Details';

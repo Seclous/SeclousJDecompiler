@@ -1,20 +1,68 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:seclous_jdecompiler/config/constants.dart';
 
-/// Theme-dependent styles for code, bytecode, hashes and archive paths.
-/// Access via `Theme.of(context).extension<CodeTheme>()!`.
+/// Theme-dependent styles for code, bytecode, hashes and archive paths, plus the syntax colors of the code
+/// viewer (F5.1; each ≥ 4.5:1 on the surface). Access via `Theme.of(context).extension<CodeTheme>()!`.
 @immutable
 final class CodeTheme extends ThemeExtension<CodeTheme> {
   final TextStyle textStyle;
+  final Color keyword;
 
-  const CodeTheme({required this.textStyle});
+  /// Type names (`type` would override `ThemeExtension.type`).
+  final Color typeName;
+  final Color string;
+  final Color number;
+  final Color comment;
+  final Color annotation;
+
+  /// Line numbers in the gutter.
+  final Color lineNumber;
+
+  const CodeTheme({
+    required this.textStyle,
+    required this.keyword,
+    required this.typeName,
+    required this.string,
+    required this.number,
+    required this.comment,
+    required this.annotation,
+    required this.lineNumber,
+  });
 
   @override
-  CodeTheme copyWith({TextStyle? textStyle}) => CodeTheme(textStyle: textStyle ?? this.textStyle);
+  CodeTheme copyWith({
+    TextStyle? textStyle,
+    Color? keyword,
+    Color? typeName,
+    Color? string,
+    Color? number,
+    Color? comment,
+    Color? annotation,
+    Color? lineNumber,
+  }) => CodeTheme(
+    textStyle: textStyle ?? this.textStyle,
+    keyword: keyword ?? this.keyword,
+    typeName: typeName ?? this.typeName,
+    string: string ?? this.string,
+    number: number ?? this.number,
+    comment: comment ?? this.comment,
+    annotation: annotation ?? this.annotation,
+    lineNumber: lineNumber ?? this.lineNumber,
+  );
 
   @override
-  CodeTheme lerp(CodeTheme? other, double t) =>
-      other == null ? this : CodeTheme(textStyle: TextStyle.lerp(textStyle, other.textStyle, t)!);
+  CodeTheme lerp(CodeTheme? other, double t) => other == null
+      ? this
+      : CodeTheme(
+          textStyle: TextStyle.lerp(textStyle, other.textStyle, t)!,
+          keyword: Color.lerp(keyword, other.keyword, t)!,
+          typeName: Color.lerp(typeName, other.typeName, t)!,
+          string: Color.lerp(string, other.string, t)!,
+          number: Color.lerp(number, other.number, t)!,
+          comment: Color.lerp(comment, other.comment, t)!,
+          annotation: Color.lerp(annotation, other.annotation, t)!,
+          lineNumber: Color.lerp(lineNumber, other.lineNumber, t)!,
+        );
 }
 
 /// Semantic status colors (always paired with an icon or text) and the chart mark color.
@@ -163,7 +211,15 @@ final class AppTheme {
   }
 
   CodeTheme _buildCodeTheme() {
+    final light = _brightness == Brightness.light;
     return CodeTheme(
+      keyword: light ? AppColors.codeKeywordLight : AppColors.codeKeywordDark,
+      typeName: light ? AppColors.codeTypeLight : AppColors.codeTypeDark,
+      string: light ? AppColors.codeStringLight : AppColors.codeStringDark,
+      number: light ? AppColors.codeNumberLight : AppColors.codeNumberDark,
+      comment: light ? AppColors.codeCommentLight : AppColors.codeCommentDark,
+      annotation: light ? AppColors.codeAnnotationLight : AppColors.codeAnnotationDark,
+      lineNumber: _textSecondary,
       textStyle: TextStyle(
         fontFamily: Styling.codeFontFamily,
         fontFamilyFallback: Styling.codeFontFallback,

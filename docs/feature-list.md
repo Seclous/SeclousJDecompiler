@@ -25,7 +25,7 @@
 ### F3 Inspect · done · no Java
 - F3.1 Archive details: size, entry count, SHA-256, `MANIFEST.MF`, `pom.properties` (GAV), multi-release versions, nesting path.
 - F3.2 Class details: major/minor version → Java version, access flags, super class, interfaces, fields and methods.
-- F3.3 Raw/hex view of any entry; text view of text entries. *(Done: Archives tab with archive detail, class view (outline · source · hex; bytecode with F5) and entry view; entries over 16 MiB are cut off.)*
+- F3.3 Raw/hex view of any entry; text view of text entries. *(Done: Archives tab with archive detail, class view (outline · source · bytecode · usages · hex) and entry view; entries over 16 MiB are cut off.)*
 
 ### F4 Decompile · done · Java ≥ 17
 - F4.1 Detect Java (configured path → `JAVA_HOME` → `PATH`); if it's missing or < 17, ask for a Java home directory and persist it.
@@ -35,10 +35,10 @@
 - F4.5 Per-class timeout (30 s) → CFR fallback → placeholder with the error as a finding.
 - F4.6 Long-lived JVM bridge process (Vineflower + CFR + ASM).
 
-### F5 Code viewer · planned
-- F5.1 Read-only Java source with syntax highlighting (light/dark).
-- F5.2 Bytecode view via `javap -c -p` if the configured Java has `javap`; hidden otherwise.
-- F5.3 Clickable type references that navigate to the referenced class (via the xref index).
+### F5 Code viewer · done
+- F5.1 Read-only Java source with syntax highlighting (light/dark). *(Done: own lenient Java tokenizer, line-number gutter, no wrapping; colors from `CodeTheme`, each ≥ 4.5:1.)*
+- F5.2 Bytecode view via `javap -c -p` if the configured Java has `javap`; hidden otherwise. *(Done: class view *Bytecode* tab, one `javap` run per class file, highlighted; nested classes have their own.)*
+- F5.3 Clickable type references that navigate to the referenced class (via the xref index). *(Done: type names resolved like javac would — imports, own package, nested classes — against the classes the index says the class references; without an index the source header says so. Method and field names are links too: they open the member's *Usages*.)*
 
 ### F6 Cross-reference index · done · no Java
 - F6.1 Index built from constant pools (Class, Methodref, InterfaceMethodref, Fieldref). *(Done: explicit, incremental "Index" job (per SHA-256, cancellable); also descriptor and annotation types; multi-release copies and loose `.class` files are not indexed.)*

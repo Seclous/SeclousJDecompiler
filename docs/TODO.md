@@ -14,20 +14,16 @@
 - Dashboard frame + Overview tab
 - F3 Inspect: archive details (F3.1), class details (F3.2), hex/text entry view (F3.3)
 - F4 Decompile (Java ≥ 17): Java detection + settings/prompt (F4.1), lazy cached decompile (F4.2), batch job per archive / workspace (F4.3), library context (F4.4), 30 s timeout → CFR → placeholder + finding (F4.5), long-lived JVM bridge (F4.6)
-- UI: Archives tab (d1), archive detail (d2, incl. *Decompile archive*), class view (d3: outline · source · hex; bytecode waits for F5.2)
+- UI: Archives tab (d1), archive detail (d2, incl. *Decompile archive*), class view (d3: outline · source · bytecode · usages · hex)
 - UI: archive detail *Packages* tab (all packages, filter, sort) + clickable packages that open them in the *Classes* tab
 - UI: resizable side panes (Archives facets, class-view tree + info panel), widths remembered
 - Fix: Windows "Failed to update ui::AXTree … will not be in the tree" log spam (Flutter 3.50 `OverlayPortal` semantics bug; workaround `PopupOwner`/`AppTooltip`, arc42 §11 TD-1)
 - F6 Cross-reference index: incremental *Index* job (F6.1), *Usages* sub-tab in the class view (F6.2), archive *Dependencies* sub-tab (F6.3), unresolved references (F6.4). The top-level Dependencies tab (d5) was dropped by user decision
+- F5 Code viewer: highlighted source with line numbers (F5.1), *Bytecode* tab via `javap -c -p`, only with a JDK (F5.2), clickable type names and method/field names (open their usages) resolved through the xref index (F5.3)
 
 ## Open — MVP
 
 - [ ] **F2.4** Original names/archive paths in the UI and exports — UI done (archives list, detail, trees, breadcrumbs); exports wait for F8.
-- [ ] **F5 Code viewer**
-  - [ ] F5.1 Read-only Java source with syntax highlighting (light/dark)
-  - [ ] F5.2 Bytecode tab via `javap -c -p` (hidden without a JDK)
-    (use `CodeScrollView` so long lines scroll horizontally, like Source/Outline/Hex/Text)
-  - [ ] F5.3 Clickable type references (index ready: F6)
 - [ ] **F7 Search** (global search box is still disabled)
   - [ ] F7.1 Class/member name search (≤ 200 ms on 1M classes)
   - [ ] F7.2 Full-text search over decompiled sources (FTS5)
@@ -47,7 +43,6 @@
 
 ### Follow-ups from F3 (d1–d3)
 
-- [ ] Class view: *Bytecode* sub-tab (F5.2); *Source* shows plain text until the code viewer (F5.1)
 - [ ] Archives list facets on windows < 980 px (hidden there today; needs a filter menu)
 - [ ] Open an extracted folder in the system file manager
 - [ ] Workspaces scanned before DB schema v4 show no GAV / multi-release / signed flags until rescanned
@@ -56,6 +51,13 @@
 
 - [ ] B1 Archive diff
 - [ ] B3 CI/CD pipeline and release automation (open question, deferred by user)
+
+### Follow-ups from F5
+
+- [ ] Very large sources (≳ 20k lines) are laid out as one paragraph (tokenizing + link resolution measured ~80 ms each for 20k lines; layout not measured on the real engine) — virtualize by line if it shows
+- [ ] Links cover classes and members of scanned archives only (JDK classes/methods aren't clickable unless a `.jmod` is an input); member uses are matched by name against what the class references (no receiver type inference: same-named members on several classes give a menu); inherited methods called unqualified aren't linked (self references aren't indexed); declarations of nested classes' members aren't linked
+- [ ] Clicking a nested class opens its own tab, which shows the same (top-level) source; no scroll to the declaration yet
+- [ ] Outline and entry text views are not highlighted (Outline could reuse the Java tokenizer)
 
 ### Follow-ups from F6
 
