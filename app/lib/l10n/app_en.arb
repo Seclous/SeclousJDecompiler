@@ -583,6 +583,18 @@
     "description": "Number of classes.",
     "placeholders": { "count": { "type": "int" } }
   },
+  "archiveTabPackages": "Packages ({count})",
+  "@archiveTabPackages": {
+    "description": "Archive detail tab with count.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "archiveShowAllPackages": "Show all {count}",
+  "@archiveShowAllPackages": {
+    "description": "Packages card: button opening the Packages tab.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "archiveColumnPackage": "Package",
+  "@archiveColumnPackage": { "description": "Packages tab: column header." },
   "archiveMorePackages": "+{count} more",
   "@archiveMorePackages": {
     "description": "Packages card: packages not shown.",

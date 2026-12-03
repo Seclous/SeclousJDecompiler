@@ -777,6 +777,19 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String archiveTabPackages(int count) {
+    return 'Packages ($count)';
+  }
+
+  @override
+  String archiveShowAllPackages(int count) {
+    return 'Show all $count';
+  }
+
+  @override
+  String get archiveColumnPackage => 'Package';
+
+  @override
   String archiveMorePackages(int count) {
     return '+$count more';
   }

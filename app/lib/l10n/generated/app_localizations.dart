@@ -1311,6 +1311,24 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 class} other{{count} classes}}'**
   String archiveClassCount(int count);
 
+  /// Archive detail tab with count.
+  ///
+  /// In en, this message translates to:
+  /// **'Packages ({count})'**
+  String archiveTabPackages(int count);
+
+  /// Packages card: button opening the Packages tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all {count}'**
+  String archiveShowAllPackages(int count);
+
+  /// Packages tab: column header.
+  ///
+  /// In en, this message translates to:
+  /// **'Package'**
+  String get archiveColumnPackage;
+
   /// Packages card: packages not shown.
   ///
   /// In en, this message translates to:

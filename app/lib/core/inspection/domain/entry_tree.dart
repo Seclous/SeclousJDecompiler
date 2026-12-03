@@ -67,6 +67,9 @@ final class EntryTree {
     return EntryTree(root.build().children);
   }
 
+  /// Node key of a package folder in [EntryTree.classes] (`p::com.acme`, `p:11:com.acme` for a release).
+  static String packageKey(String packageName, {int? release}) => 'p:${release ?? ''}:$packageName';
+
   /// Class entries grouped by package; multi-release copies form their own groups per release.
   factory EntryTree.classes(Iterable<ArchiveEntryEntity> entries) {
     final groups = <(int?, String), List<ArchiveEntryEntity>>{};
@@ -81,7 +84,7 @@ final class EntryTree {
     return EntryTree([
       for (final key in keys)
         EntryTreeNode(
-          key: 'p:${key.$1 ?? ''}:${key.$2}',
+          key: packageKey(key.$2, release: key.$1),
           label: key.$2,
           isFolder: true,
           release: key.$1,
