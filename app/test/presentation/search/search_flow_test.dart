@@ -10,7 +10,6 @@ import 'package:seclous_jdecompiler/presentation/archives/class_view.dart';
 import 'package:seclous_jdecompiler/presentation/archives/entry_view.dart';
 import 'package:seclous_jdecompiler/presentation/common/pickers/path_picker.dart';
 import 'package:seclous_jdecompiler/presentation/dashboard/dashboard_screen.dart';
-import 'package:seclous_jdecompiler/presentation/search/find_in_files_dialog.dart';
 import 'package:seclous_jdecompiler/presentation/search/search_everywhere_dialog.dart';
 
 import '../../helpers/fake_extraction_repo.dart';
@@ -115,7 +114,7 @@ void main() {
 
   testWidgets('a member hit and an archive hit open their targets', (tester) async {
     await pumpDashboard(tester);
-    await shortcut(tester, LogicalKeyboardKey.keyF);
+    await shortcut(tester, LogicalKeyboardKey.keyF, shift: true);
     await tester.tap(find.byKey(const Key('searchEverywhere.tab.members')));
     await tester.pumpAndSettle();
     await type(tester, const Key('searchEverywhere.field'), 'InvoiceService.tot');
@@ -123,7 +122,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ClassView), findsOneWidget);
 
-    await shortcut(tester, LogicalKeyboardKey.keyF);
+    await shortcut(tester, LogicalKeyboardKey.keyF, shift: true);
     await tester.tap(find.byKey(const Key('searchEverywhere.tab.archives')));
     await tester.pumpAndSettle();
     await type(tester, const Key('searchEverywhere.field'), 'billing');
@@ -133,44 +132,9 @@ void main() {
     expect(find.byKey(const Key('archive.find')), findsOneWidget);
   });
 
-  testWidgets('Find in Files (Ctrl+Shift+F) lists matches, previews and opens one', (tester) async {
+  testWidgets('Search in archive from the archive detail limits Search Everywhere to that archive', (tester) async {
     await pumpDashboard(tester);
     await shortcut(tester, LogicalKeyboardKey.keyF, shift: true);
-    expect(find.byType(FindInFilesDialog), findsOneWidget);
-    await tester.expectOverlayPortalsOwnSemanticsNodes(within: find.byType(FindInFilesDialog));
-
-    await type(tester, const Key('findInFiles.query'), 'acme');
-    expect(find.byKey(const Key('findInFiles.row.0')), findsOneWidget);
-    expect(find.byKey(const Key('findInFiles.summary')), findsOneWidget);
-    expect(find.byKey(const Key('findInFiles.preview')), findsOneWidget);
-
-    await type(tester, const Key('findInFiles.mask'), '*.MF');
-    expect(find.byKey(const Key('findInFiles.row.0')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('findInFiles.row.0')));
-    await tester.pumpAndSettle();
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pumpAndSettle();
-    expect(find.byType(FindInFilesDialog), findsNothing);
-    expect(find.byType(EntryView), findsOneWidget);
-  });
-
-  testWidgets('Find in Files: an invalid regex and no matches are explained', (tester) async {
-    await pumpDashboard(tester);
-    await shortcut(tester, LogicalKeyboardKey.keyF, shift: true);
-    await tester.tap(find.byKey(const Key('findInFiles.regex')));
-    await tester.pumpAndSettle();
-    await type(tester, const Key('findInFiles.query'), '(');
-    expect(find.byKey(const Key('findInFiles.empty')), findsOneWidget);
-    await type(tester, const Key('findInFiles.query'), 'nothing-here');
-    expect(find.byKey(const Key('findInFiles.empty')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('findInFiles.close')));
-    await tester.pumpAndSettle();
-    expect(find.byType(FindInFilesDialog), findsNothing);
-  });
-
-  testWidgets('Find in archive from the archive detail searches that archive', (tester) async {
-    await pumpDashboard(tester);
-    await shortcut(tester, LogicalKeyboardKey.keyF);
     await tester.tap(find.byKey(const Key('searchEverywhere.tab.archives')));
     await tester.pumpAndSettle();
     await type(tester, const Key('searchEverywhere.field'), 'web.war');
@@ -179,17 +143,9 @@ void main() {
 
     await tester.tap(find.byKey(const Key('archive.find')));
     await tester.pumpAndSettle();
-    expect(find.byType(FindInFilesDialog), findsOneWidget);
-    expect(find.byKey(const Key('findInFiles.nested')), findsOneWidget);
-    await type(tester, const Key('findInFiles.query'), 'acme');
-    expect(find.byKey(const Key('findInFiles.row.6')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('findInFiles.nested')));
-    await tester.pumpAndSettle();
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('findInFiles.row.2')), findsOneWidget);
-    expect(find.byKey(const Key('findInFiles.row.3')), findsNothing);
-    await tester.expectOverlayPortalsOwnSemanticsNodes(within: find.byType(FindInFilesDialog));
+    expect(find.byType(SearchEverywhereDialog), findsOneWidget);
+    expect(find.byKey(const Key('searchEverywhere.nested')), findsOneWidget);
+    await tester.expectOverlayPortalsOwnSemanticsNodes(within: find.byType(SearchEverywhereDialog));
   });
 
   testWidgets('double Shift opens Search Everywhere; without a scan the search stays closed', (tester) async {
@@ -208,6 +164,5 @@ void main() {
     await shortcut(tester, LogicalKeyboardKey.keyN, shift: true);
     await shortcut(tester, LogicalKeyboardKey.keyF, shift: true);
     expect(find.byType(SearchEverywhereDialog), findsNothing);
-    expect(find.byType(FindInFilesDialog), findsNothing);
   });
 }

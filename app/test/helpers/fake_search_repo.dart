@@ -119,11 +119,15 @@ final class FakeSearchRepo implements SearchRepo {
     required String prefix,
     required Set<NameHitKind> kinds,
     bool inPath = false,
+    Set<String>? archives,
   }) async {
     await _call('nameCandidates');
     return [
       for (final n in names)
-        if (kinds.contains(n.kind) && fragments.every((f) => (inPath ? n.path : n.name).toLowerCase().contains(f))) n,
+        if (kinds.contains(n.kind) &&
+            (archives?.contains(n.archiveSha256) ?? true) &&
+            fragments.every((f) => (inPath ? n.path : n.name).toLowerCase().contains(f)))
+          n,
     ];
   }
 

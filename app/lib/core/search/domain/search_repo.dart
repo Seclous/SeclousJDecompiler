@@ -9,12 +9,13 @@ abstract interface class SearchRepo {
   Future<List<({String sha256, String path})>> archiveLocations();
 
   /// Names of [kinds] containing every fragment (in the entry path with [inPath]); without a fragment of 3+
-  /// characters, those starting with [prefix]. A superset: the caller matches exactly.
+  /// characters, those starting with [prefix]; only in [archives] when given. A superset: the caller matches exactly.
   Future<List<NameCandidateEntity>> nameCandidates({
     required List<String> fragments,
     required String prefix,
     required Set<NameHitKind> kinds,
     bool inPath = false,
+    Set<String>? archives,
   });
 
   /// [sha256] and every archive nested in it.

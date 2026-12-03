@@ -33,6 +33,3 @@ final class OpenFileTarget extends SearchTarget {
 
   bool get isClass => entryName.toLowerCase().endsWith('.class');
 }
-
-/// Where the user is when Find in Files opens (offered as scopes): an archive and maybe one of its files.
-typedef SearchContext = ({String sha256, String archivePath, String? entryName});

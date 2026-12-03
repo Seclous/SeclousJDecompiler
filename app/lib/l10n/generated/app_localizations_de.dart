@@ -55,7 +55,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get dashboardSearchHint => 'Suchen…';
 
   @override
-  String get dashboardSearchShortcut => 'Strg+F';
+  String get dashboardSearchShortcut => 'Strg+Umschalt+F';
 
   @override
   String get dashboardSearchUnavailable => 'Öffne einen Arbeitsbereich, um zu suchen.';
@@ -1320,7 +1320,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get searchEverywhereFooter =>
-      '↑↓ auswählen · Enter öffnen · Tab nächster Reiter · Esc schließen · Strg+Umschalt+F In Dateien suchen';
+      '↑↓ auswählen · Enter öffnen · Tab nächster Reiter · Esc schließen · Strg+Umschalt+F Alles · Strg+Umschalt+N Dateien';
 
   @override
   String get searchNothingFound => 'Nichts gefunden.';
@@ -1362,94 +1362,29 @@ class AppLocalizationsDe extends AppLocalizations {
   String get findClose => 'Schließen (Esc)';
 
   @override
-  String get findInFilesTitle => 'In Dateien suchen';
-
-  @override
-  String get findInFilesHint => 'Gesuchter Text (* Platzhalter)';
-
-  @override
-  String get findInFilesScopeAll => 'Alles';
-
-  @override
-  String get findInFilesScopeArchive => 'Archiv';
-
-  @override
-  String get findInFilesScopeFile => 'Datei';
-
-  @override
-  String get findInFilesScopeFileUnavailable => 'Zuerst eine Klasse oder Datei öffnen';
-
-  @override
-  String get findInFilesIncludeNested => 'Verschachtelte Archive einbeziehen';
-
-  @override
-  String get findInFilesMask => 'Dateimaske';
-
-  @override
-  String get findInFilesRecentMasks => 'Zuletzt verwendete Masken';
-
-  @override
-  String get findInFilesStart =>
-      'Gesuchten Text eingeben. Durchsucht werden Textdateien, dekompilierte Quelltexte und die Konstanten noch nicht dekompilierter Klassen.';
-
-  @override
-  String get findInFilesSearching => 'Suche läuft…';
-
-  @override
-  String get findInFilesConstantsOnly => 'nur Konstanten';
-
-  @override
-  String findInFilesMatchCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count Treffer', one: '1 Treffer');
-    return '$_temp0';
-  }
-
-  @override
-  String findInFilesSummary(int matches, int files) {
-    String _temp0 = intl.Intl.pluralLogic(matches, locale: localeName, other: '$matches Treffer', one: '1 Treffer');
-    String _temp1 = intl.Intl.pluralLogic(files, locale: localeName, other: '$files Dateien', one: '1 Datei');
-    return '$_temp0 in $_temp1';
-  }
-
-  @override
-  String findInFilesProgress(int searched, int total) {
-    return 'Suche läuft… $searched / $total Dateien';
-  }
-
-  @override
-  String get findInFilesReadDirectly => 'Das Archiv ist nicht indiziert: die Datei wurde direkt gelesen';
-
-  @override
-  String findInFilesNotIndexed(int count) {
-    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count Archive sind', one: '1 Archiv ist');
-    return '$_temp0 noch nicht indiziert (Übersicht → Indizieren)';
-  }
-
-  @override
-  String findInFilesConstantsNote(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count nicht dekompilierte Klassendateien wurden',
-      one: '1 nicht dekompilierte Klassendatei wurde',
-    );
-    return '$_temp0 über Konstanten und Membernamen durchsucht';
-  }
-
-  @override
-  String findInFilesTruncated(String count) {
-    return 'Nach $count Treffern beendet';
-  }
-
-  @override
-  String get findInFilesCancelled => 'Abgebrochen';
-
-  @override
-  String get findInFilesKeys => '↑↓ / F4 auswählen · Enter öffnen';
-
-  @override
   String get archiveFindInArchive => 'Im Archiv suchen';
 
   @override
-  String get archiveFindInArchiveTooltip => 'Den Text der Dateien dieses Archivs durchsuchen (Strg+Umschalt+F)';
+  String get archiveFindInArchiveTooltip => 'Klassen, Member und Dateien dieses Archivs durchsuchen';
+
+  @override
+  String get searchFilterMask => 'Dateimaske';
+
+  @override
+  String get searchFilterMaskHint => '*.java, *.xml, !*Test*';
+
+  @override
+  String get searchFilterArchiveHint => 'Archiv nach Name oder Pfad suchen';
+
+  @override
+  String get searchFilterAllArchives => 'Alle Archive';
+
+  @override
+  String get searchFilterArchive => 'Archiv';
+
+  @override
+  String get searchFilterNested => 'Verschachtelte Archive einschließen';
+
+  @override
+  String get searchFilterClear => 'Filter zurücksetzen';
 }

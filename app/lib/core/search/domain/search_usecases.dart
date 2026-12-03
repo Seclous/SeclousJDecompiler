@@ -6,7 +6,8 @@ import 'package:seclous_jdecompiler/core/search/domain/search_repo.dart';
 import 'package:seclous_jdecompiler/core/search/domain/text_matcher.dart';
 
 /// Search Everywhere / Go to File (F7.1): the hits of [NameQuery] on a tab, best first per kind (at most
-/// [limit] per kind), in the order of [NameHitKind].
+/// [limit] per kind), in the order of [NameHitKind]. Only hits matching [mask] (members by their class file, archives
+/// by their file name) and in [archives] (`null` = all).
 final class SearchNamesUseCase {
   final SearchRepo _repo;
   const SearchNamesUseCase(this._repo);
@@ -32,6 +33,8 @@ final class SearchNamesUseCase {
     NameQuery query,
     NameSearchTab tab, {
     required Map<String, String> archivePaths,
+    FileMask? mask,
+    Set<String>? archives,
     int limit = 50,
   }) async {
     if (query.isEmpty) return const [];
@@ -47,10 +50,11 @@ final class SearchNamesUseCase {
         prefix: matcher.prefix,
         kinds: typeKinds,
         inPath: query.inPath,
+        archives: archives,
       );
       for (final c in candidates) {
         final archivePath = archivePaths[c.archiveSha256];
-        if (archivePath == null) continue;
+        if (archivePath == null || !(mask?.matches(c.path) ?? true)) continue;
         final match = matcher.match(query.inPath ? c.path : c.name);
         if (match == null) continue;
         final slash = c.path.lastIndexOf('/');
@@ -82,10 +86,11 @@ final class SearchNamesUseCase {
           fragments: matcher.fragments,
           prefix: matcher.prefix,
           kinds: memberKinds,
+          archives: archives,
         );
         for (final c in candidates) {
           final archivePath = archivePaths[c.archiveSha256];
-          if (archivePath == null) continue;
+          if (archivePath == null || !(mask?.matches(c.path) ?? true)) continue;
           final match = matcher.match(c.name);
           if (match == null) continue;
           final ownerName = classNameOf(c.path);
@@ -124,7 +129,9 @@ final class SearchNamesUseCase {
     if (kinds.contains(NameHitKind.archive)) {
       final matcher = NameMatcher(query.pattern);
       for (final location in await _repo.archiveLocations()) {
+        if (archives != null && !archives.contains(location.sha256)) continue;
         final name = _fileName(location.path);
+        if (!(mask?.matches(name) ?? true)) continue;
         final match = matcher.match(query.inPath ? location.path : name);
         if (match == null) continue;
         final cut = location.path.length - name.length;

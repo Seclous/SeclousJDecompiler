@@ -47,17 +47,16 @@
 - F6.4 Unresolved references: classes referenced but not found in any scanned archive. *(Done: JDK classes count as resolved via a built-in list of platform packages; shown per archive in its "Dependencies" sub-tab.)*
 
 ### F7 Search · in progress · no Java
-- F7.1 **Go to File / Search Everywhere** (`Ctrl+Shift+N` opens it on *Files*; `Shift Shift`, `Ctrl+F` or the top-bar
-  search box on *All*): live popup with tabs All · Classes · Members · Files · Archives over the names from the scan and
-  the index (≤ 200 ms on 1M classes); `*` wildcard, camel-hump matching (`StrUt` → `StringUtils`), a `/` matches
-  against the path, `Foo:42` opens `Foo` at line 42; keyboard only (↑↓, Enter, Ctrl+Enter = new tab).
-- F7.2 **Find in Files** (`Ctrl+Shift+F`): text search with scope *All* · *Archive* (optionally with its nested
-  archives) · *File*, file masks (`*.xml, !*Test*`), options `*` wildcard · match case · whole words · regex; results
-  grouped by archive and file with a preview pane, opening the file at the matching line; cancellable, capped at
-  10,000 matches. Searches text entries (binaries skipped) and decompiled sources from a SQLite FTS5 trigram index
-  filled by the *Index* job and by decompilation; the *File* scope reads the file directly.
-- F7.3 String constants and names from class-file constant pools are searched for classes that aren't decompiled
-  yet (works without Java); the results say how many classes were searched that way.
+- F7.1 **Search Everywhere / Go to File** (`Ctrl+Shift+F` opens it on *All*, `Ctrl+Shift+N` on *Files*; both work
+  everywhere, also inside code views and text fields; `Shift Shift` or the top-bar search box): live popup with tabs
+  All · Classes · Members · Files · Archives over the names from the scan and the index (≤ 200 ms on 1M classes); `*`
+  wildcard, camel-hump matching (`StrUt` → `StringUtils`), a `/` matches against the path, `Foo:42` opens `Foo` at
+  line 42; keyboard only (↑↓, Enter). Every tab can be filtered by a file mask (`*.java, *.xml, !*Test*`) and by an
+  archive (optionally with its nested archives), picked from a searchable list; the filters are kept for the session.
+- F7.2 ~~Find in Files~~ removed (user decision 2026-12-03): no full-text search UI. The FTS5 trigram index of text
+  entries and decompiled sources is still filled by the *Index* job and by decompilation.
+- F7.3 String constants and member names from class-file constant pools are indexed for classes that aren't
+  decompiled yet (works without Java); no UI while F7.2 is removed.
 - F7.4 Find bar inside a source or text view (`Ctrl+F`, `F3` / `Shift+F3`).
 
 ### F8 Inventory export · planned · no Java

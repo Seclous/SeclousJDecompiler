@@ -46,6 +46,7 @@ final class SearchRepoImpl implements SearchRepo {
     required String prefix,
     required Set<NameHitKind> kinds,
     bool inPath = false,
+    Set<String>? archives,
   }) => guardExceptions(() async {
     final rows = await _service.nameCandidates(
       fragments: fragments,
@@ -55,6 +56,7 @@ final class SearchRepoImpl implements SearchRepo {
           if (_kindIn(k) >= 0) _kindIn(k),
       ],
       inPath: inPath,
+      archives: archives,
     );
     return [
       for (final r in rows)
