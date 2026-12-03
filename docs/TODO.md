@@ -26,6 +26,7 @@
 - [ ] **F5 Code viewer**
   - [ ] F5.1 Read-only Java source with syntax highlighting (light/dark)
   - [ ] F5.2 Bytecode tab via `javap -c -p` (hidden without a JDK)
+    (use `CodeScrollView` so long lines scroll horizontally, like Source/Outline/Hex/Text)
   - [ ] F5.3 Clickable type references (index ready: F6)
 - [ ] **F7 Search** (global search box is still disabled)
   - [ ] F7.1 Class/member name search (≤ 200 ms on 1M classes)

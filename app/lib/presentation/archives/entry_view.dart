@@ -9,6 +9,7 @@ import 'package:seclous_jdecompiler/presentation/archives/widgets/archive_nav.da
 import 'package:seclous_jdecompiler/presentation/common/errors/app_error_view.dart';
 import 'package:seclous_jdecompiler/presentation/common/format/formatters.dart';
 import 'package:seclous_jdecompiler/presentation/common/l10n/l10n_extension.dart';
+import 'package:seclous_jdecompiler/presentation/common/widgets/code_scroll_view.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/hex_view.dart';
 
 /// One entry of an archive (F3.3): text view for text entries, hex view for everything.
@@ -136,25 +137,30 @@ final class _TextBody extends StatelessWidget {
     final style = theme.extension<CodeTheme>()!.textStyle.copyWith(fontSize: 12);
     final numberStyle = style.copyWith(color: theme.colorScheme.onSurfaceVariant);
     final lines = text.split(RegExp(r'\r\n|\n|\r'));
-    final gutter = '${lines.length}'.length * 8.0 + Spacing.m;
+    final gutter = CodeScrollView.linesWidth(context, ['${lines.length}'], numberStyle);
 
     return SelectionArea(
-      child: ListView.builder(
-        key: const Key('entry.textView'),
-        padding: const EdgeInsets.all(Spacing.m),
-        itemCount: lines.length,
-        itemBuilder: (context, index) => Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-              width: gutter,
-              child: SelectionContainer.disabled(
-                child: Text('${index + 1}', style: numberStyle, textAlign: TextAlign.right),
+      child: CodeScrollView(
+        horizontalKey: const Key('entry.textView.hscroll'),
+        contentWidth: CodeScrollView.linesWidth(context, lines, style) + gutter + 3 * Spacing.m,
+        builder: (context, vertical) => ListView.builder(
+          key: const Key('entry.textView'),
+          controller: vertical,
+          padding: const EdgeInsets.all(Spacing.m),
+          itemCount: lines.length,
+          itemBuilder: (context, index) => Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: gutter,
+                child: SelectionContainer.disabled(
+                  child: Text('${index + 1}', style: numberStyle, textAlign: TextAlign.right),
+                ),
               ),
-            ),
-            const SizedBox(width: Spacing.m),
-            Expanded(child: Text(lines[index], style: style)),
-          ],
+              const SizedBox(width: Spacing.m),
+              Expanded(child: Text(lines[index], style: style, softWrap: false)),
+            ],
+          ),
         ),
       ),
     );

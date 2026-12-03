@@ -117,6 +117,22 @@ void main() {
     expect(tester.widget<SingleChildScrollView>(find.byKey(const Key('source.scroll'))).controller!.offset, 400);
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
+  testWidgets('long source lines scroll horizontally instead of wrapping', (tester) async {
+    final longLine = '    String s = "${'a' * 300}";';
+    repo.source = DecompiledSourceEntity(
+      entryName: _entry.name,
+      engine: DecompilerEngine.vineflower,
+      source: 'class Invoice {\n$longLine\n}',
+      decompiledAt: DateTime.utc(2026, 12, 3),
+    );
+    await pump(tester);
+
+    final horizontal = tester.widget<SingleChildScrollView>(find.byKey(const Key('source.hscroll'))).controller!;
+    expect(horizontal.position.maxScrollExtent, greaterThan(500));
+    // Three lines, none wrapped (wrapping the 300-char line in 800 px would add several lines).
+    expect(tester.getSize(find.byKey(const Key('source.text'))).height, lessThan(80));
+  });
+
   testWidgets('CFR fallback is marked with a warning; retry forces a new run', (tester) async {
     repo.source = FakeDecompilationRepo.cfrSource;
     await pump(tester);

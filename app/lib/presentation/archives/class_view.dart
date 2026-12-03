@@ -16,6 +16,7 @@ import 'package:seclous_jdecompiler/presentation/archives/widgets/usages_view.da
 import 'package:seclous_jdecompiler/presentation/common/errors/app_error_view.dart';
 import 'package:seclous_jdecompiler/presentation/common/format/formatters.dart';
 import 'package:seclous_jdecompiler/presentation/common/l10n/l10n_extension.dart';
+import 'package:seclous_jdecompiler/presentation/common/widgets/code_scroll_view.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/hex_view.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/popup_owner.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/resizable_pane.dart';
@@ -536,14 +537,19 @@ final class _ClassBody extends ConsumerWidget {
       case _ClassTab.outline:
         final state = ref.watch(classInfoProvider(key));
         return state.when(
-          data: (info) => SingleChildScrollView(
-            padding: const EdgeInsets.all(Spacing.l),
-            child: SelectableText(
-              ClassOutline.render(info),
-              key: const Key('classView.outline'),
-              style: Theme.of(context).extension<CodeTheme>()!.textStyle,
-            ),
-          ),
+          data: (info) {
+            final text = ClassOutline.render(info);
+            final style = Theme.of(context).extension<CodeTheme>()!.textStyle;
+            return CodeScrollView(
+              horizontalKey: const Key('classView.outline.hscroll'),
+              contentWidth: CodeScrollView.linesWidth(context, text.split('\n'), style) + 2 * Spacing.l,
+              builder: (context, vertical) => SingleChildScrollView(
+                controller: vertical,
+                padding: const EdgeInsets.all(Spacing.l),
+                child: SelectableText(text, key: const Key('classView.outline'), style: style),
+              ),
+            );
+          },
           error: (error, _) => AppErrorView(error: error, onRetry: () => ref.invalidate(classInfoProvider(key))),
           loading: () => const Center(child: CircularProgressIndicator()),
         );
