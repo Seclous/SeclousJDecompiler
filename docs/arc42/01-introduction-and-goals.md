@@ -21,7 +21,7 @@ the inventory of an application server or a fat jar.
 | F3 | **Inspect**: archive metadata (manifest, `pom.properties` GAV, multi-release versions, hashes, sizes), class metadata (major version → Java version, access flags, super/interfaces) | No |
 | F4 | **Decompile**: Vineflower (primary) with CFR fallback, all scanned jars as library context; lazy on open (cached) plus batch jobs with progress and cancellation | Yes (≥ 17) |
 | F5 | **Code viewer**: read-only, syntax-highlighted Java source; bytecode view via `javap -c -p` if the configured Java is a JDK, hidden otherwise | Yes |
-| F6 | **Cross-reference index**: built from class-file constant pools (Class/Methodref/Fieldref); navigable class references, "used by", archive-to-archive dependencies | No |
+| F6 | **Cross-reference index**: built from class-file constant pools (Class/Methodref/Fieldref) and method bytecode (use counts per member); navigable class references, "used by", archive-to-archive dependencies | No |
 | F7 | **Search**: class/member names from the index; full-text search over decompiled sources | No |
 | F8 | **Inventory export**: archives with path, nesting, SHA-256, class versions, manifest and GAV, exported as JSON/CSV | No |
 | F9 | **ProGuard/R8 mappings**: apply a `mapping.txt` to show deobfuscated names in tree, xrefs and decompiled output | Partly |

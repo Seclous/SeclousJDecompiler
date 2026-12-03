@@ -236,6 +236,9 @@ class XrefRefs extends Table {
   IntColumn get ownerId => integer()();
   IntColumn get nameId => integer()();
   IntColumn get descriptorId => integer()();
+
+  /// How often the class's bytecode uses the member (instructions + method-reference sites); 1 for class refs.
+  IntColumn get useCount => integer().withDefault(const Constant(1))();
 }
 
 /// Archive → archive dependencies derived from the references (F6.3), recomputed after every index run.
@@ -300,7 +303,8 @@ final class WorkspaceDatabase extends _$WorkspaceDatabase {
   /// 5: decompilation cache (decompiled classes + archives).
   /// 6: cross-reference index (indexed archives, names, classes, references, archive dependencies, unresolved).
   /// 7: the index keeps references to a class's own members (no table change; a v6 index is dropped and rebuilt).
-  static const currentSchemaVersion = 7;
+  /// 8: `xref_refs.use_count` (how often a class uses a member; a v6/v7 index is dropped and rebuilt).
+  static const currentSchemaVersion = 8;
 
   /// Identifies the file as a workspace of this app (`PRAGMA application_id`, ASCII "SJDC").
   static const applicationId = 0x534A4443;
@@ -348,8 +352,10 @@ final class WorkspaceDatabase extends _$WorkspaceDatabase {
         await m.createTable(xrefArchiveDeps);
         await m.createTable(xrefUnresolved);
       }
-      if (from >= 6 && from < 7) {
-        // A v6 index lacks references to a class's own members: drop it, the next *Index* run rebuilds it.
+      if (from >= 6 && from < 8) {
+        // v8 counts uses per reference (v6 also lacked a class's own members): the old index can't be completed
+        // in place, so drop it; the next *Index* run rebuilds it.
+        await m.addColumn(xrefRefs, xrefRefs.useCount);
         for (final table in const [
           'xref_refs',
           'xref_classes',

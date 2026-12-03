@@ -116,8 +116,11 @@ final class ClassReferencesIn {
   /// Referenced classes (internal names, arrays as their element type), without [thisClass].
   final Set<String> types;
 
-  /// Referenced fields and methods of other classes.
+  /// Referenced fields and methods (other classes' and the class's own).
   final Set<MemberRefIn> members;
+
+  /// How often the bytecode uses each of [members] (at least 1; see `ClassFileParser.parseReferences`).
+  final Map<MemberRefIn, int> useCounts;
 
   const ClassReferencesIn({
     required this.major,
@@ -125,5 +128,6 @@ final class ClassReferencesIn {
     required this.thisClass,
     required this.types,
     required this.members,
+    this.useCounts = const {},
   });
 }

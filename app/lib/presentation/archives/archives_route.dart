@@ -43,6 +43,9 @@ final class ClassViewRoute extends ArchivesRoute {
   final MemberKey? usagesOf;
   final XrefTarget? revealUsageOf;
 
+  /// With [revealUsageOf]: which of its uses to show (a use row of *Usages*); `null` = the first.
+  final CodeRange? revealAt;
+
   const ClassViewRoute({
     required super.sha256,
     required super.path,
@@ -50,6 +53,7 @@ final class ClassViewRoute extends ArchivesRoute {
     this.entryName,
     this.usagesOf,
     this.revealUsageOf,
+    this.revealAt,
   });
 }
 
@@ -91,7 +95,17 @@ final class ClassViewLocation extends ArchivesViewLocation {
   final MemberKey? usagesOf;
   final CodeRange? sourceAt;
 
-  const ClassViewLocation({required this.open, required this.active, required this.tab, this.usagesOf, this.sourceAt});
+  /// The target whose uses the *Source* tab steps through (a use was opened), `null` = none.
+  final XrefTarget? usageTarget;
+
+  const ClassViewLocation({
+    required this.open,
+    required this.active,
+    required this.tab,
+    this.usagesOf,
+    this.sourceAt,
+    this.usageTarget,
+  });
 
   @override
   bool operator ==(Object other) =>
@@ -100,9 +114,10 @@ final class ClassViewLocation extends ArchivesViewLocation {
       other.tab == tab &&
       other.usagesOf == usagesOf &&
       other.sourceAt == sourceAt &&
+      other.usageTarget == usageTarget &&
       other.open.length == open.length &&
       Iterable<int>.generate(open.length).every((i) => other.open[i] == open[i]);
 
   @override
-  int get hashCode => Object.hash(active, tab, usagesOf, sourceAt, Object.hashAll(open));
+  int get hashCode => Object.hash(active, tab, usagesOf, sourceAt, usageTarget, Object.hashAll(open));
 }

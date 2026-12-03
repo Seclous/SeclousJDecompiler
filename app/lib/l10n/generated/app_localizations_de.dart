@@ -949,6 +949,45 @@ class AppLocalizationsDe extends AppLocalizations {
   String get sourceMemberMenuTitle => 'Verwendungen anzeigen von';
 
   @override
+  String sourceUsesPosition(int index, int count, String name) {
+    return 'Verwendung $index von $count · $name';
+  }
+
+  @override
+  String sourceUsesCount(int count, String name) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count Verwendungen', one: '1 Verwendung');
+    return '$_temp0 · $name';
+  }
+
+  @override
+  String sourceUsesNone(String name) {
+    return 'Keine Verwendung von $name in diesem Quelltext gefunden';
+  }
+
+  @override
+  String get sourceUsesPrevious => 'Vorherige Verwendung';
+
+  @override
+  String get sourceUsesNext => 'Nächste Verwendung';
+
+  @override
+  String get sourceUsesClose => 'Schließen';
+
+  @override
+  String get usagesShowUses => 'Einzelne Verwendungen anzeigen';
+
+  @override
+  String get usagesHideUses => 'Einzelne Verwendungen ausblenden';
+
+  @override
+  String get usagesSitesNone => 'Keine Verwendung im dekompilierten Quelltext gefunden';
+
+  @override
+  String usagesSiteLine(int line) {
+    return 'Zeile $line';
+  }
+
+  @override
   String get bytecodeByJavap => 'Disassembliert mit javap -c -p';
 
   @override
@@ -1136,6 +1175,12 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get usagesWholeClass => 'Klasse';
+
+  @override
+  String usagesUseCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count Verwendungen', one: '1 Verwendung');
+    return '$_temp0';
+  }
 
   @override
   String usagesUsedBy(String count) {

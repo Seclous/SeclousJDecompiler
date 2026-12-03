@@ -187,22 +187,25 @@ void main() {
     expect(summary.indexedArchiveCount, inInclusiveRange(1, 4));
   });
 
-  test('a v6 index (without self references) is dropped on open and rebuilt by the next run', () async {
-    expect(await index(), isTrue);
-    final before = (await service.loadSummary()).refCount;
-    final dir = store.currentPath!;
-    await store.close();
-    sqlite.sqlite3.open(p.join(dir, WorkspaceStoreService.databaseFileName))
-      ..execute('PRAGMA user_version = 6')
-      ..close();
+  for (final version in [6, 7]) {
+    test('a v$version index (no self references / use counts) is dropped on open, rebuilt by the next run', () async {
+      expect(await index(), isTrue);
+      final before = (await service.loadSummary()).refCount;
+      final dir = store.currentPath!;
+      await store.close();
+      sqlite.sqlite3.open(p.join(dir, WorkspaceStoreService.databaseFileName))
+        ..execute('ALTER TABLE xref_refs DROP COLUMN use_count')
+        ..execute('PRAGMA user_version = $version')
+        ..close();
 
-    await store.open(dir);
-    final dropped = await service.loadSummary();
-    expect((dropped.indexedArchiveCount, dropped.refCount, dropped.dependencyCount), (0, 0, 0));
-    expect(await service.isIndexed(sha(fixtures.coreJar)), isFalse);
-    expect(await index(), isTrue);
-    expect((await service.loadSummary()).refCount, before);
-  });
+      await store.open(dir);
+      final dropped = await service.loadSummary();
+      expect((dropped.indexedArchiveCount, dropped.refCount, dropped.dependencyCount), (0, 0, 0));
+      expect(await service.isIndexed(sha(fixtures.coreJar)), isFalse);
+      expect(await index(), isTrue);
+      expect((await service.loadSummary()).refCount, before);
+    });
+  }
 
   test('fails without an open workspace', () async {
     await store.close();

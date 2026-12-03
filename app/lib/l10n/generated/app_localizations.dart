@@ -1593,6 +1593,66 @@ abstract class AppLocalizations {
   /// **'Show usages of'**
   String get sourceMemberMenuTitle;
 
+  /// Source step bar: which use of the target is shown.
+  ///
+  /// In en, this message translates to:
+  /// **'Use {index} of {count} · {name}'**
+  String sourceUsesPosition(int index, int count, String name);
+
+  /// Source step bar when the view is between uses (it followed a link and came back).
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 use} other{{count} uses}} · {name}'**
+  String sourceUsesCount(int count, String name);
+
+  /// Source step bar: the decompiled source shows no use of the target.
+  ///
+  /// In en, this message translates to:
+  /// **'No use of {name} found in this source'**
+  String sourceUsesNone(String name);
+
+  /// Tooltip: step bar button to the previous use.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous use'**
+  String get sourceUsesPrevious;
+
+  /// Tooltip: step bar button to the next use.
+  ///
+  /// In en, this message translates to:
+  /// **'Next use'**
+  String get sourceUsesNext;
+
+  /// Tooltip: hides the step bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get sourceUsesClose;
+
+  /// Tooltip: expands a Usages row into its uses (lines of the decompiled source).
+  ///
+  /// In en, this message translates to:
+  /// **'Show the individual uses'**
+  String get usagesShowUses;
+
+  /// Tooltip: collapses a Usages row.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide the individual uses'**
+  String get usagesHideUses;
+
+  /// Expanded Usages row: the decompiled source shows no use.
+  ///
+  /// In en, this message translates to:
+  /// **'No use found in the decompiled source'**
+  String get usagesSitesNone;
+
+  /// Expanded Usages row: line number of one use in the decompiled source.
+  ///
+  /// In en, this message translates to:
+  /// **'Line {line}'**
+  String usagesSiteLine(int line);
+
   /// Header of the bytecode view.
   ///
   /// In en, this message translates to:
@@ -1886,6 +1946,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'class'**
   String get usagesWholeClass;
+
+  /// Usages tab: how often one class uses the member (shown when more than once).
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 use} other{{count} uses}}'**
+  String usagesUseCount(int count);
 
   /// Usages tab: header of the list of referencing classes (preformatted count).
   ///

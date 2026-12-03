@@ -118,6 +118,13 @@ final class FakeXrefRepo implements XrefRepo {
       entryName: 'com/acme/plugin/Plugin.class',
       className: 'com/acme/plugin/Plugin',
     ),
+    // A second user: with exactly one, opening the member's usages jumps to that use instead.
+    ClassUsageEntity(
+      archiveSha256: 'plugin',
+      archivePath: '/data/plugin.jar',
+      entryName: 'com/acme/plugin/Tool.class',
+      className: 'com/acme/plugin/Tool',
+    ),
   ];
 
   static const dependencies = [

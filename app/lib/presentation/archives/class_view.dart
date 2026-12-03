@@ -10,6 +10,7 @@ import 'package:seclous_jdecompiler/core/inspection/domain/class_outline.dart';
 import 'package:seclous_jdecompiler/core/inspection/domain/entry_tree.dart';
 import 'package:seclous_jdecompiler/core/inspection/state/inspection_provider.dart';
 import 'package:seclous_jdecompiler/core/xref/domain/class_usage_entity.dart';
+import 'package:seclous_jdecompiler/core/xref/state/xref_provider.dart';
 import 'package:seclous_jdecompiler/l10n/generated/app_localizations.dart';
 import 'package:seclous_jdecompiler/presentation/archives/archives_route.dart';
 import 'package:seclous_jdecompiler/presentation/archives/widgets/archive_nav.dart';
@@ -93,6 +94,9 @@ final class _ClassViewState extends ConsumerState<ClassView> {
   /// declaration jumped to; dropped by any other change.
   CodeRange? _sourceAt;
 
+  /// The target whose uses the *Source* tab steps through ([ClassViewLocation.usageTarget]); set by opening a use.
+  XrefTarget? _usageTarget;
+
   /// A member by key; the *Usages* tab matches it by name and descriptor.
   static UsageMember? _usageMemberOf(MemberKey? key) => key == null
       ? null
@@ -107,6 +111,7 @@ final class _ClassViewState extends ConsumerState<ClassView> {
       null => null,
     },
     sourceAt: _sourceAt,
+    usageTarget: _usageTarget,
   );
 
   @override
@@ -117,10 +122,7 @@ final class _ClassViewState extends ConsumerState<ClassView> {
       return;
     }
     _apply(_routeLocation(), keepOpen: false);
-    if (_active case final active?) {
-      if (widget.route.revealUsageOf case final target?) _reveal = (entry: active, reveal: SourceReveal(target));
-      return;
-    }
+    if (_active != null) return;
     if (widget.route.entryName == null) return;
     _pendingEntryName = widget.route.entryName;
     ref.listenManual(archiveContentProvider(widget.route.sha256), (_, next) {
@@ -132,7 +134,7 @@ final class _ClassViewState extends ConsumerState<ClassView> {
       if (entry == null) return;
       _openClass(entry);
       if (widget.route.usagesOf case final member?) _showUsages(_usageMemberOf(member)!);
-      if (widget.route.revealUsageOf case final target?) _showUse(entry, target);
+      if (widget.route.revealUsageOf case final target?) _showUse(entry, target, at: widget.route.revealAt);
       // Resolving the route's class is part of opening it, not a navigation.
       _reported = _location;
     }, fireImmediately: true);
@@ -169,6 +171,8 @@ final class _ClassViewState extends ConsumerState<ClassView> {
           ? ClassViewTab.usages
           : ClassViewTab.outline,
       usagesOf: entry == null ? null : route.usagesOf,
+      usageTarget: entry == null ? null : route.revealUsageOf,
+      sourceAt: entry == null || route.revealUsageOf == null ? null : route.revealAt,
     );
   }
 
@@ -184,8 +188,16 @@ final class _ClassViewState extends ConsumerState<ClassView> {
     _tab = location.tab;
     _usageMember = _usageMemberOf(location.usagesOf);
     _sourceAt = location.sourceAt;
-    _reveal = switch ((active, location.sourceAt)) {
-      (final entry?, final at?) when location.tab == ClassViewTab.source => (entry: entry, reveal: SourceReveal.at(at)),
+    _usageTarget = location.usageTarget;
+    _reveal = switch ((active, location.sourceAt, location.usageTarget)) {
+      (final entry?, final at?, final target) when location.tab == ClassViewTab.source => (
+        entry: entry,
+        reveal: SourceReveal.at(at, target: target),
+      ),
+      (final entry?, null, final target?) when location.tab == ClassViewTab.source => (
+        entry: entry,
+        reveal: SourceReveal(target),
+      ),
       _ => null,
     };
     _reported = location;
@@ -205,6 +217,7 @@ final class _ClassViewState extends ConsumerState<ClassView> {
     _active = entry;
     _reveal = null;
     _sourceAt = null;
+    _usageTarget = null;
   });
 
   /// Shows [entry] as the user's choice (tree, tab strip, link): a navigation.
@@ -213,24 +226,39 @@ final class _ClassViewState extends ConsumerState<ClassView> {
     _report(navigation: true);
   }
 
-  /// The *Source* tab of the open [entry], revealing its first use of [target].
-  void _showUse(ArchiveEntryEntity entry, XrefTarget target) => setState(() {
+  /// The *Source* tab of the open [entry], revealing its use of [target] at [at], or its first one; the source can
+  /// then step through all its uses.
+  void _showUse(ArchiveEntryEntity entry, XrefTarget target, {CodeRange? at}) => setState(() {
     _tab = ClassViewTab.source;
-    _reveal = (entry: entry, reveal: SourceReveal(target));
-    _sourceAt = null;
+    _reveal = (entry: entry, reveal: SourceReveal(target, range: at));
+    _sourceAt = at;
+    _usageTarget = target;
   });
 
-  /// A *Usages* row: the user class at its first use of [target] (a tab here, or another archive's class view).
-  void _openUsage(String sha256, String path, String entryName, XrefTarget target) {
+  /// A *Usages* row or one of its uses: the user class at that use of [target] ([at]; else its first one), a tab
+  /// here or another archive's class view.
+  void _openUsage(String sha256, String path, String entryName, XrefTarget target, {CodeRange? at}) {
     if (sha256 != widget.route.sha256) {
-      widget.onOpenUsage?.call(sha256, path, entryName, target);
+      widget.onOpenUsage?.call(sha256, path, entryName, target, at: at);
       return;
     }
     final content = ref.read(archiveContentProvider(sha256)).value;
     final entry = content?.entries.where((e) => e.name == entryName).firstOrNull;
     if (entry == null) return;
     _openClass(entry);
-    _showUse(entry, target);
+    _showUse(entry, target, at: at);
+    _report(navigation: true);
+  }
+
+  /// The step bar of the *Source* tab: another use of [target] in the shown source, as a navigation.
+  void _stepUse(XrefTarget target, CodeRange at) {
+    final active = _active;
+    if (active == null) return;
+    setState(() {
+      _sourceAt = at;
+      _usageTarget = target;
+      _reveal = (entry: active, reveal: SourceReveal(target, range: at));
+    });
     _report(navigation: true);
   }
 
@@ -247,6 +275,7 @@ final class _ClassViewState extends ConsumerState<ClassView> {
     if (active == null) return;
     setState(() {
       _sourceAt = declaration;
+      _usageTarget = null;
       _reveal = (entry: active, reveal: SourceReveal.at(declaration));
     });
     _report(navigation: true);
@@ -268,16 +297,54 @@ final class _ClassViewState extends ConsumerState<ClassView> {
     _tab = ClassViewTab.usages;
     _reveal = null;
     _sourceAt = null;
+    _usageTarget = null;
   });
 
-  /// A member of the info panel: its usages (a navigation).
-  void _navigateToUsages(UsageMember member) {
+  /// A member of the info panel: its usages (a navigation), or its only user directly.
+  Future<void> _navigateToUsages(UsageMember member) async {
+    final active = _active;
+    final owner = active == null
+        ? null
+        : ref.read(classInfoProvider((sha256: widget.route.sha256, entry: active))).value?.internalName;
+    if (owner != null) {
+      final target = XrefTarget.ofMember(
+        owner,
+        kind: member.isMethod ? XrefMemberKind.method : XrefMemberKind.field,
+        name: member.member.name,
+        descriptor: member.member.descriptor,
+      );
+      if (await _openSingleUse(target) || !mounted) return;
+    }
     _showUsages(member);
     _report(navigation: true);
   }
 
-  /// A member link in the source: its usages, in the owner's class view (a tab here, or another archive's).
-  void _showMemberUsages(MemberReferenceEntity m) {
+  /// When exactly one class uses [target], opens that class at its use (like its *Usages* row) instead of the list
+  /// or graph and returns `true`. The index stores one row per using class, so this is "one user", whose first use
+  /// is shown. `false` without an index, with no or several users, or when loading them fails (the *Usages* tab
+  /// then shows why).
+  Future<bool> _openSingleUse(XrefTarget target) async {
+    final provider = classUsagesProvider(target);
+    // Keep the auto-dispose provider alive (and its result cached for the Usages tab) while waiting.
+    final subscription = ref.listenManual(provider, (_, _) {});
+    try {
+      final usages = await ref.read(provider.future);
+      if (!mounted || usages.length != 1 || usages.single.useCount != 1) return false;
+      final u = usages.single;
+      _openUsage(u.archiveSha256, u.archivePath, u.entryName, target);
+      return true;
+    } on Object {
+      return false;
+    } finally {
+      subscription.close();
+    }
+  }
+
+  /// A member link in the source: its usages, in the owner's class view (a tab here, or another archive's), or its
+  /// only user directly.
+  Future<void> _showMemberUsages(MemberReferenceEntity m) async {
+    final target = XrefTarget.ofMember(m.ownerClass, kind: m.kind, name: m.name, descriptor: m.descriptor);
+    if (await _openSingleUse(target) || !mounted) return;
     final key = (name: m.name, descriptor: m.descriptor, isMethod: m.isMethod);
     if (m.archiveSha256 != widget.route.sha256) {
       widget.onOpenMemberUsages?.call(m.archiveSha256, m.archivePath, m.entryName, key);
@@ -296,6 +363,7 @@ final class _ClassViewState extends ConsumerState<ClassView> {
       _tab = tab;
       _reveal = null;
       _sourceAt = null;
+      _usageTarget = null;
     });
     _report(navigation: false);
   }
@@ -312,6 +380,7 @@ final class _ClassViewState extends ConsumerState<ClassView> {
       if (_active == entry) {
         _active = _open.isEmpty ? null : _open[index.clamp(0, _open.length - 1)];
         _sourceAt = null;
+        _usageTarget = null;
       }
     });
     _report(navigation: false);
@@ -325,6 +394,7 @@ final class _ClassViewState extends ConsumerState<ClassView> {
       if (closing.contains(_active)) {
         _active = _open.contains(focus) ? focus : null;
         _sourceAt = null;
+        _usageTarget = null;
       }
     });
     _report(navigation: false);
@@ -410,6 +480,7 @@ final class _ClassViewState extends ConsumerState<ClassView> {
                                     onOpenUsage: _openUsage,
                                     onFollowLink: _followLink,
                                     onGoToDeclaration: _goToDeclaration,
+                                    onStepUse: _stepUse,
                                     reveal: _reveal?.entry == active ? _reveal?.reveal : null,
                                   ),
                                 ),
@@ -734,6 +805,7 @@ final class _ClassBody extends ConsumerWidget {
   final SourceReveal? reveal;
   final ValueChanged<CodeRange> onFollowLink;
   final ValueChanged<CodeRange> onGoToDeclaration;
+  final StepUseCallback onStepUse;
 
   const _ClassBody({
     required this.sha256,
@@ -747,6 +819,7 @@ final class _ClassBody extends ConsumerWidget {
     required this.reveal,
     required this.onFollowLink,
     required this.onGoToDeclaration,
+    required this.onStepUse,
     super.key,
   });
 
@@ -763,6 +836,7 @@ final class _ClassBody extends ConsumerWidget {
           reveal: reveal,
           onFollowLink: onFollowLink,
           onGoToDeclaration: onGoToDeclaration,
+          onStepUse: onStepUse,
         );
       case ClassViewTab.bytecode:
         return BytecodeView(sha256: sha256, entry: entry);

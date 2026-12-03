@@ -211,9 +211,9 @@ final class XrefService {
         );
         await database.customStatement(
           '''
-          INSERT INTO xref_refs (class_id, kind, owner_id, name_id, descriptor_id)
+          INSERT INTO xref_refs (class_id, kind, owner_id, name_id, descriptor_id, use_count)
           SELECT ? + json_extract(j.value, '\$[0]'), json_extract(j.value, '\$[1]'), o.id, COALESCE(n.id, 0),
-            COALESCE(d.id, 0)
+            COALESCE(d.id, 0), COALESCE(json_extract(j.value, '\$[5]'), 1)
           FROM json_each(?) j
           JOIN temp.xref_map o ON o.local = json_extract(j.value, '\$[2]')
           LEFT JOIN temp.xref_map n ON n.local = json_extract(j.value, '\$[3]')
@@ -308,6 +308,7 @@ final class XrefService {
   /// Classes referencing class [className] (internal name), or its member [memberName] /
   /// [memberDescriptor] of [memberKind] when given; at most [limit], by class name. A member's own class is
   /// among its users when it uses the member itself (private helpers); a class is never listed as its own user.
+  /// For a member, [ClassUsageIn.useCount] says how often each class uses it.
   Future<List<ClassUsageIn>> usedBy(
     String className, {
     MemberRefKindIn? memberKind,
@@ -320,7 +321,8 @@ final class XrefService {
     final rows = await database
         .customSelect(
           '''
-          SELECT c.archive_sha256, c.entry_name, cn.name AS class_name, ${_pathOf('c.archive_sha256')} AS archive_path
+          SELECT c.archive_sha256, c.entry_name, cn.name AS class_name, ${_pathOf('c.archive_sha256')} AS archive_path,
+            ${member ? 'SUM(r.use_count)' : '1'} AS use_count
           FROM xref_refs r
           JOIN xref_classes c ON c.id = r.class_id
           JOIN xref_names cn ON cn.id = c.name_id
@@ -349,6 +351,7 @@ final class XrefService {
           archivePath: row.read<String>('archive_path'),
           entryName: row.read<String>('entry_name'),
           className: row.read<String>('class_name'),
+          useCount: row.read<int>('use_count'),
         ),
     ];
   }

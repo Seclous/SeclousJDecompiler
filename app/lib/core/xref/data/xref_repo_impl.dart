@@ -61,6 +61,7 @@ final class XrefRepoImpl implements XrefRepo {
           archivePath: r.archivePath,
           entryName: r.entryName,
           className: r.className,
+          useCount: r.useCount,
         ),
     ];
   });

@@ -13,6 +13,9 @@ final class TestMember {
   final bool localVariables;
   final bool deprecated;
 
+  /// Methods with [code]: the instructions, given the constant-pool indexes of `refs` in order (default: `return`).
+  final List<int> Function(List<int> refIndexes)? bytecode;
+
   const TestMember(
     this.access,
     this.name,
@@ -22,6 +25,7 @@ final class TestMember {
     this.lineNumbers = false,
     this.localVariables = false,
     this.deprecated = false,
+    this.bytecode,
   });
 }
 
@@ -86,16 +90,14 @@ Uint8List buildClassFile({
     ..string('hello')
     ..methodHandle(pool.methodRef(name, 'run', '()V'))
     ..invokeDynamic(pool.nameAndType('apply', '()Ljava/lang/Runnable;'));
-  for (final r in refs) {
-    switch (r.kind) {
-      case TestRefKind.field:
-        pool.fieldRef(r.owner, r.name, r.descriptor);
-      case TestRefKind.method:
-        pool.methodRef(r.owner, r.name, r.descriptor);
-      case TestRefKind.interfaceMethod:
-        pool.interfaceMethodRef(r.owner, r.name, r.descriptor);
-    }
-  }
+  final refIndexes = [
+    for (final r in refs)
+      switch (r.kind) {
+        TestRefKind.field => pool.fieldRef(r.owner, r.name, r.descriptor),
+        TestRefKind.method => pool.methodRef(r.owner, r.name, r.descriptor),
+        TestRefKind.interfaceMethod => pool.interfaceMethodRef(r.owner, r.name, r.descriptor),
+      },
+  ];
 
   List<int> member(TestMember m) {
     final attributes = <List<int>>[];
@@ -106,7 +108,7 @@ Uint8List buildClassFile({
         if (m.lineNumbers) _attribute(pool.utf8('LineNumberTable'), [..._u2(1), ..._u2(0), ..._u2(42)]),
         if (m.localVariables) _attribute(pool.utf8('LocalVariableTable'), _u2(0)),
       ];
-      const bytecode = [0xB1]; // return
+      final bytecode = m.bytecode?.call(refIndexes) ?? const [0xB1]; // return
       attributes.add(
         _attribute(pool.utf8('Code'), [
           ..._u2(1), // max_stack

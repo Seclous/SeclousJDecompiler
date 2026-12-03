@@ -92,8 +92,9 @@
   - **Class view** (in-page, not a separate window): class tree of the archive; open classes as tabs with
     Outline · Source · Bytecode (only with a JDK) · Usages · Hex, decompiler used + "re-decompile with CFR"; *Source* and
     *Bytecode* are highlighted with line numbers, type names in *Source* open their class, method and field names their *Usages* (needs the index); side panel with class info and
-    members (a member opens its *Usages*). *Usages*: used by (class or picked member) and uses (archive · JDK · unresolved);
-    rows open the class, in another archive on top of the drill-down stack.
+    members (a member opens its *Usages*; one used exactly once opens that use directly). *Usages*: used by (class or picked member) and uses (archive · JDK · unresolved);
+    rows open the class, in another archive on top of the drill-down stack; for a member they show how often the class uses it and expand
+    into the individual uses (line + text), each opening the class at that use. While a use is open, *Source* shows a step bar (previous / next).
   - **Classes:** workspace-wide search with scopes class names · members · source text · strings/constants,
     filters (Java, access, archive) and a preview pane; keyboard: ↑↓ select, Enter open, Ctrl+Enter new tab.
   - **Dependencies** (no top-level tab, by user decision): shown per archive in the archive detail's *Dependencies*

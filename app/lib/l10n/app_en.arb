@@ -703,6 +703,38 @@
   "sourceLinksNeedIndex": "Build the index on the overview to make type and member names clickable.",
   "sourceMemberMenuTitle": "Show usages of",
   "@sourceMemberMenuTitle": { "description": "Title of the menu when a clicked method/field name in the source matches several members." },
+  "sourceUsesPosition": "Use {index} of {count} · {name}",
+  "@sourceUsesPosition": {
+    "description": "Source step bar: which use of the target is shown.",
+    "placeholders": { "index": { "type": "int" }, "count": { "type": "int" }, "name": { "type": "String" } }
+  },
+  "sourceUsesCount": "{count, plural, =1{1 use} other{{count} uses}} · {name}",
+  "@sourceUsesCount": {
+    "description": "Source step bar when the view is between uses (it followed a link and came back).",
+    "placeholders": { "count": { "type": "int" }, "name": { "type": "String" } }
+  },
+  "sourceUsesNone": "No use of {name} found in this source",
+  "@sourceUsesNone": {
+    "description": "Source step bar: the decompiled source shows no use of the target.",
+    "placeholders": { "name": { "type": "String" } }
+  },
+  "sourceUsesPrevious": "Previous use",
+  "@sourceUsesPrevious": { "description": "Tooltip: step bar button to the previous use." },
+  "sourceUsesNext": "Next use",
+  "@sourceUsesNext": { "description": "Tooltip: step bar button to the next use." },
+  "sourceUsesClose": "Close",
+  "@sourceUsesClose": { "description": "Tooltip: hides the step bar." },
+  "usagesShowUses": "Show the individual uses",
+  "@usagesShowUses": { "description": "Tooltip: expands a Usages row into its uses (lines of the decompiled source)." },
+  "usagesHideUses": "Hide the individual uses",
+  "@usagesHideUses": { "description": "Tooltip: collapses a Usages row." },
+  "usagesSitesNone": "No use found in the decompiled source",
+  "@usagesSitesNone": { "description": "Expanded Usages row: the decompiled source shows no use." },
+  "usagesSiteLine": "Line {line}",
+  "@usagesSiteLine": {
+    "description": "Expanded Usages row: line number of one use in the decompiled source.",
+    "placeholders": { "line": { "type": "int" } }
+  },
   "@sourceLinksNeedIndex": { "description": "Tooltip of the link-off icon in the source header: archive not indexed (F5.3)." },
   "bytecodeByJavap": "Disassembled with javap -c -p",
   "@bytecodeByJavap": { "description": "Header of the bytecode view." },
@@ -839,6 +871,11 @@
   "@usagesOf": { "description": "Usages tab: label before the class/member picker." },
   "usagesWholeClass": "class",
   "@usagesWholeClass": { "description": "Usages tab picker: entry for the class itself (followed by its name)." },
+  "usagesUseCount": "{count, plural, =1{1 use} other{{count} uses}}",
+  "@usagesUseCount": {
+    "description": "Usages tab: how often one class uses the member (shown when more than once).",
+    "placeholders": { "count": { "type": "int" } }
+  },
   "usagesUsedBy": "Used by ({count})",
   "@usagesUsedBy": {
     "description": "Usages tab: header of the list of referencing classes (preformatted count).",

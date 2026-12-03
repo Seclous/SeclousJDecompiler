@@ -187,7 +187,7 @@ final class ArchiveIndexer {
       final classIndex = classes.length;
       classes.add([entry.name, intern(parsed.thisClass), parsed.accessFlags, parsed.major]);
       for (final type in parsed.types) {
-        refs.add([classIndex, 0, intern(type), -1, -1]);
+        refs.add([classIndex, 0, intern(type), -1, -1, 1]);
       }
       for (final m in parsed.members) {
         refs.add([
@@ -196,6 +196,7 @@ final class ArchiveIndexer {
           intern(m.owner),
           intern(m.name),
           intern(m.descriptor),
+          parsed.useCounts[m] ?? 1,
         ]);
       }
       _classes++;
