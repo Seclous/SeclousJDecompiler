@@ -122,6 +122,12 @@ final class ClassReferencesIn {
   /// How often the bytecode uses each of [members] (at least 1; see `ClassFileParser.parseReferences`).
   final Map<MemberRefIn, int> useCounts;
 
+  /// Values of the `CONSTANT_String` entries (string literals), in constant-pool order (search, F7.3).
+  final List<String> strings;
+
+  /// Fields and methods the class declares, synthetic ones and class initializers left out (search, F7.1).
+  final List<DeclaredMemberIn> declared;
+
   const ClassReferencesIn({
     required this.major,
     required this.accessFlags,
@@ -129,5 +135,17 @@ final class ClassReferencesIn {
     required this.types,
     required this.members,
     this.useCounts = const {},
+    this.strings = const [],
+    this.declared = const [],
   });
+}
+
+/// A field or method a class declares.
+final class DeclaredMemberIn {
+  final MemberRefKindIn kind;
+  final int accessFlags;
+  final String name;
+  final String descriptor;
+
+  const DeclaredMemberIn({required this.kind, required this.accessFlags, required this.name, required this.descriptor});
 }

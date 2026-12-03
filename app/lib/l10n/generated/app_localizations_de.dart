@@ -1289,4 +1289,167 @@ class AppLocalizationsDe extends AppLocalizations {
   String unresolvedMore(int count) {
     return '$count weitere anzeigen';
   }
+
+  @override
+  String get commonClose => 'Schließen';
+
+  @override
+  String get searchTabAll => 'Alles';
+
+  @override
+  String get searchTabClasses => 'Klassen';
+
+  @override
+  String get searchTabMembers => 'Member';
+
+  @override
+  String get searchTabFiles => 'Dateien';
+
+  @override
+  String get searchTabArchives => 'Archive';
+
+  @override
+  String get searchEverywhereHint =>
+      'Klassen-, Member-, Datei- oder Archivnamen eingeben (* Platzhalter, StrUt = StringUtils, Foo:42)';
+
+  @override
+  String get searchGoToFileHint => 'Dateinamen oder Pfad eingeben (* Platzhalter, config/*.xml, Foo.java:42)';
+
+  @override
+  String get searchEverywhereEmpty => 'Tippen, um den ganzen Arbeitsbereich zu durchsuchen.';
+
+  @override
+  String get searchEverywhereFooter =>
+      '↑↓ auswählen · Enter öffnen · Tab nächster Reiter · Esc schließen · Strg+Umschalt+F In Dateien suchen';
+
+  @override
+  String get searchNothingFound => 'Nichts gefunden.';
+
+  @override
+  String get searchNeedsIndex =>
+      'Klassen, Member und Dateien sind durchsuchbar, sobald der Arbeitsbereich indiziert ist (Übersicht → Indizieren). Archive werden schon gefunden.';
+
+  @override
+  String get searchInvalidRegex => 'Ungültiger regulärer Ausdruck';
+
+  @override
+  String get searchMatchCase => 'Groß-/Kleinschreibung beachten';
+
+  @override
+  String get searchWholeWords => 'Ganze Wörter';
+
+  @override
+  String get searchRegex => 'Regulärer Ausdruck (sonst steht * für beliebigen Text)';
+
+  @override
+  String get findHint => 'In dieser Datei suchen';
+
+  @override
+  String get findNoMatches => 'Keine Treffer';
+
+  @override
+  String findPosition(int index, int count) {
+    return '$index / $count';
+  }
+
+  @override
+  String get findPrevious => 'Vorheriger Treffer (Umschalt+F3)';
+
+  @override
+  String get findNext => 'Nächster Treffer (F3)';
+
+  @override
+  String get findClose => 'Schließen (Esc)';
+
+  @override
+  String get findInFilesTitle => 'In Dateien suchen';
+
+  @override
+  String get findInFilesHint => 'Gesuchter Text (* Platzhalter)';
+
+  @override
+  String get findInFilesScopeAll => 'Alles';
+
+  @override
+  String get findInFilesScopeArchive => 'Archiv';
+
+  @override
+  String get findInFilesScopeFile => 'Datei';
+
+  @override
+  String get findInFilesScopeFileUnavailable => 'Zuerst eine Klasse oder Datei öffnen';
+
+  @override
+  String get findInFilesIncludeNested => 'Verschachtelte Archive einbeziehen';
+
+  @override
+  String get findInFilesMask => 'Dateimaske';
+
+  @override
+  String get findInFilesRecentMasks => 'Zuletzt verwendete Masken';
+
+  @override
+  String get findInFilesStart =>
+      'Gesuchten Text eingeben. Durchsucht werden Textdateien, dekompilierte Quelltexte und die Konstanten noch nicht dekompilierter Klassen.';
+
+  @override
+  String get findInFilesSearching => 'Suche läuft…';
+
+  @override
+  String get findInFilesConstantsOnly => 'nur Konstanten';
+
+  @override
+  String findInFilesMatchCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count Treffer', one: '1 Treffer');
+    return '$_temp0';
+  }
+
+  @override
+  String findInFilesSummary(int matches, int files) {
+    String _temp0 = intl.Intl.pluralLogic(matches, locale: localeName, other: '$matches Treffer', one: '1 Treffer');
+    String _temp1 = intl.Intl.pluralLogic(files, locale: localeName, other: '$files Dateien', one: '1 Datei');
+    return '$_temp0 in $_temp1';
+  }
+
+  @override
+  String findInFilesProgress(int searched, int total) {
+    return 'Suche läuft… $searched / $total Dateien';
+  }
+
+  @override
+  String get findInFilesReadDirectly => 'Das Archiv ist nicht indiziert: die Datei wurde direkt gelesen';
+
+  @override
+  String findInFilesNotIndexed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count Archive sind', one: '1 Archiv ist');
+    return '$_temp0 noch nicht indiziert (Übersicht → Indizieren)';
+  }
+
+  @override
+  String findInFilesConstantsNote(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count nicht dekompilierte Klassendateien wurden',
+      one: '1 nicht dekompilierte Klassendatei wurde',
+    );
+    return '$_temp0 über Konstanten und Membernamen durchsucht';
+  }
+
+  @override
+  String findInFilesTruncated(String count) {
+    return 'Nach $count Treffern beendet';
+  }
+
+  @override
+  String get findInFilesCancelled => 'Abgebrochen';
+
+  @override
+  String get findInFilesKeys => '↑↓ / F4 auswählen · Enter öffnen';
+
+  @override
+  String get archiveFindInArchive => 'Im Archiv suchen';
+
+  @override
+  String get archiveFindInArchiveTooltip => 'Den Text der Dateien dieses Archivs durchsuchen (Strg+Umschalt+F)';
 }

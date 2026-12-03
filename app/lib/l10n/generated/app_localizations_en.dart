@@ -1279,4 +1279,166 @@ class AppLocalizationsEn extends AppLocalizations {
   String unresolvedMore(int count) {
     return 'Show $count more';
   }
+
+  @override
+  String get commonClose => 'Close';
+
+  @override
+  String get searchTabAll => 'All';
+
+  @override
+  String get searchTabClasses => 'Classes';
+
+  @override
+  String get searchTabMembers => 'Members';
+
+  @override
+  String get searchTabFiles => 'Files';
+
+  @override
+  String get searchTabArchives => 'Archives';
+
+  @override
+  String get searchEverywhereHint =>
+      'Type a class, member, file or archive name (* wildcard, StrUt = StringUtils, Foo:42)';
+
+  @override
+  String get searchGoToFileHint => 'Type a file name or path (* wildcard, config/*.xml, Foo.java:42)';
+
+  @override
+  String get searchEverywhereEmpty => 'Start typing to search the whole workspace.';
+
+  @override
+  String get searchEverywhereFooter => '↑↓ select · Enter open · Tab next tab · Esc close · Ctrl+Shift+F find in files';
+
+  @override
+  String get searchNothingFound => 'Nothing found.';
+
+  @override
+  String get searchNeedsIndex =>
+      'Classes, members and files are searchable once the workspace is indexed (Overview → Index). Archives can be found already.';
+
+  @override
+  String get searchInvalidRegex => 'Invalid regular expression';
+
+  @override
+  String get searchMatchCase => 'Match case';
+
+  @override
+  String get searchWholeWords => 'Whole words';
+
+  @override
+  String get searchRegex => 'Regular expression (otherwise * matches anything)';
+
+  @override
+  String get findHint => 'Find in this file';
+
+  @override
+  String get findNoMatches => 'No matches';
+
+  @override
+  String findPosition(int index, int count) {
+    return '$index / $count';
+  }
+
+  @override
+  String get findPrevious => 'Previous match (Shift+F3)';
+
+  @override
+  String get findNext => 'Next match (F3)';
+
+  @override
+  String get findClose => 'Close (Esc)';
+
+  @override
+  String get findInFilesTitle => 'Find in Files';
+
+  @override
+  String get findInFilesHint => 'Text to find (* wildcard)';
+
+  @override
+  String get findInFilesScopeAll => 'All';
+
+  @override
+  String get findInFilesScopeArchive => 'Archive';
+
+  @override
+  String get findInFilesScopeFile => 'File';
+
+  @override
+  String get findInFilesScopeFileUnavailable => 'Open a class or file first';
+
+  @override
+  String get findInFilesIncludeNested => 'Include nested archives';
+
+  @override
+  String get findInFilesMask => 'File mask';
+
+  @override
+  String get findInFilesRecentMasks => 'Recent masks';
+
+  @override
+  String get findInFilesStart =>
+      'Type the text to find. Text files, decompiled sources and the constants of classes not decompiled yet are searched.';
+
+  @override
+  String get findInFilesSearching => 'Searching…';
+
+  @override
+  String get findInFilesConstantsOnly => 'constants only';
+
+  @override
+  String findInFilesMatchCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count matches', one: '1 match');
+    return '$_temp0';
+  }
+
+  @override
+  String findInFilesSummary(int matches, int files) {
+    String _temp0 = intl.Intl.pluralLogic(matches, locale: localeName, other: '$matches matches', one: '1 match');
+    String _temp1 = intl.Intl.pluralLogic(files, locale: localeName, other: '$files files', one: '1 file');
+    return '$_temp0 in $_temp1';
+  }
+
+  @override
+  String findInFilesProgress(int searched, int total) {
+    return 'Searching… $searched / $total files';
+  }
+
+  @override
+  String get findInFilesReadDirectly => 'The archive is not indexed: the file was read directly';
+
+  @override
+  String findInFilesNotIndexed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count archives are', one: '1 archive is');
+    return '$_temp0 not indexed yet (Overview → Index)';
+  }
+
+  @override
+  String findInFilesConstantsNote(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count class files not decompiled were',
+      one: '1 class file not decompiled was',
+    );
+    return '$_temp0 searched by constants and member names';
+  }
+
+  @override
+  String findInFilesTruncated(String count) {
+    return 'Stopped after $count matches';
+  }
+
+  @override
+  String get findInFilesCancelled => 'Cancelled';
+
+  @override
+  String get findInFilesKeys => '↑↓ / F4 select · Enter open';
+
+  @override
+  String get archiveFindInArchive => 'Find in archive';
+
+  @override
+  String get archiveFindInArchiveTooltip => 'Search the text of this archive\'s files (Ctrl+Shift+F)';
 }

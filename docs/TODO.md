@@ -23,14 +23,11 @@
 - UI: dependency graphs (default, Graph / List switch) in the archive *Dependencies* sub-tab and the class view *Usages*
 - UI: a *Usages* row (list or graph) opens the user class on its *Source* tab, scrolled to the first use of the class / member, line flashed amber (~1.6 s)
 - F5 Code viewer: highlighted source with line numbers (F5.1), *Bytecode* tab via `javap -c -p`, only with a JDK (F5.2), clickable type names and method/field names (open their usages) resolved through the xref index (F5.3)
+- F7 Search: Search Everywhere / Go to File (Shift Shift, Ctrl+Shift+N, top-bar search, Ctrl+F outside code; F7.1), Find in Files (Ctrl+Shift+F; whole workspace / archive / single file, `*` wildcard, file masks, match case / words / regex, preview; F7.2), class files searched by their decompiled source or, until decompiled, by their string constants + member names (F7.3), find bar in code and text views (Ctrl+F, F3 / Shift+F3; F7.4). FTS5 trigram index (DB schema v9) filled by *Index* + decompilation
 
 ## Open — MVP
 
 - [ ] **F2.4** Original names/archive paths in the UI and exports — UI done (archives list, detail, trees, breadcrumbs); exports wait for F8.
-- [ ] **F7 Search** (global search box is still disabled)
-  - [ ] F7.1 Class/member name search (≤ 200 ms on 1M classes)
-  - [ ] F7.2 Full-text search over decompiled sources (FTS5)
-  - [ ] F7.3 String-constant search
 - [ ] **F8 Inventory export** — JSON + CSV
 - [ ] **F9 ProGuard/R8 mappings**
   - [ ] F9.1 Load `mapping.txt` per workspace or per archive
@@ -67,15 +64,24 @@
 - [ ] Loose `.class` files (outside archives) and multi-release copies (`META-INF/versions/N`) are not indexed
 - [ ] "Used by" matches the owner a reference was compiled against; calls through a subclass or interface don't count for the declaring class (no hierarchy resolution)
 - [ ] Archive dependencies and unresolved classes are recomputed for the whole workspace after every index run (fine for the fixtures; measure at 5k archives / 1M classes)
-- [ ] Use the xref tables for F7.1 name search
 
 ### Follow-ups from F4
 
-- [ ] Decompiled sources are not yet indexed for full-text search (F7.2) and not exported
+- [ ] Decompiled sources are not exported
 - [ ] Bridge jar must be rebuilt (`tool/build_bridge.dart`) and committed after changes under `bridge/`; no CI check yet (B3)
 - [ ] The overview's decompilation card doesn't refresh when a background prefetch finishes (only after a batch / retry / reopen)
 - [ ] Decompile speed: 4 JVMs give ~1.8× end to end (JIT warm-up per JVM, CPU contention); further options: start the bridge early on workspace open, CDS archive for faster JVM start
 - [ ] TD-1: report the `OverlayPortal` semantics bug (dropped `traversalParentIdentifier` when popup owners share a node) to Flutter with a minimal repro; remove the `PopupOwner`/`AppTooltip` workaround once a fixed Flutter is pinned (arc42 §11)
+
+### Follow-ups from F7
+
+- [ ] Measure the trigram index (size, Index run time, name search ≤ 200 ms) at 5k archives / 1M classes (arc42 R8)
+- [ ] Recent file masks are kept for the session only (not persisted)
+- [ ] Path globs in masks: `*` stays within one folder, no `**`
+- [ ] Constants-only hits (class not decompiled) open the class source with the query in the find bar, not at a line (constant lines don't map to source lines)
+- [ ] The preview needs the search index; a file read directly (single-file scope of an unindexed archive) shows its matching lines only
+- [ ] Archives not indexed yet are skipped by Find in Files (the status bar says how many); only the *File* scope reads a file directly
+- [ ] Search Everywhere has no *Text* tab and no history of recent queries
 
 ### Follow-ups from the navigation history
 

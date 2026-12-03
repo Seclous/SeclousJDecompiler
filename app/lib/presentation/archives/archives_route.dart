@@ -1,6 +1,7 @@
 import 'package:seclous_jdecompiler/core/code_view/domain/java_tokenizer.dart';
 import 'package:seclous_jdecompiler/core/inspection/domain/archive_content_entity.dart';
 import 'package:seclous_jdecompiler/core/xref/domain/class_usage_entity.dart';
+import 'package:seclous_jdecompiler/presentation/common/widgets/highlighted_code_view.dart';
 
 /// A drill-down step inside the Archives tab (UI guidelines §9). The tab shows the last route of its
 /// stack, or the archives list when the stack is empty.
@@ -46,6 +47,11 @@ final class ClassViewRoute extends ArchivesRoute {
   /// With [revealUsageOf]: which of its uses to show (a use row of *Usages*); `null` = the first.
   final CodeRange? revealAt;
 
+  /// A search hit (F7): the *Source* tab with the find bar open / at a line, or at the declaration of
+  /// [declarationOf]. Transient: not part of the [ClassViewLocation].
+  final CodeFind? find;
+  final MemberKey? declarationOf;
+
   const ClassViewRoute({
     required super.sha256,
     required super.path,
@@ -54,6 +60,8 @@ final class ClassViewRoute extends ArchivesRoute {
     this.usagesOf,
     this.revealUsageOf,
     this.revealAt,
+    this.find,
+    this.declarationOf,
   });
 }
 
@@ -61,7 +69,10 @@ final class ClassViewRoute extends ArchivesRoute {
 final class EntryRoute extends ArchivesRoute {
   final ArchiveEntryEntity entry;
 
-  const EntryRoute({required super.sha256, required super.path, required this.entry});
+  /// A search hit (F7): the text view with the find bar open / at a line.
+  final CodeFind? find;
+
+  const EntryRoute({required super.sha256, required super.path, required this.entry, this.find});
 }
 
 /// State of the drill-down view on top of the stack that the navigation history restores (back / forward).

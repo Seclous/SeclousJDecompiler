@@ -162,4 +162,25 @@ void main() {
     ClassFileParser.addDescriptorTypes('L;Lbroken', types);
     expect(types, {'com/a/B', 'com/L', 'x/Y'});
   });
+
+  test('collects string constants and declared members (search)', () {
+    final refs = ClassFileParser.parseReferences(
+      buildClassFile(
+        fields: const [TestMember(0x0002, 'name', 'Ljava/lang/String;'), TestMember(0x1002, r'this$0', 'I')],
+        methods: const [
+          TestMember(0x0001, '<init>', '()V', code: true),
+          TestMember(0x0008, '<clinit>', '()V', code: true),
+          TestMember(0x0001, 'run', '(I)V', code: true),
+          TestMember(0x100A, r'lambda$run$0', '()V', code: true),
+        ],
+        strings: const ['Hello World', 'jdbc:mysql://db'],
+      ),
+    );
+
+    expect(refs.strings, containsAllInOrder(['Hello World', 'jdbc:mysql://db']));
+    expect(
+      [for (final m in refs.declared) '${m.kind.name} ${m.name}${m.descriptor}'],
+      ['field nameLjava/lang/String;', 'method <init>()V', 'method run(I)V'],
+    );
+  });
 }

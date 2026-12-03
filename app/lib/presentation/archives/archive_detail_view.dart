@@ -35,6 +35,9 @@ final class ArchiveDetailView extends ConsumerStatefulWidget {
   final void Function(String sha256, String path) onOpenArchive;
   final ValueChanged<ArchivesRoute> onOpen;
 
+  /// Opens Find in Files scoped to this archive (F7.2); without it, the button is hidden.
+  final VoidCallback? onFindInArchive;
+
   /// Sub-tab to show (navigation history); `null` = the overview. A new value is applied unless it is the
   /// one the view last reported through [onLocationChanged].
   final ArchiveDetailLocation? location;
@@ -50,6 +53,7 @@ final class ArchiveDetailView extends ConsumerStatefulWidget {
     required this.onOpenArchive,
     required this.onOpen,
     this.location,
+    this.onFindInArchive,
     this.onLocationChanged,
     super.key,
   });
@@ -184,6 +188,20 @@ final class _ArchiveDetailViewState extends ConsumerState<ArchiveDetailView> wit
             Expanded(
               child: _Header(route: route, detail: detail, content: content),
             ),
+            if (widget.onFindInArchive case final find?) ...[
+              const SizedBox(width: Spacing.s),
+              PopupOwner(
+                child: AppTooltip(
+                  message: context.l10n.archiveFindInArchiveTooltip,
+                  child: OutlinedButton.icon(
+                    key: const Key('archive.find'),
+                    onPressed: find,
+                    icon: const Icon(Icons.manage_search, size: 18),
+                    label: Text(context.l10n.archiveFindInArchive),
+                  ),
+                ),
+              ),
+            ],
             if (detail.classCount > 0) ...[
               const SizedBox(width: Spacing.s),
               _DecompileArchiveAction(sha256: route.sha256),

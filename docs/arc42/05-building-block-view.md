@@ -49,7 +49,7 @@ lib/
 | `bytecode` | `javap -c -p` per class file if the configured Java is a JDK: class bytes written to `tmp/javap` for the call, 30 s timeout, recent results cached in memory | java process, inspection |
 | `code_view` | Java and `javap` tokenizers for highlighting; type-link resolution (imports, package, nested classes) against the classes the xref index says a class references | xref (data only) |
 | `java_runtime` | Detect/validate Java (version ≥ 17, `javap` presence), persist the user-chosen path | process, filesystem |
-| `search` | Name search (index) + full-text search (FTS5 over decompiled sources) | sqlite |
+| `search` | Name search (scan inventory + xref index) + text search: an FTS5 trigram index over text entries, constant-pool strings and decompiled sources, filled incrementally by the *Index* job and by decompilation; the single-file scope reads the file directly | sqlite, inspection |
 | `mapping` | Parse ProGuard/R8 `mapping.txt`, provide original↔obfuscated lookups | filesystem |
 | `export` | Inventory to JSON/CSV | filesystem |
 | `settings` | Theme mode, locale, Java path (app-level, outside workspaces) | shared_preferences / file |

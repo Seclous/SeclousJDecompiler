@@ -79,6 +79,7 @@ Uint8List buildClassFile({
   String? signature,
   List<TestRef> refs = const [],
   List<TestAnnotation> annotations = const [],
+  List<String> strings = const [],
 }) {
   final pool = _Pool();
   final thisIndex = pool.classRef(name);
@@ -90,6 +91,9 @@ Uint8List buildClassFile({
     ..string('hello')
     ..methodHandle(pool.methodRef(name, 'run', '()V'))
     ..invokeDynamic(pool.nameAndType('apply', '()Ljava/lang/Runnable;'));
+  for (final s in strings) {
+    pool.string(s);
+  }
   final refIndexes = [
     for (final r in refs)
       switch (r.kind) {

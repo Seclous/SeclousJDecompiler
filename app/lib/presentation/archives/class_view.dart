@@ -122,7 +122,11 @@ final class _ClassViewState extends ConsumerState<ClassView> {
       return;
     }
     _apply(_routeLocation(), keepOpen: false);
-    if (_active != null) return;
+    if (_active case final active?) {
+      _applySearchReveal(active);
+      _reported = _location;
+      return;
+    }
     if (widget.route.entryName == null) return;
     _pendingEntryName = widget.route.entryName;
     ref.listenManual(archiveContentProvider(widget.route.sha256), (_, next) {
@@ -135,6 +139,7 @@ final class _ClassViewState extends ConsumerState<ClassView> {
       _openClass(entry);
       if (widget.route.usagesOf case final member?) _showUsages(_usageMemberOf(member)!);
       if (widget.route.revealUsageOf case final target?) _showUse(entry, target, at: widget.route.revealAt);
+      setState(() => _applySearchReveal(entry));
       // Resolving the route's class is part of opening it, not a navigation.
       _reported = _location;
     }, fireImmediately: true);
@@ -147,6 +152,20 @@ final class _ClassViewState extends ConsumerState<ClassView> {
     if (identical(location, oldWidget.location) || (location != null && identical(location, _reported))) return;
     // Back / forward within this view: the classes open now stay open, the restored one is shown.
     _apply(location ?? _routeLocation(), keepOpen: true);
+  }
+
+  /// A search hit ([ClassViewRoute.find], [ClassViewRoute.declarationOf]): the *Source* tab of [entry] with the find
+  /// bar open / at a line, or at the member's declaration (no setState).
+  void _applySearchReveal(ArchiveEntryEntity entry) {
+    final route = widget.route;
+    final reveal = switch ((route.declarationOf, route.find)) {
+      (final member?, _) => SourceReveal.declaration((name: member.name, descriptor: member.descriptor)),
+      (null, final find?) => SourceReveal.find(find),
+      _ => null,
+    };
+    if (reveal == null) return;
+    _tab = ClassViewTab.source;
+    _reveal = (entry: entry, reveal: reveal);
   }
 
   /// What [ClassView.route] opens; the class named by [ClassViewRoute.entryName] once the entries are read.

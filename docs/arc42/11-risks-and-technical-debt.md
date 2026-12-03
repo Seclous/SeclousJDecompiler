@@ -11,7 +11,7 @@
 | R5 | Vineflower fails or hangs on pathological/obfuscated classes | Gaps in output | Timeout + CFR fallback + placeholder with error |
 | R6 | JVM memory with ~5k context jars | Worker OOM | Configurable `-Xmx`, context limited to the archive's dependency closure from the xref index |
 | R7 | Flutter desktop: tree/list of 1M nodes, text rendering of huge sources | Jank, memory | Virtualized lazy tree from DB, paging; code viewer package choice validated by a spike |
-| R8 | SQLite write throughput / FTS index size at 1M classes | Slow scans, big workspaces | Batched transactions, WAL mode, FTS only over decompiled sources (on demand) |
+| R8 | SQLite write throughput / FTS index size at 1M classes | Slow scans, big workspaces | Batched transactions, WAL mode; FTS covers text entries, constant-pool strings and decompiled sources (decompiled only on demand): trigram index size to be measured at 1M classes |
 | R9 | Applying ProGuard mappings inside decompiled output | Wrong/partial renaming | Remap bytecode in memory before decompiling (ASM) instead of text replacement |
 | R10 | **Legal**: decompiling third-party code may be restricted by license (EU Software Directive Art. 6) | Misuse | Documented in the user docs (decision: no in-app dialog) |
 | R11 | Obfuscated jars stay hard to read without a mapping file | Limited usefulness | Mapping support (F9); documented |

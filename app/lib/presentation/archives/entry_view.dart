@@ -11,6 +11,7 @@ import 'package:seclous_jdecompiler/presentation/common/format/formatters.dart';
 import 'package:seclous_jdecompiler/presentation/common/l10n/l10n_extension.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/code_scroll_view.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/hex_view.dart';
+import 'package:seclous_jdecompiler/presentation/common/widgets/highlighted_code_view.dart';
 
 /// One entry of an archive (F3.3): text view for text entries, hex view for everything.
 final class EntryView extends ConsumerStatefulWidget {
@@ -111,7 +112,8 @@ final class _EntryViewState extends ConsumerState<EntryView> {
             margin: EdgeInsets.zero,
             clipBehavior: Clip.antiAlias,
             child: switch (state) {
-              AsyncValue(value: final EntryContentEntity c) => hex ? HexView(bytes: c.bytes) : _TextBody(text: c.text),
+              AsyncValue(value: final EntryContentEntity c) =>
+                hex ? HexView(bytes: c.bytes) : _TextBody(text: c.text, find: widget.route.find),
               AsyncValue(:final error?) => AppErrorView(
                 error: error,
                 onRetry: () => ref.invalidate(entryContentProvider(key)),
@@ -125,14 +127,28 @@ final class _EntryViewState extends ConsumerState<EntryView> {
   }
 }
 
-/// Text with line numbers, virtualized by line.
+/// Text with line numbers and a find bar (F7.4); very large texts are virtualized by line instead (no find bar).
 final class _TextBody extends StatelessWidget {
-  final String text;
+  /// Larger texts are laid out line by line (one paragraph would be slow).
+  static const maxFindableLength = 2 * 1024 * 1024;
 
-  const _TextBody({required this.text});
+  final String text;
+  final CodeFind? find;
+
+  const _TextBody({required this.text, this.find});
 
   @override
   Widget build(BuildContext context) {
+    if (text.length <= maxFindableLength) {
+      return HighlightedCodeView(
+        text: text,
+        tokens: const [],
+        textKey: const Key('entry.textView.text'),
+        scrollKey: const Key('entry.textView'),
+        horizontalKey: const Key('entry.textView.hscroll'),
+        find: find,
+      );
+    }
     final theme = Theme.of(context);
     final style = theme.extension<CodeTheme>()!.textStyle.copyWith(fontSize: 12);
     final numberStyle = style.copyWith(color: theme.colorScheme.onSurfaceVariant);

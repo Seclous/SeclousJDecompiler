@@ -707,7 +707,7 @@ void main() {
         ),
       ],
     );
-    expect(find.text('Manifest-Version: 1.0'), findsOneWidget);
+    expect(find.textContaining('Manifest-Version: 1.0'), findsOneWidget);
     expect(find.byKey(const Key('entry.truncated')), findsOneWidget);
     await tap(tester, find.byKey(const Key('entry.hex')));
     expect(find.byType(HexView), findsOneWidget);

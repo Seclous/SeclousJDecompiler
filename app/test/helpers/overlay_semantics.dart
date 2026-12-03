@@ -12,7 +12,10 @@ extension OverlaySemanticsCheck on WidgetTester {
   /// identifier was dropped (or whose node is merged into its parent and therefore never sent) becomes an
   /// orphan in the engine's accessibility tree ("Failed to update ui::AXTree … will not be in the tree").
   /// The check needs no open popup: each portal's State must be the identifier of an unmerged node.
-  Future<void> expectOverlayPortalsOwnSemanticsNodes() async {
+  ///
+  /// With [within], only the portals inside it are checked: a modal dialog blocks the semantics of the routes below
+  /// it (their nodes aren't sent at all), so check the dialog alone.
+  Future<void> expectOverlayPortalsOwnSemanticsNodes({Finder? within}) async {
     final handle = ensureSemantics();
     try {
       await pump();
@@ -35,7 +38,11 @@ extension OverlaySemanticsCheck on WidgetTester {
       collect(binding.rootPipelineOwner);
 
       final problems = <String>[];
-      for (final element in find.byType(OverlayPortal).evaluate()) {
+      for (final element
+          in (within == null
+                  ? find.byType(OverlayPortal)
+                  : find.descendant(of: within, matching: find.byType(OverlayPortal)))
+              .evaluate()) {
         final state = (element as StatefulElement).state;
         final nodes = byIdentifier[state] ?? const [];
         final String? problem;

@@ -107,6 +107,8 @@ abstract final class ClassFileParser {
       final uses = <int, int>{}; // constant-pool index of a member ref -> instructions using it
       final indyUses = <int, int>{}; // constant-pool index of an InvokeDynamic -> instructions using it
       var bootstrapArguments = const <List<int>>[];
+      final strings = <String>[];
+      final declared = <DeclaredMemberIn>[];
 
       void addType(String internalName) {
         if (internalName.startsWith('[')) {
@@ -120,6 +122,8 @@ abstract final class ClassFileParser {
         switch (pool.tag(i)) {
           case _class:
             if (pool.className(i) case final name?) addType(name);
+          case _string:
+            if (pool.utf8OrNull(pool.value(i)) case final value?) strings.add(value);
           case _fieldRef || _methodRef || _interfaceMethodRef:
             final value = pool.value(i);
             final owner = pool.className(value >> 16);
@@ -167,8 +171,19 @@ abstract final class ClassFileParser {
       for (var kind = 0; kind < 2; kind++) {
         for (var i = r.u2(); i > 0; i--) {
           final memberAccess = r.u2();
-          r.u2(); // name
-          addDescriptorTypes(pool.utf8(r.u2()), types);
+          final name = pool.utf8(r.u2());
+          final descriptor = pool.utf8(r.u2());
+          addDescriptorTypes(descriptor, types);
+          if (memberAccess & _accSynthetic == 0 && name != '<clinit>') {
+            declared.add(
+              DeclaredMemberIn(
+                kind: kind == 0 ? MemberRefKindIn.field : MemberRefKindIn.method,
+                accessFlags: memberAccess,
+                name: name,
+                descriptor: descriptor,
+              ),
+            );
+          }
           readAttributes(code: kind == 1 && memberAccess & _accBridge == 0);
         }
       }
@@ -201,6 +216,8 @@ abstract final class ClassFileParser {
         types: types,
         members: members,
         useCounts: useCounts,
+        strings: strings,
+        declared: declared,
       );
     } on RangeError {
       throw const ClassFileFormatException('Truncated class file');
@@ -208,6 +225,7 @@ abstract final class ClassFileParser {
   }
 
   static const _accBridge = 0x0040;
+  static const _accSynthetic = 0x1000;
 
   /// Counts, in a `Code` attribute body, the field / method instructions per constant-pool index ([uses]) and the
   /// `invokedynamic` instructions per InvokeDynamic constant ([indyUses]). Stops quietly at malformed code.

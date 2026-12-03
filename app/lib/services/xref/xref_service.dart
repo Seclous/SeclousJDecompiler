@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:seclous_jdecompiler/services/classfile/class_file_in.dart';
 import 'package:seclous_jdecompiler/services/scan/scan_service.dart';
+import 'package:seclous_jdecompiler/services/search/search_schema.dart';
 import 'package:seclous_jdecompiler/services/workspace/workspace_database.dart';
 import 'package:seclous_jdecompiler/services/workspace/workspace_store_service.dart';
 import 'package:seclous_jdecompiler/services/xref/xref_in.dart';
@@ -64,6 +65,12 @@ final class XrefService {
           .getSingle();
       if (stale.read<int>('n') > 0) {
         changed = true;
+        for (final table in const ['search_names', 'search_docs']) {
+          await database.customStatement(
+            'DELETE FROM $table WHERE archive_sha256 IN '
+            '(SELECT sha256 FROM indexed_archives WHERE sha256 NOT IN (SELECT sha256 FROM archives))',
+          );
+        }
         await database.customStatement(
           'DELETE FROM indexed_archives WHERE sha256 NOT IN (SELECT sha256 FROM archives)',
         );
@@ -164,6 +171,8 @@ final class XrefService {
   static Future<void> _store(WorkspaceDatabase database, IndexedArchiveIn archive, DateTime at) {
     return database.transaction(() async {
       await database.customStatement('DELETE FROM indexed_archives WHERE sha256 = ?', [archive.sha256]);
+      await database.customStatement('DELETE FROM search_names WHERE archive_sha256 = ?', [archive.sha256]);
+      await database.customStatement('DELETE FROM search_docs WHERE archive_sha256 = ?', [archive.sha256]);
       await database.customStatement('DELETE FROM findings WHERE source = ? AND archive_sha256 = ?', [
         findingSource,
         archive.sha256,
@@ -220,6 +229,33 @@ final class XrefService {
           LEFT JOIN temp.xref_map d ON d.local = json_extract(j.value, '\$[4]')
         ''',
           [base, archive.refsJson],
+        );
+        await database.customStatement(
+          '''
+          INSERT INTO search_names (archive_sha256, kind, name, path, detail)
+          SELECT ?, json_extract(value, '\$[0]'), json_extract(value, '\$[1]'), json_extract(value, '\$[2]'),
+            json_extract(value, '\$[3]')
+          FROM json_each(?)
+        ''',
+          [archive.sha256, archive.searchNamesJson],
+        );
+        await database.customStatement(
+          '''
+          INSERT INTO search_docs (archive_sha256, entry_name, kind, group_entry, content)
+          SELECT ?, json_extract(value, '\$[0]'), json_extract(value, '\$[1]'), json_extract(value, '\$[2]'),
+            json_extract(value, '\$[3]')
+          FROM json_each(?)
+        ''',
+          [archive.sha256, archive.searchDocsJson],
+        );
+        // Sources decompiled before the archive was indexed (the delete above dropped them).
+        await database.customStatement(
+          '''
+          INSERT INTO search_docs (archive_sha256, entry_name, kind, group_entry)
+          SELECT archive_sha256, entry_name, ${SearchSchema.docSource}, entry_name FROM decompiled_classes
+          WHERE archive_sha256 = ? AND source IS NOT NULL
+        ''',
+          [archive.sha256],
         );
       }
       if (archive.findings.isNotEmpty) {
