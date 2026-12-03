@@ -6,7 +6,7 @@
 
 1. **Services** throw low-level exceptions (`FileSystemException`, `FormatException`, `ProcessException`, `SqliteException`, own `ZipFormatException`, …).
 2. **Data layer** catches at the repo boundary and calls `ExceptionMapper.map(Object error, StackTrace st)`, which returns a `sealed class AppException`:
-   `ArchiveCorrupt`, `UnsupportedArchive`, `PathTraversalRejected`, `NestingTooDeep`, `ChecksumMismatch`, `ArchiveChanged`, `ClassFileCorrupt`, `EntryWriteFailed`, `JavaNotFound`, `JavaTooOld`, `DecompilerFailed`, `DecompilerTimeout`, `DecompilerUnavailable` (the decompiler process can't start), `WorkspaceLocked`, `WorkspaceSchemaMismatch`, `WorkspaceNotFound`, `WorkspaceCorrupt`, `WorkspaceDirectoryNotEmpty`, `WorkspaceOverlapsInput`, `InputNotFound`, `StorageFull`, `PermissionDenied`, `Unexpected`.
+   `ArchiveCorrupt`, `UnsupportedArchive`, `PathTraversalRejected`, `NestingTooDeep`, `ChecksumMismatch`, `ArchiveChanged`, `ClassFileCorrupt`, `EntryWriteFailed`, `JavaNotFound`, `JavaTooOld`, `DecompilerFailed`, `DecompilerTimeout`, `DecompilerUnavailable` (the decompiler process can't start), `DisassemblerUnavailable` (no `javap`: a JRE), `DisassemblerFailed` (`javap` failed or timed out), `WorkspaceLocked`, `WorkspaceSchemaMismatch`, `WorkspaceNotFound`, `WorkspaceCorrupt`, `WorkspaceDirectoryNotEmpty`, `WorkspaceOverlapsInput`, `InputNotFound`, `StorageFull`, `PermissionDenied`, `Unexpected`.
    The mapper is the **only** place that knows about low-level exception types.
 3. **ViewModels** use `AsyncValue.guard`, so state carries an `AppException`.
 4. **UI** renders errors through one widget/helper (`AppErrorView` / `showAppError`), which turns an `AppException` into a localized message (ARB key per subtype) plus optional details.

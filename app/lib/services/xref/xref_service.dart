@@ -353,8 +353,9 @@ final class XrefService {
   }
 
   /// Classes the class [entryName] of archive [sha256] references, by name, with an archive defining
-  /// each (the archive itself if it does).
-  Future<List<ClassDependencyIn>> uses(String sha256, String entryName) async {
+  /// each (the archive itself if it does). [withNested] adds the references of its nested classes
+  /// (`A$B.class` for `A.class`), as shown together in one decompiled source.
+  Future<List<ClassDependencyIn>> uses(String sha256, String entryName, {bool withNested = false}) async {
     final (:database, path: _) = _open();
     final rows = await database
         .customSelect(
@@ -369,13 +370,19 @@ final class XrefService {
             FROM xref_classes c
             JOIN xref_refs r ON r.class_id = c.id
             JOIN xref_names n ON n.id = r.owner_id
-            WHERE c.archive_sha256 = ?1 AND c.entry_name = ?2
+            WHERE c.archive_sha256 = ?1
+              AND (c.entry_name = ?2 OR (?3 AND substr(c.entry_name, 1, length(?4)) = ?4))
             GROUP BY r.owner_id
           ) u
           LEFT JOIN xref_classes d ON d.id = u.def_id
           ORDER BY u.name
         ''',
-          variables: [Variable.withString(sha256), Variable.withString(entryName)],
+          variables: [
+            Variable.withString(sha256),
+            Variable.withString(entryName),
+            Variable.withBool(withNested),
+            Variable.withString('${entryName.replaceAll(RegExp(r'\.class$'), '')}\$'),
+          ],
         )
         .get();
     return [

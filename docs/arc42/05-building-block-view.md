@@ -46,7 +46,8 @@ lib/
 | `inspection` | Manifest, `pom.properties`, multi-release info, hashes; class header/version/flags | class-file parser |
 | `xref` | Constant-pool index (explicit, incremental job per SHA-256): class → referenced classes/members (incl. descriptor and annotation types); used-by; archive dependency graph and unresolved classes (derived by SQL after each run; JDK classes resolved by a built-in platform-package list). Unparsable classes become `ClassFileCorrupt` findings | class-file parser, zip, sqlite, isolates |
 | `decompilation` | Lazy + batch decompile, context libraries, cache, fallback, timeouts | java process (bridge), filesystem |
-| `bytecode` | `javap` disassembly if available | java process |
+| `bytecode` | `javap -c -p` per class file if the configured Java is a JDK: class bytes written to `tmp/javap` for the call, 30 s timeout, recent results cached in memory | java process, inspection |
+| `code_view` | Java and `javap` tokenizers for highlighting; type-link resolution (imports, package, nested classes) against the classes the xref index says a class references | xref (data only) |
 | `java_runtime` | Detect/validate Java (version ≥ 17, `javap` presence), persist the user-chosen path | process, filesystem |
 | `search` | Name search (index) + full-text search (FTS5 over decompiled sources) | sqlite |
 | `mapping` | Parse ProGuard/R8 `mapping.txt`, provide original↔obfuscated lookups | filesystem |
@@ -60,7 +61,7 @@ lib/
 <workspace>/
 ├── workspace.db                 SQLite: inputs, archives, entries, name mapping, classes, refs (`xref_*`, `indexed_archives`), findings, FTS
 ├── workspace.lock               exclusive OS lock while the workspace is open (one app instance per workspace)
-├── tmp/                         temporary files (`tmp/scan`, `tmp/inspect`, `tmp/index`: nested archives > 64 MB read during a scan, inspection or index run), removed afterwards
+├── tmp/                         temporary files (`tmp/scan`, `tmp/inspect`, `tmp/index`: nested archives > 64 MB read during a scan, inspection or index run; `tmp/javap`: the class file `javap` reads), removed afterwards
 ├── extracted/<sha256>/…         one folder per unique archive, named by its SHA-256 (archive ids change on rescans), mirroring entry paths (escaped)
 ├── (decompiled sources)         stored in workspace.db (`decompiled_classes`, `decompiled_archives`), not as files: avoids up to 1M small files (AV/disk, R2); a `decompiled/` folder is only for a later export
 ├── exports/

@@ -36,6 +36,20 @@ abstract final class AppColors {
   // Charts (single series): slate on light (9.0:1); the mockup's dark #5A6E8F has 2.8:1 → #7D93B5 (4.7:1).
   static const chartBarLight = Color(0xFF3A4A63);
   static const chartBarDark = Color(0xFF7D93B5);
+
+  // Code viewer syntax colors (F5.1), each >= 4.5:1 on the light (#FFFFFF) / dark (#1F293B) surface.
+  static const codeKeywordLight = Color(0xFF2448A8);
+  static const codeTypeLight = Color(0xFF8A5300);
+  static const codeStringLight = Color(0xFF2E7D32);
+  static const codeNumberLight = Color(0xFFB0306A);
+  static const codeCommentLight = Color(0xFF6B7280);
+  static const codeAnnotationLight = Color(0xFF7C4DBA);
+  static const codeKeywordDark = Color(0xFF8AB4FF);
+  static const codeTypeDark = Color(0xFFF5C46B);
+  static const codeStringDark = Color(0xFF9CD28B);
+  static const codeNumberDark = Color(0xFFF29CC3);
+  static const codeCommentDark = Color(0xFF94A3B8);
+  static const codeAnnotationDark = Color(0xFFC9AEFF);
 }
 
 abstract final class Styling {

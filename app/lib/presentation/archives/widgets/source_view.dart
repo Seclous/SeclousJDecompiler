@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:seclous_jdecompiler/config/constants.dart';
 import 'package:seclous_jdecompiler/config/routes.dart';
 import 'package:seclous_jdecompiler/config/theme.dart';
+import 'package:seclous_jdecompiler/core/code_view/domain/java_tokenizer.dart';
+import 'package:seclous_jdecompiler/core/code_view/domain/type_links.dart';
 import 'package:seclous_jdecompiler/core/common/errors/app_exception.dart';
 import 'package:seclous_jdecompiler/core/common/errors/exception_mapper.dart';
 import 'package:seclous_jdecompiler/core/decompilation/domain/decompiled_source_entity.dart';
@@ -10,21 +12,28 @@ import 'package:seclous_jdecompiler/core/decompilation/state/decompilation_provi
 import 'package:seclous_jdecompiler/core/inspection/domain/archive_content_entity.dart';
 import 'package:seclous_jdecompiler/core/inspection/domain/java_descriptors.dart';
 import 'package:seclous_jdecompiler/core/settings/state/settings_provider.dart';
+import 'package:seclous_jdecompiler/core/xref/domain/class_usage_entity.dart';
+import 'package:seclous_jdecompiler/core/xref/state/xref_provider.dart';
+import 'package:seclous_jdecompiler/presentation/archives/widgets/usages_view.dart';
 import 'package:seclous_jdecompiler/presentation/common/errors/app_error_view.dart';
 import 'package:seclous_jdecompiler/presentation/common/l10n/l10n_extension.dart';
 import 'package:seclous_jdecompiler/presentation/common/pickers/path_picker.dart';
-import 'package:seclous_jdecompiler/presentation/common/widgets/code_scroll_view.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/copy_button.dart';
+import 'package:seclous_jdecompiler/presentation/common/widgets/highlighted_code_view.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/popup_owner.dart';
 
 /// *Source* sub-tab of the class view (F4.2): the decompiled source of the class (its top-level class for
-/// nested classes), decompiled on first open and cached. Plain monospace text until the code viewer (F5)
-/// adds highlighting. Without a usable Java it offers to pick one.
+/// nested classes), decompiled on first open and cached, shown highlighted with line numbers (F5.1). Type
+/// names the xref index resolves to a scanned archive are links that open that class ([onOpenClass], F5.3).
+/// Without a usable Java it offers to pick one.
 final class SourceView extends ConsumerWidget {
   final String sha256;
   final ArchiveEntryEntity entry;
 
-  const SourceView({required this.sha256, required this.entry, super.key});
+  /// Opens a referenced class (type links); without it, type names are not clickable.
+  final OpenClassCallback? onOpenClass;
+
+  const SourceView({required this.sha256, required this.entry, this.onOpenClass, super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -34,7 +43,13 @@ final class SourceView extends ConsumerWidget {
     void retry() => ref.read(decompiledSourceProvider(key).notifier).retry();
 
     return switch (state) {
-      AsyncData(:final value) when !state.isLoading => _Result(source: value, entry: entry, onRetry: retry),
+      AsyncData(:final value) when !state.isLoading => _Result(
+        sha256: sha256,
+        source: value,
+        entry: entry,
+        onRetry: retry,
+        onOpenClass: onOpenClass,
+      ),
       AsyncError(:final error) when !state.isLoading => _JavaOrError(error: error, onRetry: retry),
       _ => Center(
         key: const Key('source.loading'),
@@ -51,17 +66,23 @@ final class SourceView extends ConsumerWidget {
   }
 }
 
-Iterable<String> _lines(String text) => text.split(RegExp(r'\r\n|\n|\r'));
-
-final class _Result extends StatelessWidget {
+final class _Result extends ConsumerWidget {
+  final String sha256;
   final DecompiledSourceEntity source;
   final ArchiveEntryEntity entry;
   final VoidCallback onRetry;
+  final OpenClassCallback? onOpenClass;
 
-  const _Result({required this.source, required this.entry, required this.onRetry});
+  const _Result({
+    required this.sha256,
+    required this.source,
+    required this.entry,
+    required this.onRetry,
+    required this.onOpenClass,
+  });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final mono = theme.extension<CodeTheme>()!.textStyle;
@@ -132,6 +153,15 @@ final class _Result extends StatelessWidget {
                 ),
               ),
               const Spacer(),
+              if (onOpenClass != null && ref.watch(archiveIndexedProvider(sha256)).value == false)
+                AppTooltip(
+                  message: l10n.sourceLinksNeedIndex,
+                  child: Padding(
+                    key: const Key('source.linksNeedIndex'),
+                    padding: const EdgeInsets.symmetric(horizontal: Spacing.xs),
+                    child: Icon(Icons.link_off, size: 16, color: theme.colorScheme.onSurfaceVariant),
+                  ),
+                ),
               CopyButton(value: text, tooltip: l10n.sourceCopy),
               PopupOwner(
                 child: IconButton(
@@ -148,20 +178,74 @@ final class _Result extends StatelessWidget {
         ),
         const Divider(height: 1),
         Expanded(
-          child: CodeScrollView(
-            horizontalKey: const Key('source.hscroll'),
-            contentWidth: CodeScrollView.linesWidth(context, _lines(text), mono) + 2 * Spacing.l,
-            builder: (context, vertical) => SingleChildScrollView(
-              key: const Key('source.scroll'),
-              controller: vertical,
-              padding: const EdgeInsets.all(Spacing.l),
-              child: SelectableText(text, key: const Key('source.text'), style: mono),
-            ),
+          child: _SourceCode(
+            text: text,
+            topLevelClass: source.entryName.replaceAll(RegExp(r'\.class$'), ''),
+            targets: onOpenClass == null
+                ? const []
+                : ref.watch(sourceLinkTargetsProvider((sha256: sha256, entryName: source.entryName))).value ?? const [],
+            onOpenClass: onOpenClass,
           ),
         ),
       ],
     );
   }
+}
+
+/// The highlighted source; tokens and type links are computed once per source / link targets.
+final class _SourceCode extends StatefulWidget {
+  final String text;
+
+  /// Internal name of the class the source shows.
+  final String topLevelClass;
+  final List<ClassDependencyEntity> targets;
+  final OpenClassCallback? onOpenClass;
+
+  const _SourceCode({required this.text, required this.topLevelClass, required this.targets, this.onOpenClass});
+
+  @override
+  State<_SourceCode> createState() => _SourceCodeState();
+}
+
+final class _SourceCodeState extends State<_SourceCode> {
+  late JavaTokens _tokens = JavaTokenizer.tokenize(widget.text);
+  late List<CodeLink> _links = _resolveLinks();
+
+  @override
+  void didUpdateWidget(_SourceCode oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final textChanged = oldWidget.text != widget.text;
+    if (textChanged) _tokens = JavaTokenizer.tokenize(widget.text);
+    if (textChanged ||
+        !identical(oldWidget.targets, widget.targets) ||
+        oldWidget.topLevelClass != widget.topLevelClass) {
+      _links = _resolveLinks();
+    }
+  }
+
+  List<CodeLink> _resolveLinks() => [
+    for (final link in TypeLinks.resolve(
+      widget.text,
+      _tokens.identifiers,
+      widget.targets,
+      (target) => target.className,
+      topLevelClass: widget.topLevelClass,
+    ))
+      CodeLink(link.start, link.end, () {
+        final t = link.target;
+        widget.onOpenClass?.call(t.archiveSha256!, t.archivePath!, t.entryName!);
+      }),
+  ];
+
+  @override
+  Widget build(BuildContext context) => HighlightedCodeView(
+    text: widget.text,
+    tokens: _tokens.tokens,
+    links: _links,
+    textKey: const Key('source.text'),
+    scrollKey: const Key('source.scroll'),
+    horizontalKey: const Key('source.hscroll'),
+  );
 }
 
 /// Error of the source view. Missing or too old Java gets the Java-home prompt (F4.1): pick a folder

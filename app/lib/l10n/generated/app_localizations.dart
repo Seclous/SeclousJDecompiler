@@ -945,6 +945,18 @@ abstract class AppLocalizations {
   /// **'The decompiler could not be started. Check the Java setting.'**
   String get errorDecompilerUnavailable;
 
+  /// Error: the configured Java has no javap.
+  ///
+  /// In en, this message translates to:
+  /// **'The bytecode view needs a JDK (javap). Choose a JDK in the settings.'**
+  String get errorDisassemblerUnavailable;
+
+  /// Error: javap failed or timed out.
+  ///
+  /// In en, this message translates to:
+  /// **'javap could not disassemble {className}.'**
+  String errorDisassemblerFailed(String className);
+
   /// Error: workspace in use.
   ///
   /// In en, this message translates to:
@@ -1509,12 +1521,6 @@ abstract class AppLocalizations {
   /// **'Hex'**
   String get classViewHex;
 
-  /// Tooltip of the disabled bytecode tab.
-  ///
-  /// In en, this message translates to:
-  /// **'Coming with the code viewer.'**
-  String get classViewNeedsDecompiler;
-
   /// Source view header: the engine that produced the source.
   ///
   /// In en, this message translates to:
@@ -1562,6 +1568,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Copy source'**
   String get sourceCopy;
+
+  /// Tooltip of the link-off icon in the source header: archive not indexed (F5.3).
+  ///
+  /// In en, this message translates to:
+  /// **'Build the index on the overview to make type names clickable.'**
+  String get sourceLinksNeedIndex;
+
+  /// Header of the bytecode view.
+  ///
+  /// In en, this message translates to:
+  /// **'Disassembled with javap -c -p'**
+  String get bytecodeByJavap;
+
+  /// Tooltip: copy the javap output.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy bytecode'**
+  String get bytecodeCopy;
+
+  /// Progress text of the bytecode view.
+  ///
+  /// In en, this message translates to:
+  /// **'Running javap…'**
+  String get bytecodeRunning;
 
   /// Expandable section with the raw decompiler errors.
   ///

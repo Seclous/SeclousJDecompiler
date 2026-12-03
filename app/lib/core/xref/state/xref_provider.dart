@@ -151,6 +151,28 @@ final class ClassDependenciesNotifier extends AsyncNotifier<List<ClassDependency
 final classDependenciesProvider = AsyncNotifierProvider.autoDispose
     .family<ClassDependenciesNotifier, List<ClassDependencyEntity>, ClassEntryKey>(ClassDependenciesNotifier.new);
 
+/// ViewModel of the classes a decompiled source can link to (F5.3): those the top-level class [key] and its
+/// nested classes reference that a scanned archive defines. Empty while the archive isn't indexed.
+final class SourceLinkTargetsNotifier extends AsyncNotifier<List<ClassDependencyEntity>> {
+  final ClassEntryKey key;
+
+  SourceLinkTargetsNotifier(this.key);
+
+  @override
+  FutureOr<List<ClassDependencyEntity>> build() async {
+    _watchIndex(ref);
+    final all = await LoadClassDependenciesUseCase(ref.read(xrefRepoProvider))
+        .call(key.sha256, key.entryName, withNested: true);
+    return [
+      for (final d in all)
+        if (d.resolution == ClassResolution.archive && d.entryName != null) d,
+    ];
+  }
+}
+
+final sourceLinkTargetsProvider = AsyncNotifierProvider.autoDispose
+    .family<SourceLinkTargetsNotifier, List<ClassDependencyEntity>, ClassEntryKey>(SourceLinkTargetsNotifier.new);
+
 /// Whether an archive is in the index (the class view explains missing usages otherwise).
 final class ArchiveIndexedNotifier extends AsyncNotifier<bool> {
   final String sha256;

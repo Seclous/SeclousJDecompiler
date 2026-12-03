@@ -66,24 +66,25 @@ final class XrefRepoImpl implements XrefRepo {
   });
 
   @override
-  Future<List<ClassDependencyEntity>> uses(String sha256, String entryName) => guardExceptions(() async {
-    final rows = await _service.uses(sha256, entryName);
-    return [
-      for (final r in rows)
-        ClassDependencyEntity(
-          className: r.className,
-          refCount: r.refCount,
-          resolution: r.archiveSha256 != null
-              ? ClassResolution.archive
-              : r.platform
-              ? ClassResolution.platform
-              : ClassResolution.unresolved,
-          archiveSha256: r.archiveSha256,
-          archivePath: r.archivePath,
-          entryName: r.entryName,
-        ),
-    ];
-  });
+  Future<List<ClassDependencyEntity>> uses(String sha256, String entryName, {bool withNested = false}) =>
+      guardExceptions(() async {
+        final rows = await _service.uses(sha256, entryName, withNested: withNested);
+        return [
+          for (final r in rows)
+            ClassDependencyEntity(
+              className: r.className,
+              refCount: r.refCount,
+              resolution: r.archiveSha256 != null
+                  ? ClassResolution.archive
+                  : r.platform
+                  ? ClassResolution.platform
+                  : ClassResolution.unresolved,
+              archiveSha256: r.archiveSha256,
+              archivePath: r.archivePath,
+              entryName: r.entryName,
+            ),
+        ];
+      });
 
   @override
   Future<bool> isIndexed(String sha256) => guardExceptions(() => _service.isIndexed(sha256));

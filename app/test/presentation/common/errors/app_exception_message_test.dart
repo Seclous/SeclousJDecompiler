@@ -19,6 +19,8 @@ const _allExceptions = <AppException>[
   DecompilerFailed(className: 'com.acme.Foo'),
   DecompilerTimeout(className: 'com.acme.Bar', timeout: Duration(seconds: 30)),
   DecompilerUnavailable(),
+  DisassemblerUnavailable(),
+  DisassemblerFailed(className: 'com.acme.Foo'),
   WorkspaceLocked(workspacePath: '/ws'),
   WorkspaceSchemaMismatch(foundVersion: 1, expectedVersion: 2),
   WorkspaceNotFound(workspacePath: '/ws'),

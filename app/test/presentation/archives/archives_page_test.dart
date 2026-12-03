@@ -5,14 +5,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:seclous_jdecompiler/core/common/errors/app_exception.dart';
+import 'package:seclous_jdecompiler/core/decompilation/domain/decompiled_source_entity.dart';
 import 'package:seclous_jdecompiler/core/decompilation/state/decompilation_provider.dart';
 import 'package:seclous_jdecompiler/core/extraction/data/extraction_repo_impl.dart';
 import 'package:seclous_jdecompiler/core/inspection/data/inspection_repo_impl.dart';
 import 'package:seclous_jdecompiler/core/inspection/domain/archive_content_entity.dart';
+import 'package:seclous_jdecompiler/core/java_runtime/domain/java_runtime_entity.dart';
 import 'package:seclous_jdecompiler/core/scan/data/scan_repo_impl.dart';
 import 'package:seclous_jdecompiler/core/workspace/data/workspace_repo_impl.dart';
 import 'package:seclous_jdecompiler/core/workspace/domain/workspace_entity.dart';
 import 'package:seclous_jdecompiler/core/workspace/state/workspace_provider.dart';
+import 'package:seclous_jdecompiler/core/xref/domain/class_usage_entity.dart';
 import 'package:seclous_jdecompiler/core/xref/domain/dependency_graph.dart';
 import 'package:seclous_jdecompiler/presentation/archives/archive_detail_view.dart';
 import 'package:seclous_jdecompiler/presentation/archives/archives_page.dart';
@@ -25,6 +28,7 @@ import 'package:seclous_jdecompiler/presentation/common/widgets/hex_view.dart';
 import '../../helpers/fake_decompilation_repo.dart';
 import '../../helpers/fake_extraction_repo.dart';
 import '../../helpers/fake_inspection_repo.dart';
+import '../../helpers/fake_java_runtime_repo.dart';
 import '../../helpers/fake_scan_repo.dart';
 import '../../helpers/fake_workspace_repo.dart';
 import '../../helpers/fake_xref_repo.dart';
@@ -60,11 +64,13 @@ void main() {
   late FakeInspectionRepo repo;
   late FakeDecompilationRepo decompilation;
   late FakeXrefRepo xref;
+  late FakeJavaRuntimeRepo java;
 
   setUp(() {
     repo = FakeInspectionRepo();
     decompilation = FakeDecompilationRepo();
     xref = FakeXrefRepo();
+    java = FakeJavaRuntimeRepo();
   });
 
   Future<void> pumpPage(
@@ -81,7 +87,7 @@ void main() {
     await tester.pumpScreen(
       _Host(stack),
       overrides: [
-        ...await defaultTestOverrides(const {}, null, decompilation, xref),
+        ...await defaultTestOverrides(const {}, java, decompilation, xref),
         inspectionRepoProvider.overrideWithValue(repo),
         scanRepoProvider.overrideWithValue(FakeScanRepo(summary: FakeScanRepo.scannedSummary())),
         extractionRepoProvider.overrideWithValue(FakeExtractionRepo()),
@@ -362,6 +368,72 @@ void main() {
     await tap(tester, find.byKey(const Key('classView.close.3')));
     await tap(tester, find.byKey(const Key('classView.close.4')));
     expect(find.text('Pick a class on the left.'), findsOneWidget);
+  });
+
+  testWidgets('class view: Bytecode tab with a JDK (F5.2)', (tester) async {
+    await pumpPage(
+      tester,
+      stack: const [ClassViewRoute(sha256: FakeInspectionRepo.coreSha, path: FakeInspectionRepo.corePath)],
+    );
+    await tap(tester, find.byKey(const Key('classView.tree.e:3')));
+    await tap(tester, find.byKey(const Key('classView.sub.bytecode')));
+    expect(find.byKey(const Key('bytecode.text')), findsOneWidget);
+    expect(find.text('Disassembled with javap -c -p'), findsOneWidget);
+    await tester.expectOverlayPortalsOwnSemanticsNodes();
+  });
+
+  testWidgets('class view: no Bytecode tab without javap (a JRE)', (tester) async {
+    java.runtime = const JavaRuntimeEntity(
+      executable: '/usr/lib/jvm/jre-21/bin/java',
+      home: '/usr/lib/jvm/jre-21',
+      version: '21.0.5',
+      feature: 21,
+      hasJavap: false,
+      source: JavaRuntimeSource.path,
+    );
+    await pumpPage(
+      tester,
+      stack: const [ClassViewRoute(sha256: FakeInspectionRepo.coreSha, path: FakeInspectionRepo.corePath)],
+    );
+    await tap(tester, find.byKey(const Key('classView.tree.e:3')));
+    expect(find.byKey(const Key('classView.sub.source')), findsOneWidget);
+    expect(find.byKey(const Key('classView.sub.bytecode')), findsNothing);
+  });
+
+  testWidgets('class view: a type link in the source opens the class as a tab (F5.3)', (tester) async {
+    xref
+      ..indexedArchives = {FakeInspectionRepo.coreSha}
+      ..classDependencies = const [
+        ClassDependencyEntity(
+          className: 'com/acme/billing/Invoice',
+          refCount: 1,
+          resolution: ClassResolution.archive,
+          archiveSha256: FakeInspectionRepo.coreSha,
+          archivePath: FakeInspectionRepo.corePath,
+          entryName: 'com/acme/billing/Invoice.class',
+        ),
+      ];
+    decompilation.source = DecompiledSourceEntity(
+      entryName: 'x.class',
+      engine: DecompilerEngine.vineflower,
+      source: 'package com.acme.billing;\nclass InvoiceService { Invoice invoice; }',
+      decompiledAt: DateTime.utc(2026, 12, 3),
+    );
+    await pumpPage(
+      tester,
+      stack: const [ClassViewRoute(sha256: FakeInspectionRepo.coreSha, path: FakeInspectionRepo.corePath)],
+    );
+    await tap(tester, find.byKey(const Key('classView.tree.e:3')));
+    await tap(tester, find.byKey(const Key('classView.sub.source')));
+    final root = tester.widget<Text>(find.byKey(const Key('source.text'))).textSpan! as TextSpan;
+    final link = root.children!.cast<TextSpan>().singleWhere((s) => s.recognizer != null);
+    expect(link.text, 'Invoice');
+    (link.recognizer! as TapGestureRecognizer).onTap!();
+    await tester.pumpAndSettle();
+    // Same archive: opened as another tab, which becomes active.
+    expect(find.byKey(const Key('classView.tab.4')), findsOneWidget);
+    final tab = find.ancestor(of: find.byKey(const Key('classView.tab.4')), matching: find.byType(Semantics));
+    expect(tester.widget<Semantics>(tab.first).properties.selected, isTrue);
   });
 
   testWidgets('class view: tabs that do not fit collapse into a three-dots menu', (tester) async {

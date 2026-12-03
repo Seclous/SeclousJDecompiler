@@ -22,6 +22,8 @@ String appExceptionMessage(Object error, AppLocalizations l10n) {
     DecompilerFailed(:final className) => l10n.errorDecompilerFailed(className),
     DecompilerTimeout(:final className, :final timeout) => l10n.errorDecompilerTimeout(className, timeout.inSeconds),
     DecompilerUnavailable() => l10n.errorDecompilerUnavailable,
+    DisassemblerUnavailable() => l10n.errorDisassemblerUnavailable,
+    DisassemblerFailed(:final className) => l10n.errorDisassemblerFailed(className),
     WorkspaceLocked(:final workspacePath) => l10n.errorWorkspaceLocked(workspacePath),
     WorkspaceSchemaMismatch(:final foundVersion, :final expectedVersion) => l10n.errorWorkspaceSchemaMismatch(
       foundVersion,
