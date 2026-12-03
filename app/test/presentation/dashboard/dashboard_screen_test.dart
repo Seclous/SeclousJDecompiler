@@ -16,6 +16,7 @@ import 'package:seclous_jdecompiler/core/scan/domain/scan_summary_entity.dart';
 import 'package:seclous_jdecompiler/core/workspace/data/workspace_repo_impl.dart';
 import 'package:seclous_jdecompiler/core/workspace/domain/recent_workspace_entity.dart';
 import 'package:seclous_jdecompiler/core/workspace/domain/workspace_entity.dart';
+import 'package:seclous_jdecompiler/core/xref/domain/class_usage_entity.dart';
 import 'package:seclous_jdecompiler/presentation/archives/class_view.dart';
 import 'package:seclous_jdecompiler/presentation/common/pickers/path_picker.dart';
 import 'package:seclous_jdecompiler/presentation/dashboard/dashboard_screen.dart';
@@ -1017,6 +1018,77 @@ void main() {
       expect(find.byKey(const Key('source.text')), findsOneWidget);
       await mouseButton(tester, kForwardMouseButton);
       expect(controller().offset, lessThan(100));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('stepping through the uses of a member is a navigation; back returns to the previous use', (
+      tester,
+    ) async {
+      xrefRepo = FakeXrefRepo.indexed()
+        ..indexedArchives.add(FakeInspectionRepo.coreSha)
+        ..memberUsageList = const [
+          ClassUsageEntity(
+            archiveSha256: FakeInspectionRepo.coreSha,
+            archivePath: FakeInspectionRepo.corePath,
+            entryName: 'com/acme/billing/Invoice.class',
+            className: 'com/acme/billing/Invoice',
+            useCount: 3,
+          ),
+        ];
+      scanRepo.summary = ScanSummaryEntity(
+        lastScanAt: FakeScanRepo.scannedAt,
+        archiveCount: 4,
+        uniqueArchiveCount: 3,
+        classCount: 4,
+        largestArchives: const [
+          ArchiveSummaryEntity(
+            sha256: FakeInspectionRepo.coreSha,
+            kind: 'jar',
+            size: 3000,
+            classCount: 3,
+            path: FakeInspectionRepo.corePath,
+            locationCount: 2,
+          ),
+        ],
+      );
+      decompilationRepo.source = DecompiledSourceEntity(
+        entryName: 'com/acme/billing/Invoice.class',
+        engine: DecompilerEngine.vineflower,
+        source: [
+          'package com.acme.billing;',
+          'class Invoice {',
+          '   void a(InvoiceService s) { s.finalize(1L); }',
+          '   void b(InvoiceService s) { s.finalize(2L); }',
+          '   void c(InvoiceService s) { s.finalize(3L); }',
+          '}',
+        ].join('\n'),
+        decompiledAt: DateTime.utc(2026, 12, 3),
+      );
+      await pumpDashboard(tester);
+      await openAcme(tester);
+      await tapAndSettle(tester, find.byKey(const Key('largestArchives.${FakeInspectionRepo.coreSha}')));
+      await tapAndSettle(tester, find.byKey(const Key('archive.tab.classes')));
+      await tapAndSettle(tester, find.byKey(const Key('archive.classes.p::com.acme.billing')));
+      await tapAndSettle(tester, find.byKey(const Key('archive.classes.e:3')));
+      await tapAndSettle(tester, find.byKey(const Key(r'classView.member.finalize(J)Lcom/acme/billing/Invoice;')));
+      // Not ensureVisible: it would page the class view's TabBarView.
+      await tester.tap(find.byKey(const Key('dependencyView.list')), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      await tapAndSettle(tester, find.byKey(const Key('usages.usedBy.0.expand')));
+      await tapAndSettle(tester, find.byKey(const Key('usages.usedBy.0.site.0')));
+
+      String label() => tester.widget<Text>(find.byKey(const Key('source.uses.label'))).data!;
+      expect(label(), 'Use 1 of 3 · finalize');
+      await tapAndSettle(tester, find.byKey(const Key('source.uses.next')));
+      await tapAndSettle(tester, find.byKey(const Key('source.uses.next')));
+      expect(label(), 'Use 3 of 3 · finalize');
+
+      await mouseButton(tester, kBackMouseButton);
+      expect(label(), 'Use 2 of 3 · finalize');
+      await mouseButton(tester, kBackMouseButton);
+      expect(label(), 'Use 1 of 3 · finalize');
+      await mouseButton(tester, kForwardMouseButton);
+      expect(label(), 'Use 2 of 3 · finalize');
       expect(tester.takeException(), isNull);
     });
 

@@ -4594,8 +4594,18 @@ class $XrefRefsTable extends XrefRefs with TableInfo<$XrefRefsTable, XrefRefRow>
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _useCountMeta = const VerificationMeta('useCount');
   @override
-  List<GeneratedColumn> get $columns => [classId, kind, ownerId, nameId, descriptorId];
+  late final GeneratedColumn<int> useCount = GeneratedColumn<int>(
+    'use_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [classId, kind, ownerId, nameId, descriptorId, useCount];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -4630,6 +4640,9 @@ class $XrefRefsTable extends XrefRefs with TableInfo<$XrefRefsTable, XrefRefRow>
     } else if (isInserting) {
       context.missing(_descriptorIdMeta);
     }
+    if (data.containsKey('use_count')) {
+      context.handle(_useCountMeta, useCount.isAcceptableOrUnknown(data['use_count']!, _useCountMeta));
+    }
     return context;
   }
 
@@ -4644,6 +4657,7 @@ class $XrefRefsTable extends XrefRefs with TableInfo<$XrefRefsTable, XrefRefRow>
       ownerId: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}owner_id'])!,
       nameId: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}name_id'])!,
       descriptorId: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}descriptor_id'])!,
+      useCount: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}use_count'])!,
     );
   }
 
@@ -4659,12 +4673,16 @@ class XrefRefRow extends DataClass implements Insertable<XrefRefRow> {
   final int ownerId;
   final int nameId;
   final int descriptorId;
+
+  /// How often the class's bytecode uses the member (instructions + method-reference sites); 1 for class refs.
+  final int useCount;
   const XrefRefRow({
     required this.classId,
     required this.kind,
     required this.ownerId,
     required this.nameId,
     required this.descriptorId,
+    required this.useCount,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -4674,6 +4692,7 @@ class XrefRefRow extends DataClass implements Insertable<XrefRefRow> {
     map['owner_id'] = Variable<int>(ownerId);
     map['name_id'] = Variable<int>(nameId);
     map['descriptor_id'] = Variable<int>(descriptorId);
+    map['use_count'] = Variable<int>(useCount);
     return map;
   }
 
@@ -4684,6 +4703,7 @@ class XrefRefRow extends DataClass implements Insertable<XrefRefRow> {
       ownerId: Value(ownerId),
       nameId: Value(nameId),
       descriptorId: Value(descriptorId),
+      useCount: Value(useCount),
     );
   }
 
@@ -4695,6 +4715,7 @@ class XrefRefRow extends DataClass implements Insertable<XrefRefRow> {
       ownerId: serializer.fromJson<int>(json['ownerId']),
       nameId: serializer.fromJson<int>(json['nameId']),
       descriptorId: serializer.fromJson<int>(json['descriptorId']),
+      useCount: serializer.fromJson<int>(json['useCount']),
     );
   }
   @override
@@ -4706,16 +4727,19 @@ class XrefRefRow extends DataClass implements Insertable<XrefRefRow> {
       'ownerId': serializer.toJson<int>(ownerId),
       'nameId': serializer.toJson<int>(nameId),
       'descriptorId': serializer.toJson<int>(descriptorId),
+      'useCount': serializer.toJson<int>(useCount),
     };
   }
 
-  XrefRefRow copyWith({int? classId, int? kind, int? ownerId, int? nameId, int? descriptorId}) => XrefRefRow(
-    classId: classId ?? this.classId,
-    kind: kind ?? this.kind,
-    ownerId: ownerId ?? this.ownerId,
-    nameId: nameId ?? this.nameId,
-    descriptorId: descriptorId ?? this.descriptorId,
-  );
+  XrefRefRow copyWith({int? classId, int? kind, int? ownerId, int? nameId, int? descriptorId, int? useCount}) =>
+      XrefRefRow(
+        classId: classId ?? this.classId,
+        kind: kind ?? this.kind,
+        ownerId: ownerId ?? this.ownerId,
+        nameId: nameId ?? this.nameId,
+        descriptorId: descriptorId ?? this.descriptorId,
+        useCount: useCount ?? this.useCount,
+      );
   XrefRefRow copyWithCompanion(XrefRefsCompanion data) {
     return XrefRefRow(
       classId: data.classId.present ? data.classId.value : this.classId,
@@ -4723,6 +4747,7 @@ class XrefRefRow extends DataClass implements Insertable<XrefRefRow> {
       ownerId: data.ownerId.present ? data.ownerId.value : this.ownerId,
       nameId: data.nameId.present ? data.nameId.value : this.nameId,
       descriptorId: data.descriptorId.present ? data.descriptorId.value : this.descriptorId,
+      useCount: data.useCount.present ? data.useCount.value : this.useCount,
     );
   }
 
@@ -4733,13 +4758,14 @@ class XrefRefRow extends DataClass implements Insertable<XrefRefRow> {
           ..write('kind: $kind, ')
           ..write('ownerId: $ownerId, ')
           ..write('nameId: $nameId, ')
-          ..write('descriptorId: $descriptorId')
+          ..write('descriptorId: $descriptorId, ')
+          ..write('useCount: $useCount')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(classId, kind, ownerId, nameId, descriptorId);
+  int get hashCode => Object.hash(classId, kind, ownerId, nameId, descriptorId, useCount);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -4748,7 +4774,8 @@ class XrefRefRow extends DataClass implements Insertable<XrefRefRow> {
           other.kind == this.kind &&
           other.ownerId == this.ownerId &&
           other.nameId == this.nameId &&
-          other.descriptorId == this.descriptorId);
+          other.descriptorId == this.descriptorId &&
+          other.useCount == this.useCount);
 }
 
 class XrefRefsCompanion extends UpdateCompanion<XrefRefRow> {
@@ -4757,6 +4784,7 @@ class XrefRefsCompanion extends UpdateCompanion<XrefRefRow> {
   final Value<int> ownerId;
   final Value<int> nameId;
   final Value<int> descriptorId;
+  final Value<int> useCount;
   final Value<int> rowid;
   const XrefRefsCompanion({
     this.classId = const Value.absent(),
@@ -4764,6 +4792,7 @@ class XrefRefsCompanion extends UpdateCompanion<XrefRefRow> {
     this.ownerId = const Value.absent(),
     this.nameId = const Value.absent(),
     this.descriptorId = const Value.absent(),
+    this.useCount = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   XrefRefsCompanion.insert({
@@ -4772,6 +4801,7 @@ class XrefRefsCompanion extends UpdateCompanion<XrefRefRow> {
     required int ownerId,
     required int nameId,
     required int descriptorId,
+    this.useCount = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : classId = Value(classId),
        kind = Value(kind),
@@ -4784,6 +4814,7 @@ class XrefRefsCompanion extends UpdateCompanion<XrefRefRow> {
     Expression<int>? ownerId,
     Expression<int>? nameId,
     Expression<int>? descriptorId,
+    Expression<int>? useCount,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -4792,6 +4823,7 @@ class XrefRefsCompanion extends UpdateCompanion<XrefRefRow> {
       if (ownerId != null) 'owner_id': ownerId,
       if (nameId != null) 'name_id': nameId,
       if (descriptorId != null) 'descriptor_id': descriptorId,
+      if (useCount != null) 'use_count': useCount,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -4802,6 +4834,7 @@ class XrefRefsCompanion extends UpdateCompanion<XrefRefRow> {
     Value<int>? ownerId,
     Value<int>? nameId,
     Value<int>? descriptorId,
+    Value<int>? useCount,
     Value<int>? rowid,
   }) {
     return XrefRefsCompanion(
@@ -4810,6 +4843,7 @@ class XrefRefsCompanion extends UpdateCompanion<XrefRefRow> {
       ownerId: ownerId ?? this.ownerId,
       nameId: nameId ?? this.nameId,
       descriptorId: descriptorId ?? this.descriptorId,
+      useCount: useCount ?? this.useCount,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -4832,6 +4866,9 @@ class XrefRefsCompanion extends UpdateCompanion<XrefRefRow> {
     if (descriptorId.present) {
       map['descriptor_id'] = Variable<int>(descriptorId.value);
     }
+    if (useCount.present) {
+      map['use_count'] = Variable<int>(useCount.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -4846,6 +4883,7 @@ class XrefRefsCompanion extends UpdateCompanion<XrefRefRow> {
           ..write('ownerId: $ownerId, ')
           ..write('nameId: $nameId, ')
           ..write('descriptorId: $descriptorId, ')
+          ..write('useCount: $useCount, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -8900,6 +8938,7 @@ typedef $$XrefRefsTableCreateCompanionBuilder = XrefRefsCompanion Function({
   required int ownerId,
   required int nameId,
   required int descriptorId,
+  Value<int> useCount,
   Value<int> rowid,
 });
 typedef $$XrefRefsTableUpdateCompanionBuilder = XrefRefsCompanion Function({
@@ -8908,6 +8947,7 @@ typedef $$XrefRefsTableUpdateCompanionBuilder = XrefRefsCompanion Function({
   Value<int> ownerId,
   Value<int> nameId,
   Value<int> descriptorId,
+  Value<int> useCount,
   Value<int> rowid,
 });
 
@@ -8945,6 +8985,9 @@ class $$XrefRefsTableFilterComposer extends Composer<_$WorkspaceDatabase, $XrefR
 
   ColumnFilters<int> get descriptorId =>
       $composableBuilder(column: $table.descriptorId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get useCount =>
+      $composableBuilder(column: $table.useCount, builder: (column) => ColumnFilters(column));
 
   $$XrefClassesTableFilterComposer get classId {
     final $$XrefClassesTableFilterComposer composer = $composerBuilder(
@@ -8985,6 +9028,9 @@ class $$XrefRefsTableOrderingComposer extends Composer<_$WorkspaceDatabase, $Xre
   ColumnOrderings<int> get descriptorId =>
       $composableBuilder(column: $table.descriptorId, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<int> get useCount =>
+      $composableBuilder(column: $table.useCount, builder: (column) => ColumnOrderings(column));
+
   $$XrefClassesTableOrderingComposer get classId {
     final $$XrefClassesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -9019,6 +9065,8 @@ class $$XrefRefsTableAnnotationComposer extends Composer<_$WorkspaceDatabase, $X
   GeneratedColumn<int> get nameId => $composableBuilder(column: $table.nameId, builder: (column) => column);
 
   GeneratedColumn<int> get descriptorId => $composableBuilder(column: $table.descriptorId, builder: (column) => column);
+
+  GeneratedColumn<int> get useCount => $composableBuilder(column: $table.useCount, builder: (column) => column);
 
   $$XrefClassesTableAnnotationComposer get classId {
     final $$XrefClassesTableAnnotationComposer composer = $composerBuilder(
@@ -9069,6 +9117,7 @@ class $$XrefRefsTableTableManager
                 Value<int> ownerId = const Value.absent(),
                 Value<int> nameId = const Value.absent(),
                 Value<int> descriptorId = const Value.absent(),
+                Value<int> useCount = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => XrefRefsCompanion(
                 classId: classId,
@@ -9076,6 +9125,7 @@ class $$XrefRefsTableTableManager
                 ownerId: ownerId,
                 nameId: nameId,
                 descriptorId: descriptorId,
+                useCount: useCount,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -9085,6 +9135,7 @@ class $$XrefRefsTableTableManager
                 required int ownerId,
                 required int nameId,
                 required int descriptorId,
+                Value<int> useCount = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => XrefRefsCompanion.insert(
                 classId: classId,
@@ -9092,6 +9143,7 @@ class $$XrefRefsTableTableManager
                 ownerId: ownerId,
                 nameId: nameId,
                 descriptorId: descriptorId,
+                useCount: useCount,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

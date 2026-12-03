@@ -904,6 +904,131 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('a member used exactly once opens that use directly; used more often: the usages with counts', (
+      tester,
+    ) async {
+      const finalize = XrefTarget.ofMember(
+        'com/acme/billing/InvoiceService',
+        kind: XrefMemberKind.method,
+        name: 'finalize',
+        descriptor: '(J)Lcom/acme/billing/Invoice;',
+      );
+      const sameArchive = ClassUsageEntity(
+        archiveSha256: FakeInspectionRepo.coreSha,
+        archivePath: FakeInspectionRepo.corePath,
+        entryName: 'com/acme/billing/Invoice.class',
+        className: 'com/acme/billing/Invoice',
+      );
+      xref = indexedCore()..memberUsageList = [sameArchive];
+      await pumpPage(tester, stack: const [classRoute]);
+
+      // Info panel member, user in this archive: its tab on the Source tab at the use.
+      await tap(tester, find.byKey(const Key(r'classView.member.finalize(J)Lcom/acme/billing/Invoice;')));
+      expect(find.byKey(const Key('usages.target')), findsNothing);
+      expect(find.byKey(const Key('classView.tab.4')), findsOneWidget);
+      final source = tester.widget<SourceView>(find.byType(SourceView));
+      expect(source.entry.name, 'com/acme/billing/Invoice.class');
+      expect(source.reveal!.target, finalize);
+
+      // User in another archive: a class view of it on top of the stack, at the use.
+      xref.memberUsageList = [FakeXrefRepo.memberUsages.first];
+      await tap(tester, find.byKey(const Key('classView.tab.3')));
+      await tap(tester, find.byKey(const Key(r'classView.member.finalize(J)Lcom/acme/billing/Invoice;')));
+      final pushed = tester.widget<ClassView>(find.byType(ClassView)).route;
+      expect((pushed.sha256, pushed.entryName), ('plugin', 'com/acme/plugin/Plugin.class'));
+      expect(pushed.revealUsageOf, finalize);
+
+      // No users: the (empty) usages as before.
+      await tap(tester, find.byKey(const Key('archives.back')));
+      xref.memberUsageList = const [];
+      await tap(tester, find.byKey(const Key('classView.tab.3')));
+      await tap(tester, find.byKey(const Key(r'classView.member.finalize(J)Lcom/acme/billing/Invoice;')));
+      expect(find.byKey(const Key('usages.target')), findsOneWidget);
+
+      // One class using it several times: the usages, with the count, not a jump.
+      xref.memberUsageList = const [
+        ClassUsageEntity(
+          archiveSha256: FakeInspectionRepo.coreSha,
+          archivePath: FakeInspectionRepo.corePath,
+          entryName: 'com/acme/billing/Invoice.class',
+          className: 'com/acme/billing/Invoice',
+          useCount: 3,
+        ),
+      ];
+      await tap(tester, find.byKey(const Key('classView.sub.outline')));
+      await tap(tester, find.byKey(const Key(r'classView.member.finalize(J)Lcom/acme/billing/Invoice;')));
+      expect(find.byKey(const Key('usages.target')), findsOneWidget);
+      expect(find.byKey(const Key('classView.tab.4')), findsNothing);
+      expect(find.textContaining('3 uses'), findsOneWidget); // graph node detail
+      await tapDirect(tester, find.byKey(const Key('dependencyView.list')));
+      expect(tester.widget<Text>(find.byKey(const Key('usages.usedBy.0.detail'))).data, '3 uses');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a usage row expands into its individual uses; each opens there and the source steps through them', (
+      tester,
+    ) async {
+      xref = indexedCore()
+        ..memberUsageList = const [
+          ClassUsageEntity(
+            archiveSha256: FakeInspectionRepo.coreSha,
+            archivePath: FakeInspectionRepo.corePath,
+            entryName: 'com/acme/billing/Invoice.class',
+            className: 'com/acme/billing/Invoice',
+            useCount: 3,
+          ),
+        ];
+      decompilation.source = DecompiledSourceEntity(
+        entryName: 'com/acme/billing/Invoice.class',
+        engine: DecompilerEngine.vineflower,
+        source: [
+          'package com.acme.billing;',
+          'class Invoice {',
+          '   void a(InvoiceService s) { s.finalize(1L); }',
+          '   void b(InvoiceService s) {',
+          '      s.finalize(2L);',
+          '   }',
+          '   void c(InvoiceService s) { s.finalize(3L); }',
+          '}',
+        ].join('\n'),
+        decompiledAt: DateTime.utc(2026, 12, 3),
+      );
+      await pumpPage(tester, stack: const [classRoute]);
+      await tap(tester, find.byKey(const Key(r'classView.member.finalize(J)Lcom/acme/billing/Invoice;')));
+      await tapDirect(tester, find.byKey(const Key('dependencyView.list')));
+
+      await tap(tester, find.byKey(const Key('usages.usedBy.0.expand')));
+      String siteText(int j) => tester
+          .widgetList<Text>(
+            find.descendant(of: find.byKey(Key('usages.usedBy.0.site.$j')), matching: find.byType(Text)),
+          )
+          .map((t) => t.data)
+          .join(' | ');
+      expect(siteText(0), 'Line 3 | void a(InvoiceService s) { s.finalize(1L); }');
+      expect(siteText(1), 'Line 5 | s.finalize(2L);');
+      expect(siteText(2), 'Line 7 | void c(InvoiceService s) { s.finalize(3L); }');
+      await tester.expectOverlayPortalsOwnSemanticsNodes();
+
+      // The second use: the class on its Source tab at that use, the bar says where it is.
+      await tap(tester, find.byKey(const Key('usages.usedBy.0.site.1')));
+      expect(find.byKey(const Key('classView.tab.4')), findsOneWidget);
+      String label() => tester.widget<Text>(find.byKey(const Key('source.uses.label'))).data!;
+      expect(label(), 'Use 2 of 3 · finalize');
+      final source = tester.widget<SourceView>(find.byType(SourceView)).reveal!;
+      expect(source.range!.start, decompilation.source.source!.indexOf('finalize(2L)'));
+
+      await tap(tester, find.byKey(const Key('source.uses.next')));
+      expect(label(), 'Use 3 of 3 · finalize');
+      await tap(tester, find.byKey(const Key('source.uses.next'))); // wraps around
+      expect(label(), 'Use 1 of 3 · finalize');
+      await tap(tester, find.byKey(const Key('source.uses.previous')));
+      expect(label(), 'Use 3 of 3 · finalize');
+
+      await tap(tester, find.byKey(const Key('source.uses.close')));
+      expect(find.byKey(const Key('source.uses')), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('a narrow Usages view stacks both lists', (tester) async {
       xref = indexedCore();
       await pumpPage(tester, stack: const [classRoute], size: const Size(700, 700));

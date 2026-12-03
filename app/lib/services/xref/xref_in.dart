@@ -46,7 +46,7 @@ final class IndexFindingIn {
 ///
 /// * [namesJson]: `[[name, platform 0/1], …]`; the position is the local name index.
 /// * [classesJson]: `[[entryName, nameIndex, accessFlags, major], …]`; the position is the local class index.
-/// * [refsJson]: `[[classIndex, kind 0/1/2, ownerIndex, nameIndex or -1, descriptorIndex or -1], …]`.
+/// * [refsJson]: `[[classIndex, kind 0/1/2, ownerIndex, nameIndex or -1, descriptorIndex or -1, useCount], …]`.
 final class IndexedArchiveIn {
   final String sha256;
 
@@ -121,11 +121,15 @@ final class ClassUsageIn {
   /// Internal name.
   final String className;
 
+  /// How often the class uses a member target (1 for a class target).
+  final int useCount;
+
   const ClassUsageIn({
     required this.archiveSha256,
     required this.archivePath,
     required this.entryName,
     required this.className,
+    this.useCount = 1,
   });
 }
 

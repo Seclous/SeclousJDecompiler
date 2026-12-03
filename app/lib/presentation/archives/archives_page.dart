@@ -94,8 +94,8 @@ final class ArchivesPage extends ConsumerWidget {
             push(ClassViewRoute(sha256: sha256, path: path, entryName: entryName)),
         onOpenMemberUsages: (sha256, path, entryName, member) =>
             push(ClassViewRoute(sha256: sha256, path: path, entryName: entryName, usagesOf: member)),
-        onOpenUsage: (sha256, path, entryName, target) =>
-            push(ClassViewRoute(sha256: sha256, path: path, entryName: entryName, revealUsageOf: target)),
+        onOpenUsage: (sha256, path, entryName, target, {at}) =>
+            push(ClassViewRoute(sha256: sha256, path: path, entryName: entryName, revealUsageOf: target, revealAt: at)),
         location: switch (location) {
           final ClassViewLocation l => l,
           _ => null,

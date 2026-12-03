@@ -83,6 +83,47 @@ void main() {
     );
   });
 
+  test('use counts: instructions per member, past switches and wide; bridge methods and unused refs', () {
+    List<int> u2(int v) => [v >> 8, v & 0xFF];
+    const call = TestRef(TestRefKind.method, 'com/acme/Repo', 'load', '()V');
+    const field = TestRef(TestRefKind.field, 'com/acme/Foo', 'count', 'I');
+    const unused = TestRef(TestRefKind.method, 'com/acme/Repo', 'save', '()V');
+    final bytes = buildClassFile(
+      refs: const [call, field, unused],
+      methods: [
+        TestMember(
+          0x0001,
+          'm',
+          '()V',
+          code: true,
+          bytecode: (refs) => [
+            0x2A, // pc 0: aload_0
+            0xB6, ...u2(refs[0]), // pc 1: invokevirtual load
+            0xC4, 0x84, 0, 1, 0, 2, // pc 4: wide iinc
+            // pc 10: tableswitch, 1 padding byte, default, low 0, high 1, two offsets that look like getfield.
+            0xAA, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0xB4, ...u2(refs[1]), 0, 0xB4, ...u2(refs[1]), 0,
+            // pc 32: lookupswitch, 3 padding bytes, default, 1 pair whose bytes look like invokevirtual.
+            0xAB, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0xB6, ...u2(refs[0]), 0, 0xB6, ...u2(refs[0]), 0,
+            0xB4, ...u2(refs[1]), // pc 52: getfield count
+            0xB4, ...u2(refs[1]), // pc 55: getfield count
+            0xC4, 0x15, 0, 1, // pc 58: wide iload
+            0xB1, // pc 62: return
+          ],
+        ),
+        // A bridge method (the compiler's, not the source's): its call doesn't count.
+        TestMember(0x1041, 'm', '()Ljava/lang/Object;', code: true, bytecode: (refs) => [0xB6, ...u2(refs[0]), 0xB1]),
+      ],
+    );
+
+    final counts = {
+      for (final MapEntry(:key, :value) in ClassFileParser.parseReferences(bytes).useCounts.entries)
+        '${key.owner}.${key.name}': value,
+    };
+    expect(counts['com/acme/Repo.load'], 1);
+    expect(counts['com/acme/Foo.count'], 2);
+    expect(counts['com/acme/Repo.save'], 1); // in the pool but never used: still once
+  });
+
   test('array class constants count as their element type', () {
     final bytes = buildClassFile(refs: const [TestRef(TestRefKind.method, '[Lcom/acme/Item;', 'clone', '()V')]);
     final refs = ClassFileParser.parseReferences(bytes);

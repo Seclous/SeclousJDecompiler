@@ -2,6 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:seclous_jdecompiler/config/constants.dart';
 import 'package:seclous_jdecompiler/config/theme.dart';
+import 'package:seclous_jdecompiler/core/code_view/domain/java_tokenizer.dart';
+import 'package:seclous_jdecompiler/core/code_view/domain/source_links.dart';
+import 'package:seclous_jdecompiler/core/code_view/state/usage_sites_provider.dart';
 import 'package:seclous_jdecompiler/core/inspection/domain/archive_content_entity.dart';
 import 'package:seclous_jdecompiler/core/inspection/domain/class_info_entity.dart';
 import 'package:seclous_jdecompiler/core/inspection/domain/class_outline.dart';
@@ -22,8 +25,15 @@ import 'package:seclous_jdecompiler/presentation/common/widgets/star_graph_view.
 /// Opens class [entryName] of archive [sha256] (whose display path is [path]).
 typedef OpenClassCallback = void Function(String sha256, String path, String entryName);
 
-/// Opens class [entryName] of archive [sha256] at its first use of [target] (*Source* tab, line revealed).
-typedef OpenUsageCallback = void Function(String sha256, String path, String entryName, XrefTarget target);
+/// Opens class [entryName] of archive [sha256] at its use of [target] at [at], or its first one (*Source* tab, line
+/// revealed, a bar steps through all its uses).
+typedef OpenUsageCallback = void Function(
+  String sha256,
+  String path,
+  String entryName,
+  XrefTarget target, {
+  CodeRange? at,
+});
 
 /// A member of the class whose usages are shown (`null` = the class itself).
 typedef UsageMember = ({MemberEntity member, bool isMethod});
@@ -231,11 +241,12 @@ final class _ListHeader extends StatelessWidget {
 /// One class row: simple name, package (muted) and an optional trailing label.
 final class _ClassRow extends StatelessWidget {
   final String className;
+  final Widget? leading;
   final Widget? trailing;
   final String? tooltip;
   final VoidCallback? onTap;
 
-  const _ClassRow({required this.className, super.key, this.trailing, this.tooltip, this.onTap});
+  const _ClassRow({required this.className, super.key, this.leading, this.trailing, this.tooltip, this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -250,7 +261,7 @@ final class _ClassRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: Spacing.m, vertical: 6),
         child: Row(
           children: [
-            Icon(Icons.data_object, size: 14, color: theme.colorScheme.onSurfaceVariant),
+            leading ?? Icon(Icons.data_object, size: 14, color: theme.colorScheme.onSurfaceVariant),
             const SizedBox(width: Spacing.s),
             Flexible(
               child: Text.rich(
@@ -280,7 +291,9 @@ final class _ClassRow extends StatelessWidget {
   }
 }
 
-final class _UsedByList extends ConsumerWidget {
+/// Classes using the target. Each row opens the class at its first use; its chevron expands it into the
+/// individual uses (lines of the class's decompiled source), each opening the class at that use.
+final class _UsedByList extends ConsumerStatefulWidget {
   final XrefTarget target;
   final String selfSha256;
   final OpenUsageCallback onOpenUsage;
@@ -288,7 +301,24 @@ final class _UsedByList extends ConsumerWidget {
   const _UsedByList({required this.target, required this.selfSha256, required this.onOpenUsage});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_UsedByList> createState() => _UsedByListState();
+}
+
+final class _UsedByListState extends ConsumerState<_UsedByList> {
+  /// Expanded rows, by archive and entry (survives a reload of the list).
+  final _expanded = <(String, String)>{};
+
+  @override
+  void didUpdateWidget(_UsedByList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.target != widget.target) _expanded.clear();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final target = widget.target;
+    final selfSha256 = widget.selfSha256;
+    final onOpenUsage = widget.onOpenUsage;
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final state = ref.watch(classUsagesProvider(target));
@@ -315,20 +345,122 @@ final class _UsedByList extends ConsumerWidget {
                   itemCount: usages.length,
                   itemBuilder: (context, index) {
                     final u = usages[index];
-                    return _ClassRow(
+                    final id = (u.archiveSha256, u.entryName);
+                    final expanded = _expanded.contains(id);
+                    final row = _ClassRow(
                       key: Key('usages.usedBy.$index'),
                       className: u.name,
                       tooltip: '${u.archivePath}!/${u.entryName}',
-                      trailing: u.archiveSha256 == selfSha256
+                      leading: PopupOwner(
+                        child: IconButton(
+                          key: Key('usages.usedBy.$index.expand'),
+                          tooltip: expanded ? l10n.usagesHideUses : l10n.usagesShowUses,
+                          iconSize: 16,
+                          visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints.tightFor(width: 24, height: 24),
+                          icon: Icon(expanded ? Icons.expand_more : Icons.chevron_right),
+                          onPressed: () => setState(() => expanded ? _expanded.remove(id) : _expanded.add(id)),
+                        ),
+                      ),
+                      trailing: u.archiveSha256 == selfSha256 && u.useCount < 2
                           ? null
-                          : Text(ArchivesRoute.nameOf(u.archivePath), style: theme.textTheme.bodySmall),
+                          : Text(
+                              [
+                                if (u.useCount > 1) l10n.usagesUseCount(u.useCount),
+                                if (u.archiveSha256 != selfSha256) ArchivesRoute.nameOf(u.archivePath),
+                              ].join(' · '),
+                              key: Key('usages.usedBy.$index.detail'),
+                              style: theme.textTheme.bodySmall,
+                            ),
                       onTap: () => onOpenUsage(u.archiveSha256, u.archivePath, u.entryName, target),
+                    );
+                    if (!expanded) return row;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        row,
+                        _UseSites(
+                          key: Key('usages.usedBy.$index.sites'),
+                          usage: u,
+                          target: target,
+                          keyPrefix: 'usages.usedBy.$index.site',
+                          onOpenUsage: onOpenUsage,
+                        ),
+                      ],
                     );
                   },
                 ),
         ),
       ],
     );
+  }
+}
+
+/// The individual uses of [target] in the class of [usage], found in its decompiled source (decompiled on
+/// demand): line number and line text, each opening the class at that use.
+final class _UseSites extends ConsumerWidget {
+  final ClassUsageEntity usage;
+  final XrefTarget target;
+  final String keyPrefix;
+  final OpenUsageCallback onOpenUsage;
+
+  const _UseSites({
+    required this.usage,
+    required this.target,
+    required this.keyPrefix,
+    required this.onOpenUsage,
+    super.key,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final mono = theme.extension<CodeTheme>()!.textStyle.copyWith(fontSize: 12);
+    final provider = usageSitesProvider((sha256: usage.archiveSha256, entryName: usage.entryName, target: target));
+    const indent = EdgeInsets.only(left: Spacing.m + 24 + Spacing.s, right: Spacing.m);
+    return switch (ref.watch(provider)) {
+      AsyncData(value: final List<UsageSite> sites) when sites.isEmpty => Padding(
+        padding: indent.copyWith(top: Spacing.xs, bottom: Spacing.s),
+        child: Text(l10n.usagesSitesNone, style: theme.textTheme.bodySmall),
+      ),
+      AsyncData(value: final List<UsageSite> sites) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (j, site) in sites.indexed)
+            InkWell(
+              key: Key('$keyPrefix.$j'),
+              onTap: () => onOpenUsage(usage.archiveSha256, usage.archivePath, usage.entryName, target, at: site.range),
+              child: Padding(
+                padding: indent.copyWith(top: 3, bottom: 3),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 72,
+                      child: Text(
+                        l10n.usagesSiteLine(site.line),
+                        style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                      ),
+                    ),
+                    Expanded(
+                      child: Text(site.lineText, style: mono, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+      AsyncError(:final error) => Padding(
+        padding: indent.copyWith(bottom: Spacing.s),
+        child: AppErrorView(error: error, onRetry: () => ref.invalidate(provider)),
+      ),
+      _ => const Padding(
+        padding: EdgeInsets.symmetric(horizontal: Spacing.l, vertical: Spacing.s),
+        child: LinearProgressIndicator(),
+      ),
+    };
   }
 }
 
@@ -448,8 +580,12 @@ final class _UsagesGraph extends ConsumerWidget {
         GraphNode(
           key: Key('$_id.usedBy.$i'),
           label: simpleOf(u.name),
-          detail: u.archiveSha256 == sha256 ? packageOf(u.name) : ArchivesRoute.nameOf(u.archivePath),
+          detail: [
+            if (u.useCount > 1) l10n.usagesUseCount(u.useCount),
+            u.archiveSha256 == sha256 ? packageOf(u.name) : ArchivesRoute.nameOf(u.archivePath),
+          ].where((s) => s.isNotEmpty).join(' · '),
           tooltip: '${u.archivePath}!/${u.entryName}',
+          weight: u.useCount,
           onTap: () => onOpenUsage(u.archiveSha256, u.archivePath, u.entryName, target),
         ),
     ];

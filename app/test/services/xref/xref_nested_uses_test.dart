@@ -84,8 +84,17 @@ void main() {
       memberName: 'lines',
       memberDescriptor: 'Ljava/util/List;',
     );
-    // `lines` is private: used by Invoice itself (add, total) and by its anonymous class.
-    expect(users.map((u) => u.className), containsAll([invoice, r'com/acme/app/Invoice$1']));
+    // `lines` is private: used by Invoice itself (initializer, add, total) and once by its anonymous class.
+    final counts = {for (final u in users) u.className: u.useCount};
+    expect(counts, {invoice: 3, r'com/acme/app/Invoice$1': 1});
+    // A method reference (`Line::price`, an invokedynamic bootstrap argument) counts as a use.
+    final price = await service.usedBy(
+      r'com/acme/app/Invoice$Line',
+      memberKind: MemberRefKindIn.method,
+      memberName: 'price',
+      memberDescriptor: '()Lcom/acme/model/Money;',
+    );
+    expect({for (final u in price) u.className: u.useCount}, containsPair(invoice, 1));
 
     expect((await service.usedBy(invoice)).map((u) => u.className), isNot(contains(invoice)));
     final uses = await service.uses(appSha, 'com/acme/app/Invoice.class');

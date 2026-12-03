@@ -5,14 +5,25 @@ import 'package:seclous_jdecompiler/core/xref/domain/class_usage_entity.dart';
 /// A resolved type name of a source (`TypeLinks`) with the internal name of its class.
 typedef TypeMatch = ({int start, int end, String className});
 
-/// Finds where a decompiled source uses a "used by" target (F6.2), so the code view can reveal that line.
+/// Finds where a decompiled source uses a "used by" target (F6.2), so the code view can reveal those lines.
 ///
-/// Resolved links come first: a member link whose candidates contain the member (literal owner, name,
-/// descriptor), or a type link to the class. Without one (the index lacks the reference, the link was ambiguous
-/// in another way), the first plausible name: `name(` / `::name` for methods, `.name` for fields, the simple
-/// name for classes. `import` / `package` lines only count when nothing else matches.
+/// Resolved links come first: member links whose candidates contain the member (literal owner, name,
+/// descriptor), or type links to the class. Without any (the index lacks the reference, the link was ambiguous
+/// in another way), the plausible names: `name(` / `::name` for methods, `.name` for fields (any `name` if no
+/// dotted one), the simple name for classes. Declarations are never uses; `import` / `package` lines only count
+/// when nothing else matches.
 abstract final class UsageLocator {
+  /// The first use of [target] (what [findAll] lists first), or `null`.
   static CodeRange? find(
+    String text,
+    JavaTokens tokens,
+    XrefTarget target, {
+    required List<MemberLink> memberLinks,
+    required List<TypeMatch> typeLinks,
+  }) => findAll(text, tokens, target, memberLinks: memberLinks, typeLinks: typeLinks).firstOrNull;
+
+  /// Every use of [target] in the source, in source order.
+  static List<CodeRange> findAll(
     String text,
     JavaTokens tokens,
     XrefTarget target, {
@@ -20,23 +31,25 @@ abstract final class UsageLocator {
     required List<TypeMatch> typeLinks,
   }) {
     final header = _HeaderLines(text);
-    CodeRange? first(Iterable<CodeRange> ranges) {
-      CodeRange? inHeader;
-      for (final r in ranges) {
-        if (!header.contains(r.start)) return r;
-        inHeader ??= r;
-      }
-      return inHeader;
+    List<CodeRange> body(Iterable<CodeRange> ranges) {
+      final all = ranges.toList();
+      final outside = [
+        for (final r in all)
+          if (!header.contains(r.start)) r,
+      ];
+      return outside.isNotEmpty ? outside : all;
     }
 
     final memberName = target.memberName;
     if (memberName == null) {
       final simple = target.className.substring(target.className.lastIndexOf(RegExp(r'[/$]')) + 1);
-      return first([
-            for (final l in typeLinks)
-              if (l.className == target.className) (start: l.start, end: l.end),
-          ]) ??
-          first(tokens.identifiers.where((id) => text.substring(id.start, id.end) == simple));
+      final linked = body([
+        for (final l in typeLinks)
+          if (l.className == target.className) (start: l.start, end: l.end),
+      ]);
+      return linked.isNotEmpty
+          ? linked
+          : body(tokens.identifiers.where((id) => text.substring(id.start, id.end) == simple));
     }
 
     final isMethod = target.memberKind == XrefMemberKind.method;
@@ -55,14 +68,15 @@ abstract final class UsageLocator {
     );
     final calls = named.where((id) => _next(text, id.end) == '(' || _previous(text, id.start) == ':');
     final fields = named.where((id) => _next(text, id.end) != '(');
-    return first([
-          for (final l in memberLinks)
-            if (!l.declaration && l.targets.any(matches)) (start: l.start, end: l.end),
-        ]) ??
-        (isMethod
-            ? first(calls)
-            // `x.name` first; an inherited field may be used without a dot.
-            : first(fields.where((id) => _previous(text, id.start) == '.')) ?? first(fields));
+    final linked = body([
+      for (final l in memberLinks)
+        if (!l.declaration && l.targets.any(matches)) (start: l.start, end: l.end),
+    ]);
+    if (linked.isNotEmpty) return linked;
+    if (isMethod) return body(calls);
+    // `x.name` uses; without any, also plain `name` (an inherited field used without a dot, or a local).
+    final dotted = body(fields.where((id) => _previous(text, id.start) == '.'));
+    return dotted.isNotEmpty ? dotted : body(fields);
   }
 
   static String _previous(String text, int start) {

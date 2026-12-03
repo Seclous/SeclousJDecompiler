@@ -5,8 +5,7 @@ import 'package:seclous_jdecompiler/config/routes.dart';
 import 'package:seclous_jdecompiler/config/theme.dart';
 import 'package:seclous_jdecompiler/core/code_view/domain/java_tokenizer.dart';
 import 'package:seclous_jdecompiler/core/code_view/domain/member_links.dart';
-import 'package:seclous_jdecompiler/core/code_view/domain/type_links.dart';
-import 'package:seclous_jdecompiler/core/code_view/domain/usage_locator.dart';
+import 'package:seclous_jdecompiler/core/code_view/domain/source_links.dart';
 import 'package:seclous_jdecompiler/core/common/errors/app_exception.dart';
 import 'package:seclous_jdecompiler/core/common/errors/exception_mapper.dart';
 import 'package:seclous_jdecompiler/core/decompilation/domain/decompiled_source_entity.dart';
@@ -52,6 +51,9 @@ final class SourceView extends ConsumerWidget {
   /// declaration is revealed right here, outside the navigation history.
   final ValueChanged<CodeRange>? onGoToDeclaration;
 
+  /// Shows another use of the revealed target (the step bar); without it, it is revealed right here.
+  final StepUseCallback? onStepUse;
+
   const SourceView({
     required this.sha256,
     required this.entry,
@@ -60,6 +62,7 @@ final class SourceView extends ConsumerWidget {
     this.reveal,
     this.onFollowLink,
     this.onGoToDeclaration,
+    this.onStepUse,
     super.key,
   });
 
@@ -81,6 +84,7 @@ final class SourceView extends ConsumerWidget {
         reveal: reveal,
         onFollowLink: onFollowLink,
         onGoToDeclaration: onGoToDeclaration,
+        onStepUse: onStepUse,
       ),
       AsyncError(:final error) when !state.isLoading => _JavaOrError(error: error, onRetry: retry),
       _ => Center(
@@ -108,6 +112,7 @@ final class _Result extends ConsumerWidget {
   final SourceReveal? reveal;
   final ValueChanged<CodeRange>? onFollowLink;
   final ValueChanged<CodeRange>? onGoToDeclaration;
+  final StepUseCallback? onStepUse;
 
   const _Result({
     required this.sha256,
@@ -119,6 +124,7 @@ final class _Result extends ConsumerWidget {
     required this.reveal,
     required this.onFollowLink,
     required this.onGoToDeclaration,
+    required this.onStepUse,
   });
 
   @override
@@ -235,6 +241,7 @@ final class _Result extends ConsumerWidget {
             onOpenMemberUsages: onOpenMemberUsages,
             onFollowLink: onFollowLink,
             onGoToDeclaration: onGoToDeclaration,
+            onStepUse: onStepUse,
             reveal: reveal,
             // Links are what the use is looked up in; without them only plain names are found. Declarations come
             // from the class file: without them a use could be placed on the declaration itself.
@@ -277,6 +284,7 @@ final class _SourceCode extends StatefulWidget {
   final ValueChanged<MemberReferenceEntity>? onOpenMemberUsages;
   final ValueChanged<CodeRange>? onFollowLink;
   final ValueChanged<CodeRange>? onGoToDeclaration;
+  final StepUseCallback? onStepUse;
   final SourceReveal? reveal;
 
   /// The link targets are loaded: [reveal] can be looked up.
@@ -294,6 +302,7 @@ final class _SourceCode extends StatefulWidget {
     this.onOpenMemberUsages,
     this.onFollowLink,
     this.onGoToDeclaration,
+    this.onStepUse,
     this.reveal,
   });
 
@@ -303,17 +312,24 @@ final class _SourceCode extends StatefulWidget {
 
 final class _SourceCodeState extends State<_SourceCode> {
   late JavaTokens _tokens = JavaTokenizer.tokenize(widget.text);
-  List<TypeLink<ClassDependencyEntity>> _typeMatches = const [];
-  List<MemberLink> _memberMatches = const [];
-  late List<CodeLink> _links = _resolveLinks();
+  late SourceLinks _source;
+  late List<CodeLink> _links;
 
-  /// The reveal looked up last, and where it points.
+  /// The reveal handled last, and where it points.
   SourceReveal? _revealFor;
   CodeReveal? _codeReveal;
+
+  /// Uses of the revealed target in this source (the step bar), looked up once the links are known; the reveal
+  /// they belong to; where the view is among them; whether the user closed the bar.
+  List<CodeRange>? _uses;
+  SourceReveal? _usesFor;
+  CodeRange? _at;
+  var _usesClosed = false;
 
   @override
   void initState() {
     super.initState();
+    _links = _resolveLinks();
     _locateReveal();
   }
 
@@ -332,61 +348,55 @@ final class _SourceCodeState extends State<_SourceCode> {
     _locateReveal();
   }
 
-  /// Looks a new [_SourceCode.reveal] up once the links are known (once per reveal); a range needs no lookup.
+  /// Handles a new [_SourceCode.reveal]: a range is shown at once; a target's uses are looked up once the links are
+  /// known (the first one is shown unless a range was given).
   void _locateReveal() {
     final reveal = widget.reveal;
-    if (reveal == null || identical(reveal, _revealFor)) return;
-    if (reveal.range case final at?) {
+    if (reveal == null) return;
+    if (!identical(reveal, _revealFor)) {
       _revealFor = reveal;
-      _codeReveal = CodeReveal(at.start, at.end);
-      return;
+      _uses = null;
+      _usesFor = null;
+      _usesClosed = false;
+      _at = reveal.range;
+      if (reveal.range case final at?) _codeReveal = CodeReveal(at.start, at.end);
     }
-    if (!widget.revealReady) return;
-    _revealFor = reveal;
-    final range = UsageLocator.find(
-      widget.text,
-      _tokens,
-      reveal.target!,
-      memberLinks: _memberMatches,
-      typeLinks: [for (final l in _typeMatches) (start: l.start, end: l.end, className: l.target.className)],
-    );
-    _codeReveal = range == null ? null : CodeReveal(range.start, range.end);
+    final target = reveal.target;
+    if (target == null || identical(reveal, _usesFor) || !widget.revealReady) return;
+    _usesFor = reveal;
+    final uses = _source.usesOf(target);
+    _uses = uses;
+    if (reveal.range == null) {
+      _at = uses.firstOrNull;
+      _codeReveal = _at == null ? null : CodeReveal(_at!.start, _at!.end);
+    }
   }
 
-  /// The top-level class's own (non-synthetic) fields and methods as link targets in this archive.
-  List<MemberReferenceEntity> _declared() {
-    final info = widget.classInfo;
-    if (info == null) return const [];
-    MemberReferenceEntity of(MemberEntity m, XrefMemberKind kind) => MemberReferenceEntity(
-      ownerClass: info.internalName,
-      kind: kind,
-      name: m.name,
-      descriptor: m.descriptor,
-      archiveSha256: widget.sha256,
-      archivePath: '', // the shown archive: opened as a tab, its path is not needed
-      entryName: '${widget.topLevelClass}.class',
-    );
-    return [
-      for (final f in info.fields)
-        if (!f.isSynthetic) of(f, XrefMemberKind.field),
-      for (final m in info.methods)
-        if (!m.isSynthetic && !m.name.startsWith('<')) of(m, XrefMemberKind.method),
-    ];
+  /// Shows use [to] of the revealed target: a navigation through [_SourceCode.onStepUse], else right here.
+  void _stepTo(CodeRange to) {
+    final target = widget.reveal?.target;
+    if (target == null) return;
+    if (widget.onStepUse case final step?) return step(target, to);
+    setState(() {
+      _at = to;
+      _codeReveal = CodeReveal(to.start, to.end);
+    });
   }
 
   /// Resolves type and member names; only those with a callback become clickable.
   List<CodeLink> _resolveLinks() {
-    _typeMatches = TypeLinks.resolve(
-      widget.text,
-      _tokens.identifiers,
-      widget.targets,
-      (target) => target.className,
+    _source = SourceLinks.resolve(
+      text: widget.text,
+      tokens: _tokens,
+      sha256: widget.sha256,
       topLevelClass: widget.topLevelClass,
+      typeTargets: widget.targets,
+      classInfo: widget.classInfo,
+      memberTargets: widget.memberTargets,
     );
-    _memberMatches = MemberLinks.resolve(widget.text, _tokens, declared: _declared(), referenced: widget.memberTargets);
     final types = [
       if (widget.onOpenClass case final open?)
-        for (final link in _typeMatches)
+        for (final link in _source.types)
           CodeLink(link.start, link.end, (_) {
             final t = link.target;
             widget.onFollowLink?.call((start: link.start, end: link.end));
@@ -395,7 +405,7 @@ final class _SourceCodeState extends State<_SourceCode> {
     ];
     final members = [
       if (widget.onOpenMemberUsages != null)
-        for (final link in _memberMatches)
+        for (final link in _source.members)
           CodeLink(link.start, link.end, (position) => _openMember(link, position), member: true),
     ];
     return [...types, ...members]..sort((a, b) => a.start - b.start);
@@ -420,7 +430,7 @@ final class _SourceCodeState extends State<_SourceCode> {
   /// Where [member] is declared in this source (a declaration link naming only it, else any naming it).
   CodeRange? _declarationOf(MemberReferenceEntity member) {
     CodeRange? any;
-    for (final l in _memberMatches) {
+    for (final l in _source.members) {
       if (!l.declaration || !l.targets.contains(member)) continue;
       if (l.targets.length == 1) return (start: l.start, end: l.end);
       any ??= (start: l.start, end: l.end);
@@ -456,26 +466,133 @@ final class _SourceCodeState extends State<_SourceCode> {
   }
 
   @override
-  Widget build(BuildContext context) => HighlightedCodeView(
-    text: widget.text,
-    tokens: _tokens.tokens,
-    links: _links,
-    textKey: const Key('source.text'),
-    scrollKey: const Key('source.scroll'),
-    horizontalKey: const Key('source.hscroll'),
-    reveal: _codeReveal,
-  );
+  Widget build(BuildContext context) {
+    final code = HighlightedCodeView(
+      text: widget.text,
+      tokens: _tokens.tokens,
+      links: _links,
+      textKey: const Key('source.text'),
+      scrollKey: const Key('source.scroll'),
+      horizontalKey: const Key('source.hscroll'),
+      reveal: _codeReveal,
+    );
+    final target = widget.reveal?.target;
+    final uses = _uses;
+    if (target == null || uses == null || _usesClosed) return code;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _UseStepper(
+          target: target,
+          uses: uses,
+          at: _at,
+          onStep: _stepTo,
+          onClose: () => setState(() => _usesClosed = true),
+        ),
+        const Divider(height: 1),
+        Expanded(child: code),
+      ],
+    );
+  }
 }
 
-/// Asks the *Source* tab to show where the class uses [target] (a *Usages* row was opened), or the [range] given
-/// (navigation history, a jump to a declaration). Compared by identity: each request reveals once.
+/// Bar above the source while it shows uses of a target (a *Usages* row or use was opened): "Use 2 of 5" and
+/// previous / next (wrapping around). When the view is between uses (it followed a link and came back), previous
+/// / next go to the nearest use before / after it.
+final class _UseStepper extends StatelessWidget {
+  final XrefTarget target;
+  final List<CodeRange> uses;
+  final CodeRange? at;
+  final ValueChanged<CodeRange> onStep;
+  final VoidCallback onClose;
+
+  const _UseStepper({
+    required this.target,
+    required this.uses,
+    required this.at,
+    required this.onStep,
+    required this.onClose,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final name = target.memberName ?? JavaDescriptors.className(target.className).split('.').last;
+    final position = at?.start ?? -1;
+    final index = uses.indexWhere((u) => u.start == position);
+    final before = uses.lastIndexWhere((u) => u.start < position);
+    final after = uses.indexWhere((u) => u.start > position);
+    final previous = index >= 0
+        ? uses[(index - 1 + uses.length) % uses.length]
+        : before >= 0
+        ? uses[before]
+        : uses.lastOrNull;
+    final next = index >= 0 ? uses[(index + 1) % uses.length] : (after >= 0 ? uses[after] : uses.firstOrNull);
+    final canStep = uses.length > 1 || (index < 0 && uses.isNotEmpty);
+
+    Widget button(String key, String tooltip, IconData icon, CodeRange? to) => PopupOwner(
+      child: IconButton(
+        key: Key(key),
+        tooltip: tooltip,
+        iconSize: 18,
+        visualDensity: VisualDensity.compact,
+        icon: Icon(icon),
+        onPressed: canStep && to != null ? () => onStep(to) : null,
+      ),
+    );
+
+    return Container(
+      key: const Key('source.uses'),
+      color: theme.colorScheme.surfaceContainerHighest,
+      padding: const EdgeInsets.fromLTRB(Spacing.m, 0, Spacing.xs, 0),
+      child: Row(
+        children: [
+          Icon(Icons.manage_search, size: 16, color: theme.colorScheme.onSurfaceVariant),
+          const SizedBox(width: Spacing.s),
+          Expanded(
+            child: Text(
+              uses.isEmpty
+                  ? l10n.sourceUsesNone(name)
+                  : index >= 0
+                  ? l10n.sourceUsesPosition(index + 1, uses.length, name)
+                  : l10n.sourceUsesCount(uses.length, name),
+              key: const Key('source.uses.label'),
+              style: theme.textTheme.bodySmall,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          button('source.uses.previous', l10n.sourceUsesPrevious, Icons.keyboard_arrow_up, previous),
+          button('source.uses.next', l10n.sourceUsesNext, Icons.keyboard_arrow_down, next),
+          PopupOwner(
+            child: IconButton(
+              key: const Key('source.uses.close'),
+              tooltip: l10n.sourceUsesClose,
+              iconSize: 16,
+              visualDensity: VisualDensity.compact,
+              icon: const Icon(Icons.close),
+              onPressed: onClose,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Asks the *Source* tab to show where the class uses [target] — the use at [range], or its first use — or just
+/// [range] (navigation history, a jump to a declaration). With a target, a bar steps through all its uses.
+/// Compared by identity: each request reveals once.
+/// Shows use [at] of [target] in the shown source (the step bar of the *Source* tab).
+typedef StepUseCallback = void Function(XrefTarget target, CodeRange at);
+
 final class SourceReveal {
   final XrefTarget? target;
   final CodeRange? range;
 
-  SourceReveal(XrefTarget this.target) : range = null;
+  SourceReveal(XrefTarget this.target, {this.range});
 
-  SourceReveal.at(CodeRange this.range) : target = null;
+  SourceReveal.at(CodeRange this.range, {this.target});
 }
 
 /// Error of the source view. Missing or too old Java gets the Java-home prompt (F4.1): pick a folder

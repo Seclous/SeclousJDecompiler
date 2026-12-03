@@ -47,11 +47,15 @@ final class ClassUsageEntity {
   /// Internal name.
   final String className;
 
+  /// How often the class uses the member target, by its bytecode (1 for a class target).
+  final int useCount;
+
   const ClassUsageEntity({
     required this.archiveSha256,
     required this.archivePath,
     required this.entryName,
     required this.className,
+    this.useCount = 1,
   });
 
   /// `com.acme.Foo`.

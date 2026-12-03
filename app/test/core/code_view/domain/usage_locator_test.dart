@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:seclous_jdecompiler/core/code_view/domain/java_tokenizer.dart';
 import 'package:seclous_jdecompiler/core/code_view/domain/member_links.dart';
+import 'package:seclous_jdecompiler/core/code_view/domain/source_links.dart';
 import 'package:seclous_jdecompiler/core/code_view/domain/usage_locator.dart';
 import 'package:seclous_jdecompiler/core/xref/domain/class_usage_entity.dart';
 
@@ -151,5 +152,52 @@ class Invoice {
     // Unlinked uses (the plain-name fallback) skip the declarations too.
     expect(findOwn(helper, withLinks: false), '6:helper');
     expect(findOwn(count, withLinks: false), '6:count');
+  });
+
+  test('findAll lists every use in source order; sites carry line number and line text', () {
+    const multi = '''
+package com.acme;
+
+import com.acme.model.Money;
+
+class Invoice {
+    private int helper(int x) { return x; }
+
+    void run(Money m) {
+        helper(1);
+        int y = helper(
+            helper(2));
+    }
+}
+''';
+    final multiTokens = JavaTokenizer.tokenize(multi);
+    const helper = XrefTarget.ofMember(
+      'com/acme/Invoice',
+      kind: XrefMemberKind.method,
+      name: 'helper',
+      descriptor: '(I)I',
+    );
+    final declared = [member('com/acme/Invoice', 'helper', '(I)I')];
+    final links = MemberLinks.resolve(multi, multiTokens, declared: declared, referenced: declared);
+    final uses = UsageLocator.findAll(multi, multiTokens, helper, memberLinks: links, typeLinks: const []);
+    expect(uses, hasLength(3)); // the declaration is not a use
+    expect(UsageLocator.find(multi, multiTokens, helper, memberLinks: links, typeLinks: const []), uses.first);
+
+    final sites = UsageSite.all(multi, uses);
+    expect(
+      [for (final s in sites) '${s.line}:${s.lineText}'],
+      ['9:helper(1);', '10:int y = helper(', '11:helper(2));'],
+    );
+    expect(multi.substring(sites[2].range.start, sites[2].range.end), 'helper');
+
+    // A class: its uses outside the import lines (the import only counts when nothing else does).
+    final money = UsageLocator.findAll(
+      multi,
+      multiTokens,
+      const XrefTarget.ofClass('com/acme/model/Money'),
+      memberLinks: const [],
+      typeLinks: const [],
+    );
+    expect([for (final s in UsageSite.all(multi, money)) s.line], [8]);
   });
 }

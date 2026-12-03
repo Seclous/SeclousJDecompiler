@@ -85,6 +85,9 @@ abstract final class ClassFileParser {
   /// annotations (class, field, method and parameter level, including nested annotations, enum and
   /// class values). The class itself is left out of [ClassReferencesIn.types], but references to its own
   /// members are kept (uses of a private method inside its class, F6.2); array types count as their element type.
+  /// [ClassReferencesIn.useCounts] says how often the bytecode uses each member: field and method instructions,
+  /// plus `invokedynamic` sites whose bootstrap arguments are method handles to it (method references such as
+  /// `this::m`); bridge methods don't count (the compiler wrote them, not the source).
   ///
   /// Throws [ClassFileFormatException] if [bytes] are not a well-formed class file. Malformed annotation
   /// attributes are skipped.
@@ -99,6 +102,11 @@ abstract final class ClassFileParser {
       final thisClass = pool.className(r.u2()) ?? (throw const ClassFileFormatException('Missing this_class'));
       final types = <String>{};
       final members = <MemberRefIn>{};
+      // Member reference at each constant-pool index; instructions point at these.
+      final refAt = <int, MemberRefIn>{};
+      final uses = <int, int>{}; // constant-pool index of a member ref -> instructions using it
+      final indyUses = <int, int>{}; // constant-pool index of an InvokeDynamic -> instructions using it
+      var bootstrapArguments = const <List<int>>[];
 
       void addType(String internalName) {
         if (internalName.startsWith('[')) {
@@ -121,14 +129,14 @@ abstract final class ClassFileParser {
             if (owner == null || name == null || descriptor == null) continue;
             addDescriptorTypes(descriptor, types);
             if (owner.startsWith('[')) continue; // e.g. `[I.clone()`: no class member.
-            members.add(
-              MemberRefIn(
-                kind: pool.tag(i) == _fieldRef ? MemberRefKindIn.field : MemberRefKindIn.method,
-                owner: owner,
-                name: name,
-                descriptor: descriptor,
-              ),
+            final ref = MemberRefIn(
+              kind: pool.tag(i) == _fieldRef ? MemberRefKindIn.field : MemberRefKindIn.method,
+              owner: owner,
+              name: name,
+              descriptor: descriptor,
             );
+            members.add(ref);
+            refAt[i] = ref;
           case _methodType:
             if (pool.utf8OrNull(pool.value(i)) case final descriptor?) addDescriptorTypes(descriptor, types);
           case _dynamic || _invokeDynamic:
@@ -140,13 +148,17 @@ abstract final class ClassFileParser {
       r.skip(2); // super_class: a CONSTANT_Class entry, collected above.
       r.skip(r.u2() * 2); // Interfaces: CONSTANT_Class entries, collected above.
 
-      void readAttributes() {
+      void readAttributes({bool code = false}) {
         for (var a = r.u2(); a > 0; a--) {
           final name = pool.utf8(r.u2());
           final length = r.u4();
           final end = r.offset + length;
           if (_annotationAttributes.contains(name)) {
             _readAnnotationTypes(r.bytes(length), name, pool, types);
+          } else if (code && name == 'Code') {
+            _countCodeUses(r.bytes(length), uses, indyUses);
+          } else if (name == 'BootstrapMethods') {
+            bootstrapArguments = _bootstrapArguments(r.bytes(length));
           }
           r.seek(end);
         }
@@ -154,19 +166,116 @@ abstract final class ClassFileParser {
 
       for (var kind = 0; kind < 2; kind++) {
         for (var i = r.u2(); i > 0; i--) {
-          r.skip(2);
+          final memberAccess = r.u2();
           r.u2(); // name
           addDescriptorTypes(pool.utf8(r.u2()), types);
-          readAttributes();
+          readAttributes(code: kind == 1 && memberAccess & _accBridge == 0);
         }
       }
       readAttributes();
 
+      // Method handles in the bootstrap arguments of each invokedynamic site (`this::helper`).
+      for (final MapEntry(key: indy, value: count) in indyUses.entries) {
+        if (indy < 1 || indy > pool.count || pool.tag(indy) != _invokeDynamic) continue;
+        final bootstrap = pool.value(indy) >> 16;
+        if (bootstrap >= bootstrapArguments.length) continue;
+        for (final argument in bootstrapArguments[bootstrap]) {
+          if (argument > 0 && argument <= pool.count && pool.tag(argument) == _methodHandle) {
+            final target = pool.value(argument);
+            if (refAt.containsKey(target)) uses[target] = (uses[target] ?? 0) + count;
+          }
+        }
+      }
+      final useCounts = <MemberRefIn, int>{};
+      for (final MapEntry(key: index, value: ref) in refAt.entries) {
+        useCounts[ref] = (useCounts[ref] ?? 0) + (uses[index] ?? 0);
+      }
+      // A reference no instruction uses (an annotation default, a stripped method body) still counts once.
+      useCounts.updateAll((_, count) => count < 1 ? 1 : count);
+
       types.remove(thisClass);
-      return ClassReferencesIn(major: major, accessFlags: access, thisClass: thisClass, types: types, members: members);
+      return ClassReferencesIn(
+        major: major,
+        accessFlags: access,
+        thisClass: thisClass,
+        types: types,
+        members: members,
+        useCounts: useCounts,
+      );
     } on RangeError {
       throw const ClassFileFormatException('Truncated class file');
     }
+  }
+
+  static const _accBridge = 0x0040;
+
+  /// Counts, in a `Code` attribute body, the field / method instructions per constant-pool index ([uses]) and the
+  /// `invokedynamic` instructions per InvokeDynamic constant ([indyUses]). Stops quietly at malformed code.
+  static void _countCodeUses(Uint8List body, Map<int, int> uses, Map<int, int> indyUses) {
+    final r = _Reader(body);
+    try {
+      r.skip(4); // max_stack, max_locals
+      final code = r.bytes(r.u4());
+      var pc = 0;
+      while (pc < code.length) {
+        final op = code[pc];
+        if (op >= 0xB2 && op <= 0xBA) {
+          final index = code[pc + 1] << 8 | code[pc + 2];
+          if (op == 0xBA) {
+            indyUses[index] = (indyUses[index] ?? 0) + 1;
+          } else {
+            uses[index] = (uses[index] ?? 0) + 1;
+          }
+        }
+        final length = _instructionLength(code, pc);
+        if (length <= 0) return;
+        pc += length;
+      }
+    } on RangeError {
+      // Truncated code: keep what was counted.
+    }
+  }
+
+  /// Length of the instruction at [pc] (JVMS §6.5), or 0 for an unknown opcode.
+  static int _instructionLength(Uint8List code, int pc) {
+    final op = code[pc];
+    int u4(int at) => code[at] << 24 | code[at + 1] << 16 | code[at + 2] << 8 | code[at + 3];
+    switch (op) {
+      case 0xAA: // tableswitch: padding, default, low, high, (high - low + 1) offsets
+        final base = pc + 1 + (4 - (pc + 1) % 4) % 4;
+        return base - pc + 12 + (u4(base + 8).toSigned(32) - u4(base + 4).toSigned(32) + 1) * 4;
+      case 0xAB: // lookupswitch: padding, default, npairs, pairs
+        final base = pc + 1 + (4 - (pc + 1) % 4) % 4;
+        return base - pc + 8 + u4(base + 4).toSigned(32) * 8;
+      case 0xC4: // wide
+        return code[pc + 1] == 0x84 ? 6 : 4;
+    }
+    if (op <= 0x0F) return 1;
+    if (op == 0x10 || op == 0x12 || (op >= 0x15 && op <= 0x19) || (op >= 0x36 && op <= 0x3A)) return 2;
+    if (op == 0x11 || op == 0x13 || op == 0x14 || op == 0x84) return 3;
+    if (op >= 0x99 && op <= 0xA8) return 3;
+    if (op == 0xA9 || op == 0xBC) return 2;
+    if (op >= 0xB2 && op <= 0xB8) return 3;
+    if (op == 0xB9 || op == 0xBA || op == 0xC8 || op == 0xC9) return 5;
+    if (op == 0xBB || op == 0xBD || op == 0xC0 || op == 0xC1 || op == 0xC6 || op == 0xC7) return 3;
+    if (op == 0xC5) return 4;
+    if (op <= 0xC3 || op == 0xCA || op >= 0xFE) return 1;
+    return 0;
+  }
+
+  /// Arguments (constant-pool indexes) of each bootstrap method in a `BootstrapMethods` attribute body.
+  static List<List<int>> _bootstrapArguments(Uint8List body) {
+    final r = _Reader(body);
+    final methods = <List<int>>[];
+    try {
+      for (var m = r.u2(); m > 0; m--) {
+        r.skip(2); // bootstrap_method_ref
+        methods.add([for (var a = r.u2(); a > 0; a--) r.u2()]);
+      }
+    } on RangeError {
+      // Malformed: keep what was read.
+    }
+    return methods;
   }
 
   static const _annotationAttributes = {
