@@ -4,6 +4,7 @@ import 'package:seclous_jdecompiler/config/theme.dart';
 import 'package:seclous_jdecompiler/core/scan/domain/java_version.dart';
 import 'package:seclous_jdecompiler/presentation/common/format/formatters.dart';
 import 'package:seclous_jdecompiler/presentation/common/l10n/l10n_extension.dart';
+import 'package:seclous_jdecompiler/presentation/common/widgets/popup_owner.dart';
 import 'package:seclous_jdecompiler/presentation/dashboard/widgets/overview_card.dart';
 
 /// Single-series bar chart: classes per Java version (magnitude → one hue, no legend; the card title
@@ -40,7 +41,7 @@ final class JavaVersionChart extends StatelessWidget {
           children: [
             for (final MapEntry(key: major, value: count) in entries)
               Expanded(
-                child: Tooltip(
+                child: AppTooltip(
                   message: l10n.overviewJavaVersionBar(JavaVersion.fromMajor(major), Formatters.count(count, locale)),
                   child: Padding(
                     // Surface gap between adjacent bars.

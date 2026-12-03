@@ -17,6 +17,7 @@ import 'package:seclous_jdecompiler/presentation/common/l10n/l10n_extension.dart
 import 'package:seclous_jdecompiler/presentation/common/pickers/path_picker.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/app_backdrop.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/empty_state_view.dart';
+import 'package:seclous_jdecompiler/presentation/common/widgets/popup_owner.dart';
 import 'package:seclous_jdecompiler/presentation/dashboard/dashboard_tab.dart';
 import 'package:seclous_jdecompiler/presentation/dashboard/widgets/dashboard_status_bar.dart';
 import 'package:seclous_jdecompiler/presentation/dashboard/widgets/dashboard_top_bar.dart';
@@ -173,11 +174,15 @@ final class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       if (others.isNotEmpty) ...[
         const Divider(height: 1),
         for (final r in others)
-          MenuItemButton(
-            key: Key('workspaceMenu.recent.${r.path}'),
-            leadingIcon: const Icon(Icons.history, size: 18),
-            onPressed: () => _openRecent(r.path),
-            child: Tooltip(message: r.path, child: Text(r.name)),
+          // Tooltip around the item: inside it, the item would merge the popup owner away (arc42 TD-1).
+          AppTooltip(
+            message: r.path,
+            child: MenuItemButton(
+              key: Key('workspaceMenu.recent.${r.path}'),
+              leadingIcon: const Icon(Icons.history, size: 18),
+              onPressed: () => _openRecent(r.path),
+              child: Text(r.name),
+            ),
           ),
       ],
       if (workspace != null) ...[

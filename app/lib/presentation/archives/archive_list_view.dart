@@ -11,6 +11,7 @@ import 'package:seclous_jdecompiler/presentation/common/errors/app_error_view.da
 import 'package:seclous_jdecompiler/presentation/common/format/formatters.dart';
 import 'package:seclous_jdecompiler/presentation/common/l10n/l10n_extension.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/archive_kind_badge.dart';
+import 'package:seclous_jdecompiler/presentation/common/widgets/popup_owner.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/resizable_pane.dart';
 
 /// Archives tab (`mockups/d1-archives.html`): every archive of the workspace, nested (tree of
@@ -322,19 +323,21 @@ final class _ArchiveRow extends StatelessWidget {
             width: 24,
             child: onToggle == null
                 ? null
-                : IconButton(
-                    key: Key('archives.expand.${item.locationId}'),
-                    padding: EdgeInsets.zero,
-                    iconSize: 16,
-                    tooltip: row.expanded ? l10n.commonCollapse : l10n.commonExpand,
-                    icon: Icon(row.expanded ? Icons.expand_more : Icons.chevron_right),
-                    onPressed: onToggle,
+                : PopupOwner(
+                    child: IconButton(
+                      key: Key('archives.expand.${item.locationId}'),
+                      padding: EdgeInsets.zero,
+                      iconSize: 16,
+                      tooltip: row.expanded ? l10n.commonCollapse : l10n.commonExpand,
+                      icon: Icon(row.expanded ? Icons.expand_more : Icons.chevron_right),
+                      onPressed: onToggle,
+                    ),
                   ),
           ),
           ArchiveKindBadge(kind: item.kind, size: 16),
           const SizedBox(width: Spacing.s),
           Expanded(
-            child: Tooltip(
+            child: AppTooltip(
               message: '${item.path}\nSHA-256 ${item.sha256}',
               waitDuration: const Duration(milliseconds: 600),
               child: text(item.name, style: mono.copyWith(fontWeight: FontWeight.w600)),
@@ -444,17 +447,21 @@ final class _Toolbar extends StatelessWidget {
           onSelectionChanged: (s) => onNestedChanged(s.single),
         ),
         if (nested) ...[
-          IconButton(
-            key: const Key('archives.expandAll'),
-            tooltip: l10n.commonExpandAll,
-            icon: const Icon(Icons.unfold_more, size: 20),
-            onPressed: onExpandAll,
+          PopupOwner(
+            child: IconButton(
+              key: const Key('archives.expandAll'),
+              tooltip: l10n.commonExpandAll,
+              icon: const Icon(Icons.unfold_more, size: 20),
+              onPressed: onExpandAll,
+            ),
           ),
-          IconButton(
-            key: const Key('archives.collapseAll'),
-            tooltip: l10n.commonCollapseAll,
-            icon: const Icon(Icons.unfold_less, size: 20),
-            onPressed: onCollapseAll,
+          PopupOwner(
+            child: IconButton(
+              key: const Key('archives.collapseAll'),
+              tooltip: l10n.commonCollapseAll,
+              icon: const Icon(Icons.unfold_less, size: 20),
+              onPressed: onCollapseAll,
+            ),
           ),
         ],
       ],

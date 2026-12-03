@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:seclous_jdecompiler/config/constants.dart';
 import 'package:seclous_jdecompiler/core/layout/state/pane_layout_provider.dart';
 import 'package:seclous_jdecompiler/presentation/common/l10n/l10n_extension.dart';
+import 'package:seclous_jdecompiler/presentation/common/widgets/popup_owner.dart';
 
 /// Which side of the main content a [ResizablePane] sits on (the drag handle faces the content).
 enum PaneSide { left, right }
@@ -144,7 +145,7 @@ final class _ResizeHandleState extends State<_ResizeHandle> {
     final active = _hovered || _focused || widget.dragging;
     return Semantics(
       label: context.l10n.commonResizePane,
-      child: Tooltip(
+      child: AppTooltip(
         message: context.l10n.commonResizePane,
         waitDuration: const Duration(milliseconds: 800),
         child: Focus(

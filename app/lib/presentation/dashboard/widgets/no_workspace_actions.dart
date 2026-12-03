@@ -3,6 +3,7 @@ import 'package:seclous_jdecompiler/config/constants.dart';
 import 'package:seclous_jdecompiler/config/theme.dart';
 import 'package:seclous_jdecompiler/core/workspace/domain/recent_workspace_entity.dart';
 import 'package:seclous_jdecompiler/presentation/common/l10n/l10n_extension.dart';
+import 'package:seclous_jdecompiler/presentation/common/widgets/popup_owner.dart';
 
 /// Primary actions of the "no workspace" empty state (UI guidelines §6) plus the recent workspaces.
 final class NoWorkspaceActions extends StatelessWidget {
@@ -76,10 +77,12 @@ final class NoWorkspaceActions extends StatelessWidget {
                         ),
                       ),
                       onTap: () => onOpenRecent(workspace.path),
-                      trailing: IconButton(
-                        tooltip: l10n.workspaceRecentForget,
-                        icon: const Icon(Icons.close, size: 16),
-                        onPressed: () => onForgetRecent(workspace.path),
+                      trailing: PopupOwner(
+                        child: IconButton(
+                          tooltip: l10n.workspaceRecentForget,
+                          icon: const Icon(Icons.close, size: 16),
+                          onPressed: () => onForgetRecent(workspace.path),
+                        ),
                       ),
                     ),
                 ],

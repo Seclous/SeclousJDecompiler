@@ -9,6 +9,7 @@ import 'package:seclous_jdecompiler/presentation/workspace/create_workspace_dial
 
 import '../../helpers/fake_path_picker.dart';
 import '../../helpers/fake_workspace_repo.dart';
+import '../../helpers/overlay_semantics.dart';
 import '../../helpers/pump_app.dart';
 
 void main() {
@@ -61,6 +62,7 @@ void main() {
       testWidgets('renders in ${themeMode.name} / ${locale.languageCode}', (tester) async {
         await openDialog(tester, themeMode: themeMode, locale: locale);
         expect(find.text(locale.languageCode == 'de' ? 'Neuer Arbeitsbereich' : 'New workspace'), findsOneWidget);
+        await tester.expectOverlayPortalsOwnSemanticsNodes();
         expect(tester.takeException(), isNull);
       });
     }

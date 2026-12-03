@@ -13,6 +13,7 @@ import 'package:seclous_jdecompiler/core/workspace/domain/workspace_entity.dart'
 import 'package:seclous_jdecompiler/presentation/common/errors/app_error_view.dart';
 import 'package:seclous_jdecompiler/presentation/common/format/formatters.dart';
 import 'package:seclous_jdecompiler/presentation/common/l10n/l10n_extension.dart';
+import 'package:seclous_jdecompiler/presentation/common/widgets/popup_owner.dart';
 import 'package:seclous_jdecompiler/presentation/dashboard/widgets/decompilation_cards.dart';
 import 'package:seclous_jdecompiler/presentation/dashboard/widgets/extraction_cards.dart';
 import 'package:seclous_jdecompiler/presentation/dashboard/widgets/java_version_chart.dart';
@@ -271,7 +272,7 @@ final class _Header extends StatelessWidget {
                 )
               : OutlinedButton.icon(key: key, onPressed: onPressed, icon: Icon(icon, size: 18), label: Text(label));
           final tooltip = unavailable ?? (compact ? label : null);
-          return tooltip == null ? button : Tooltip(message: tooltip, child: button);
+          return tooltip == null ? button : AppTooltip(message: tooltip, child: button);
         }
 
         return _row(
@@ -298,7 +299,7 @@ final class _Header extends StatelessWidget {
             onPressed: canDecompile && !job.isActive && !decompileJob.isActive ? onDecompile : null,
             unavailable: decompileUnavailable,
           ),
-          scanButton: hasInputs ? scanButton : Tooltip(message: l10n.scanNoInputs, child: scanButton),
+          scanButton: hasInputs ? scanButton : AppTooltip(message: l10n.scanNoInputs, child: scanButton),
         );
       },
     );
@@ -324,20 +325,22 @@ final class _Header extends StatelessWidget {
           child: Text(subtitle, style: theme.textTheme.bodySmall, overflow: TextOverflow.ellipsis),
         ),
         const SizedBox(width: Spacing.s),
-        MenuAnchor(
-          menuChildren: [
-            MenuItemButton(
-              leadingIcon: const Icon(Icons.insert_drive_file_outlined, size: 18),
-              onPressed: onAddFiles,
-              child: Text(l10n.workspaceAddFiles),
-            ),
-            MenuItemButton(
-              leadingIcon: const Icon(Icons.folder_outlined, size: 18),
-              onPressed: onAddFolder,
-              child: Text(l10n.workspaceAddFolder),
-            ),
-          ],
-          builder: (context, controller, child) => addInputs(controller),
+        PopupOwner(
+          child: MenuAnchor(
+            menuChildren: [
+              MenuItemButton(
+                leadingIcon: const Icon(Icons.insert_drive_file_outlined, size: 18),
+                onPressed: onAddFiles,
+                child: Text(l10n.workspaceAddFiles),
+              ),
+              MenuItemButton(
+                leadingIcon: const Icon(Icons.folder_outlined, size: 18),
+                onPressed: onAddFolder,
+                child: Text(l10n.workspaceAddFolder),
+              ),
+            ],
+            builder: (context, controller, child) => addInputs(controller),
+          ),
         ),
         const SizedBox(width: Spacing.s),
         extractButton,

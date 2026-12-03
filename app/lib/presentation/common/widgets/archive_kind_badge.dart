@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:seclous_jdecompiler/presentation/common/widgets/popup_owner.dart';
 
 /// Small letter badge for an archive kind (`J` jar, `W` war, `E` ear, `M` jmod, `Z` other) — the
 /// letter carries the meaning, the color only supports it.
@@ -20,7 +21,7 @@ final class ArchiveKindBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Tooltip(
+    return AppTooltip(
       message: kind.toUpperCase(),
       child: Container(
         width: size,

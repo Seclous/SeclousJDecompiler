@@ -1,6 +1,6 @@
 # 10. Quality Requirements
 
-> Status: **Approved** (2026-12-02)
+> Status: **Approved** (2026-12-02; QS15 updated 2026-12-03)
 > Reference machine: 8 cores, 16 GB RAM, NVMe SSD, Windows 11 / Ubuntu 24.04.
 
 ## 10.1 Quality tree
@@ -34,6 +34,6 @@ Quality
 | QS12 | Vineflower crashes or hangs on a class | CFR fallback after a timeout (30 s); the batch continues |
 | QS13 | User switches the language to German or the theme to dark | Applies immediately; no untranslated strings; every screen readable in both themes |
 | QS14 | User sees an error | Localized, actionable message, never a raw stack trace (details expandable) |
-| QS15 | Developer/Claude adds a new feature | Follows the documented layering; `/new-feature` skill scaffolds domain/data/state/presentation/tests/l10n |
+| QS15 | Developer/Claude adds a new feature | Follows the documented layering, using an existing feature as template (domain/data/state/presentation/tests/l10n) |
 | QS16 | Code change | `dart format`, `flutter analyze` (zero warnings) and tests pass; coverage ≥ 80 % on `lib/core` + `lib/services` |
 | QS17 | Developer setup | `fvm install && fvm flutter run -d windows|linux` works after cloning (plus a JDK to build the bridge jar) |

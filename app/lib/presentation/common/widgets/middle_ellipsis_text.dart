@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:seclous_jdecompiler/presentation/common/widgets/popup_owner.dart';
 
 /// Single-line text that is shortened in the middle when it doesn't fit (`/opt/app.ear!/…/core.jar`),
 /// with the full value in a tooltip (UI guidelines §3).
@@ -55,7 +56,7 @@ final class MiddleEllipsisText extends StatelessWidget {
               )
             : text;
         final label = Text(shown, style: style, maxLines: 1, softWrap: false, overflow: TextOverflow.clip);
-        return shown == text ? label : Tooltip(message: text, child: label);
+        return shown == text ? label : AppTooltip(message: text, child: label);
       },
     );
   }

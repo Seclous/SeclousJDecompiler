@@ -13,6 +13,7 @@ import 'package:seclous_jdecompiler/presentation/settings/settings_screen.dart';
 
 import '../../helpers/fake_java_runtime_repo.dart';
 import '../../helpers/fake_path_picker.dart';
+import '../../helpers/overlay_semantics.dart';
 import '../../helpers/pump_app.dart';
 
 void main() {
@@ -29,6 +30,7 @@ void main() {
         expect(find.byKey(const Key('settings.theme')), findsOneWidget);
         expect(find.byKey(const Key('settings.language')), findsOneWidget);
         expect(find.text(locale.languageCode == 'de' ? 'Darstellung' : 'Appearance'), findsOneWidget);
+        await tester.expectOverlayPortalsOwnSemanticsNodes();
         expect(tester.takeException(), isNull);
       });
     }

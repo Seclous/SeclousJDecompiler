@@ -1,11 +1,13 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:seclous_jdecompiler/config/routes.dart';
 import 'package:seclous_jdecompiler/config/theme.dart';
 import 'package:seclous_jdecompiler/core/common/errors/app_exception.dart';
+import 'package:seclous_jdecompiler/core/decompilation/domain/decompiled_source_entity.dart';
 import 'package:seclous_jdecompiler/core/inspection/domain/archive_content_entity.dart';
 import 'package:seclous_jdecompiler/core/settings/state/settings_provider.dart';
 import 'package:seclous_jdecompiler/presentation/archives/widgets/source_view.dart';
@@ -15,6 +17,7 @@ import 'package:seclous_jdecompiler/presentation/common/pickers/path_picker.dart
 
 import '../../../helpers/fake_decompilation_repo.dart';
 import '../../../helpers/fake_path_picker.dart';
+import '../../../helpers/overlay_semantics.dart';
 import '../../../helpers/pump_app.dart';
 
 const _entry = ArchiveEntryEntity(index: 1, name: 'com/acme/Invoice.class', size: 100, compressedSize: 80);
@@ -70,6 +73,7 @@ void main() {
         await pump(tester, themeMode: themeMode, locale: locale);
         expect(find.byKey(const Key('source.text')), findsOneWidget);
         expect(find.byKey(const Key('source.engine')), findsOneWidget);
+        await tester.expectOverlayPortalsOwnSemanticsNodes();
         expect(tester.takeException(), isNull);
       });
     }
@@ -91,6 +95,27 @@ void main() {
     expect(find.text('Decompiled with Vineflower · Shown as part of com.acme.Invoice'), findsOneWidget);
     expect(find.byIcon(Icons.warning_amber_outlined), findsNothing);
   });
+
+  testWidgets('mouse-wheel scrolling a long source works on desktop (Scrollbar has its own controller)', (
+    tester,
+  ) async {
+    repo.source = DecompiledSourceEntity(
+      entryName: _entry.name,
+      engine: DecompilerEngine.vineflower,
+      source: [for (var i = 0; i < 400; i++) '    int field$i;'].join('\n'),
+      decompiledAt: DateTime.utc(2026, 12, 3),
+    );
+    await pump(tester);
+
+    final pointer = TestPointer(1, PointerDeviceKind.mouse);
+    final center = tester.getCenter(find.byKey(const Key('source.scroll')));
+    await tester.sendEventToBinding(pointer.hover(center));
+    await tester.sendEventToBinding(pointer.scroll(const Offset(0, 400)));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(tester.widget<SingleChildScrollView>(find.byKey(const Key('source.scroll'))).controller!.offset, 400);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets('CFR fallback is marked with a warning; retry forces a new run', (tester) async {
     repo.source = FakeDecompilationRepo.cfrSource;
