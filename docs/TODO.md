@@ -79,7 +79,7 @@
 
 ### Follow-ups from the navigation history
 
-- [ ] Scroll positions (source line, lists) are not restored on back / forward; a link doesn't scroll to the target declaration yet either
+- [ ] Scroll positions of code views (Source, Outline, Bytecode, Hex) and the *Usages* lists are kept per class + sub-tab (also on back / forward); other lists (archive list, tree, detail tabs) are not restored yet; a link doesn't scroll to the target declaration yet either
 - [ ] Mouse buttons 4 / 5 verified in widget tests only; check on a real mouse on Windows and Linux
 - [ ] UI guidelines §9 doesn't describe the back / forward buttons yet (doc change needs approval)
 - [ ] Jump to a use: only the **first** use per class is revealed (the index is class-level, no line numbers); a "next use" step or highlighting all uses could follow. UI guidelines §9 doesn't describe it yet (needs approval)

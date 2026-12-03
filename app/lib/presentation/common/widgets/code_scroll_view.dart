@@ -8,6 +8,10 @@ import 'package:material_ui/material_ui.dart';
 /// content, the horizontal one is not at the end of the content). Mouse wheel scrolls vertically,
 /// Shift + wheel (or a trackpad) horizontally. Both controllers are explicit: desktop has no implicit
 /// `PrimaryScrollController`, and a controller-less `Scrollbar` throws on every mouse-wheel scroll.
+///
+/// Scroll offsets survive the view being rebuilt from scratch when an ancestor has a [PageStorageKey]
+/// (e.g. one per open class and sub-tab): both offsets are then kept in the route's [PageStorage] under
+/// that key. Without one nothing is kept, so unrelated code views never share offsets.
 final class CodeScrollView extends StatefulWidget {
   /// Width of the content (widest line + horizontal padding); the viewport width if that is wider.
   final double contentWidth;
@@ -67,8 +71,23 @@ final class _CodeScrollViewState extends State<CodeScrollView> {
     super.dispose();
   }
 
+  static const _horizontalStorageKey = PageStorageKey<String>('codeScroll.horizontal');
+  static const _verticalStorageKey = PageStorageKey<String>('codeScroll.vertical');
+
+  /// Whether an ancestor below the nearest [PageStorage] has a [PageStorageKey].
+  static bool _hasStorageKey(BuildContext context) {
+    var found = false;
+    context.visitAncestorElements((element) {
+      final widget = element.widget;
+      if (widget.key is PageStorageKey) found = true;
+      return !found && widget is! PageStorage;
+    });
+    return found;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final keep = _hasStorageKey(context);
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = math.max(constraints.maxWidth, widget.contentWidth);
@@ -84,11 +103,22 @@ final class _CodeScrollViewState extends State<CodeScrollView> {
               controller: _horizontal,
               thumbVisibility: true,
               notificationPredicate: (n) => n.depth == 0 && n.metrics.axis == Axis.horizontal,
-              child: SingleChildScrollView(
-                key: widget.horizontalKey,
-                controller: _horizontal,
-                scrollDirection: Axis.horizontal,
-                child: SizedBox(width: width, height: constraints.maxHeight, child: widget.builder(context, _vertical)),
+              // Distinct storage keys: the horizontal and the vertical offset are stored separately.
+              child: KeyedSubtree(
+                key: keep ? _horizontalStorageKey : null,
+                child: SingleChildScrollView(
+                  key: widget.horizontalKey,
+                  controller: _horizontal,
+                  scrollDirection: Axis.horizontal,
+                  child: SizedBox(
+                    width: width,
+                    height: constraints.maxHeight,
+                    child: KeyedSubtree(
+                      key: keep ? _verticalStorageKey : null,
+                      child: Builder(builder: (context) => widget.builder(context, _vertical)),
+                    ),
+                  ),
+                ),
               ),
             ),
           ),

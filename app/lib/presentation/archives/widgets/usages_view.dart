@@ -311,6 +311,7 @@ final class _UsedByList extends ConsumerWidget {
                   child: Text(l10n.usagesNoneUsedBy, style: theme.textTheme.bodySmall),
                 )
               : ListView.builder(
+                  key: const PageStorageKey<String>('usages.usedBy.list'),
                   itemCount: usages.length,
                   itemBuilder: (context, index) {
                     final u = usages[index];
@@ -364,6 +365,7 @@ final class _UsesList extends ConsumerWidget {
                   child: Text(l10n.usagesNoneUses, style: theme.textTheme.bodySmall),
                 )
               : ListView.builder(
+                  key: const PageStorageKey<String>('usages.uses.list'),
                   itemCount: uses.length,
                   itemBuilder: (context, index) {
                     final u = uses[index];

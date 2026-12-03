@@ -359,7 +359,9 @@ final class _ClassViewState extends ConsumerState<ClassView> {
                                 const Divider(height: 1),
                                 Expanded(
                                   child: _ClassBody(
-                                    key: ValueKey((active, tab)),
+                                    // PageStorageKey: code views below keep their scroll offsets per class and
+                                    // sub-tab when the user switches away and back (see CodeScrollView).
+                                    key: PageStorageKey((sha256, active, tab)),
                                     sha256: sha256,
                                     entry: active,
                                     tab: tab,
