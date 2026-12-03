@@ -13,6 +13,7 @@ import 'package:seclous_jdecompiler/core/settings/state/settings_provider.dart';
 import 'package:seclous_jdecompiler/presentation/common/errors/app_error_view.dart';
 import 'package:seclous_jdecompiler/presentation/common/l10n/l10n_extension.dart';
 import 'package:seclous_jdecompiler/presentation/common/pickers/path_picker.dart';
+import 'package:seclous_jdecompiler/presentation/common/widgets/code_scroll_view.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/copy_button.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/popup_owner.dart';
 
@@ -50,7 +51,9 @@ final class SourceView extends ConsumerWidget {
   }
 }
 
-final class _Result extends StatefulWidget {
+Iterable<String> _lines(String text) => text.split(RegExp(r'\r\n|\n|\r'));
+
+final class _Result extends StatelessWidget {
   final DecompiledSourceEntity source;
   final ArchiveEntryEntity entry;
   final VoidCallback onRetry;
@@ -58,23 +61,7 @@ final class _Result extends StatefulWidget {
   const _Result({required this.source, required this.entry, required this.onRetry});
 
   @override
-  State<_Result> createState() => _ResultState();
-}
-
-final class _ResultState extends State<_Result> {
-  /// Shared by the [Scrollbar] and the vertical scroll view: on desktop there is no implicit
-  /// `PrimaryScrollController`, so a controller-less `Scrollbar` throws on every mouse-wheel scroll.
-  final _vertical = ScrollController();
-
-  @override
-  void dispose() {
-    _vertical.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final _Result(:source, :entry, :onRetry) = widget;
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final mono = theme.extension<CodeTheme>()!.textStyle;
@@ -161,16 +148,14 @@ final class _ResultState extends State<_Result> {
         ),
         const Divider(height: 1),
         Expanded(
-          child: Scrollbar(
-            controller: _vertical,
-            child: SingleChildScrollView(
+          child: CodeScrollView(
+            horizontalKey: const Key('source.hscroll'),
+            contentWidth: CodeScrollView.linesWidth(context, _lines(text), mono) + 2 * Spacing.l,
+            builder: (context, vertical) => SingleChildScrollView(
               key: const Key('source.scroll'),
-              controller: _vertical,
+              controller: vertical,
               padding: const EdgeInsets.all(Spacing.l),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: SelectableText(text, key: const Key('source.text'), style: mono),
-              ),
+              child: SelectableText(text, key: const Key('source.text'), style: mono),
             ),
           ),
         ),

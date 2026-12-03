@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:seclous_jdecompiler/config/constants.dart';
 import 'package:seclous_jdecompiler/config/theme.dart';
+import 'package:seclous_jdecompiler/presentation/common/widgets/code_scroll_view.dart';
 
 /// Virtualized hex dump (UI guidelines §4): offset, 16 bytes in hex, printable ASCII.
 /// Only the visible lines are built, so megabytes of data scroll smoothly.
@@ -36,13 +37,20 @@ final class HexView extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = Theme.of(context).extension<CodeTheme>()!.textStyle.copyWith(fontSize: 12);
     final lineCount = (bytes.length + bytesPerLine - 1) ~/ bytesPerLine;
+    final textScaler = MediaQuery.textScalerOf(context);
     return SelectionArea(
-      child: ListView.builder(
-        key: const Key('hexView'),
-        padding: const EdgeInsets.all(Spacing.m),
-        itemCount: lineCount,
-        itemExtent: (style.fontSize ?? 12) * (style.height ?? 1.4),
-        itemBuilder: (context, index) => Text(line(bytes, index), style: style, maxLines: 1, softWrap: false),
+      child: CodeScrollView(
+        horizontalKey: const Key('hexView.hscroll'),
+        // Every line has the same length: measuring one (a full one) is enough.
+        contentWidth: CodeScrollView.linesWidth(context, [line(Uint8List(bytesPerLine), 0)], style) + 2 * Spacing.m,
+        builder: (context, vertical) => ListView.builder(
+          key: const Key('hexView'),
+          controller: vertical,
+          padding: const EdgeInsets.all(Spacing.m),
+          itemCount: lineCount,
+          itemExtent: textScaler.scale(style.fontSize ?? 12) * (style.height ?? 1.4),
+          itemBuilder: (context, index) => Text(line(bytes, index), style: style, maxLines: 1, softWrap: false),
+        ),
       ),
     );
   }
