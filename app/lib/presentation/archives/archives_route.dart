@@ -27,11 +27,13 @@ final class ArchiveDetailRoute extends ArchivesRoute {
   const ArchiveDetailRoute({required super.sha256, required super.path});
 }
 
-/// Class view of an archive (`mockups/d3-class-view.html`), with [entry] opened first.
+/// Class view of an archive (`mockups/d3-class-view.html`), with [entry] opened first — or the class entry
+/// named [entryName], looked up once the archive's entries are read (links from other archives, F6).
 final class ClassViewRoute extends ArchivesRoute {
   final ArchiveEntryEntity? entry;
+  final String? entryName;
 
-  const ClassViewRoute({required super.sha256, required super.path, this.entry});
+  const ClassViewRoute({required super.sha256, required super.path, this.entry, this.entryName});
 }
 
 /// Hex/text view of one entry (F3.3).

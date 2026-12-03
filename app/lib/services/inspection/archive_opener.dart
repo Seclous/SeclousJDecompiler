@@ -73,13 +73,17 @@ final class ArchiveOpener {
         }
         return file;
       case NestedArchiveSourceIn(:final parent, :final entryName):
-        return read(parent, (reader) {
-          final entry = reader.entries.where((e) => e.name == entryName).firstOrNull;
-          if (entry == null) throw ZipFormatException('Entry $entryName not found');
-          if (entry.uncompressedSize <= memoryLimit) return MemoryByteSource(reader.readAll(entry));
-          return _toTempFile(reader, entry);
-        });
+        return read(parent, (reader) => openEntry(reader, entryName));
     }
+  }
+
+  /// The bytes of the nested archive [entryName] (first entry of that name) of the open archive [reader];
+  /// the caller closes them. Throws [ZipFormatException] if there is no such entry.
+  ByteSource openEntry(ZipReader reader, String entryName) {
+    final entry = reader.entries.where((e) => e.name == entryName).firstOrNull;
+    if (entry == null) throw ZipFormatException('Entry $entryName not found');
+    if (entry.uncompressedSize <= memoryLimit) return MemoryByteSource(reader.readAll(entry));
+    return _toTempFile(reader, entry);
   }
 
   ByteSource _toTempFile(ZipReader reader, ZipEntryIn entry) {

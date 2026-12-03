@@ -1,0 +1,201 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:seclous_jdecompiler/core/common/errors/app_exception.dart';
+import 'package:seclous_jdecompiler/core/common/errors/exception_mapper.dart';
+import 'package:seclous_jdecompiler/core/scan/state/scan_provider.dart';
+import 'package:seclous_jdecompiler/core/workspace/state/workspace_provider.dart';
+import 'package:seclous_jdecompiler/core/xref/data/xref_repo_impl.dart';
+import 'package:seclous_jdecompiler/core/xref/domain/class_usage_entity.dart';
+import 'package:seclous_jdecompiler/core/xref/domain/dependency_graph.dart';
+import 'package:seclous_jdecompiler/core/xref/domain/xref_summary_entity.dart';
+import 'package:seclous_jdecompiler/core/xref/domain/xref_usecases.dart';
+
+enum XrefJobStatus { idle, running, cancelling }
+
+/// State of the index job (one per app instance, for the open workspace).
+final class XrefJobState {
+  final XrefJobStatus status;
+  final XrefProgressEntity? progress;
+  final DateTime? startedAt;
+
+  /// Error of the last run, if it failed.
+  final AppException? error;
+
+  /// `true` if the last run was cancelled.
+  final bool cancelled;
+
+  const XrefJobState({
+    this.status = XrefJobStatus.idle,
+    this.progress,
+    this.startedAt,
+    this.error,
+    this.cancelled = false,
+  });
+
+  bool get isActive => status != XrefJobStatus.idle;
+}
+
+/// ViewModel of the index job: start, progress, cancel (F6.1).
+///
+/// Doesn't start while a scan runs (the scan replaces the inventory the index reads). Closing or switching
+/// the workspace cancels a running job. When a run ends — also cancelled or failed, since finished archives
+/// are stored one by one — the index summary (and with it every xref query) and the scan summary (findings)
+/// are reloaded. Errors are kept in [XrefJobState.error]; callers check it after awaiting [start].
+final class XrefJobNotifier extends Notifier<XrefJobState> {
+  Completer<void>? _cancel;
+
+  @override
+  XrefJobState build() {
+    ref.listen(workspaceProvider.select((s) => s.value?.path), (previous, next) {
+      if (previous != next) cancel();
+    });
+    ref.onDispose(() => _signalCancel());
+    return const XrefJobState();
+  }
+
+  Future<void> start() async {
+    if (state.isActive || ref.read(scanJobProvider).isActive) return;
+    final index = BuildXrefIndexUseCase(ref.read(xrefRepoProvider));
+    final cancel = _cancel = Completer<void>();
+    state = XrefJobState(status: XrefJobStatus.running, startedAt: DateTime.now());
+
+    void onProgress(XrefProgressEntity progress) {
+      if (!ref.mounted || !identical(_cancel, cancel) || state.status != XrefJobStatus.running) return;
+      state = XrefJobState(status: state.status, progress: progress, startedAt: state.startedAt);
+    }
+
+    final result = await AsyncValue.guard(() => index(onProgress: onProgress, cancel: cancel.future));
+    if (!ref.mounted) return;
+    _cancel = null;
+    state = XrefJobState(
+      error: result.hasError ? ExceptionMapper.map(result.error!, result.stackTrace) : null,
+      cancelled: result.value == false,
+    );
+    ref
+      ..invalidate(xrefSummaryProvider)
+      ..invalidate(scanSummaryProvider);
+  }
+
+  /// Requests cancellation; the job stops within ~2 s (QS10). Archives finished so far stay indexed.
+  void cancel() {
+    if (!_signalCancel()) return;
+    state = XrefJobState(status: XrefJobStatus.cancelling, progress: state.progress, startedAt: state.startedAt);
+  }
+
+  bool _signalCancel() {
+    final cancel = _cancel;
+    if (cancel == null || cancel.isCompleted) return false;
+    cancel.complete();
+    return true;
+  }
+}
+
+final xrefJobProvider = NotifierProvider<XrefJobNotifier, XrefJobState>(XrefJobNotifier.new);
+
+/// ViewModel of the stored index state of the open workspace; `null` while none is open. Reloads after
+/// every completed scan (the inventory it is measured against changes) and every index run.
+final class XrefSummaryNotifier extends AsyncNotifier<XrefSummaryEntity?> {
+  @override
+  FutureOr<XrefSummaryEntity?> build() {
+    final path = ref.watch(workspaceProvider.select((s) => s.value?.path));
+    ref.watch(scanSummaryProvider.select((s) => s.value?.lastScanAt));
+    if (path == null) return null;
+    return LoadXrefSummaryUseCase(ref.read(xrefRepoProvider)).call();
+  }
+}
+
+final xrefSummaryProvider = AsyncNotifierProvider<XrefSummaryNotifier, XrefSummaryEntity?>(XrefSummaryNotifier.new);
+
+/// Rebuilds the watching provider when the index may have changed: another workspace, a finished scan or
+/// index run (both reload the summary; an unchanged summary doesn't trigger a rebuild).
+void _watchIndex(Ref ref) {
+  ref
+    ..watch(workspaceProvider.select((s) => s.value?.path))
+    ..watch(scanSummaryProvider.select((s) => s.value?.lastScanAt))
+    ..watch(xrefSummaryProvider.select((s) => s.value));
+}
+
+/// ViewModel of "used by" for a class or member (F6.2).
+final class ClassUsagesNotifier extends AsyncNotifier<List<ClassUsageEntity>> {
+  final XrefTarget target;
+
+  ClassUsagesNotifier(this.target);
+
+  @override
+  FutureOr<List<ClassUsageEntity>> build() {
+    _watchIndex(ref);
+    return LoadClassUsagesUseCase(ref.read(xrefRepoProvider)).call(target);
+  }
+}
+
+final classUsagesProvider = AsyncNotifierProvider.autoDispose
+    .family<ClassUsagesNotifier, List<ClassUsageEntity>, XrefTarget>(ClassUsagesNotifier.new);
+
+/// Identifies a class entry of an archive for the "uses" provider.
+typedef ClassEntryKey = ({String sha256, String entryName});
+
+/// ViewModel of the classes a class references ("uses").
+final class ClassDependenciesNotifier extends AsyncNotifier<List<ClassDependencyEntity>> {
+  final ClassEntryKey key;
+
+  ClassDependenciesNotifier(this.key);
+
+  @override
+  FutureOr<List<ClassDependencyEntity>> build() {
+    _watchIndex(ref);
+    return LoadClassDependenciesUseCase(ref.read(xrefRepoProvider)).call(key.sha256, key.entryName);
+  }
+}
+
+final classDependenciesProvider = AsyncNotifierProvider.autoDispose
+    .family<ClassDependenciesNotifier, List<ClassDependencyEntity>, ClassEntryKey>(ClassDependenciesNotifier.new);
+
+/// Whether an archive is in the index (the class view explains missing usages otherwise).
+final class ArchiveIndexedNotifier extends AsyncNotifier<bool> {
+  final String sha256;
+
+  ArchiveIndexedNotifier(this.sha256);
+
+  @override
+  FutureOr<bool> build() {
+    _watchIndex(ref);
+    return IsArchiveIndexedUseCase(ref.read(xrefRepoProvider)).call(sha256);
+  }
+}
+
+final archiveIndexedProvider = AsyncNotifierProvider.autoDispose.family<ArchiveIndexedNotifier, bool, String>(
+  ArchiveIndexedNotifier.new,
+);
+
+/// ViewModel of the archive dependency graph (F6.3); `null` while no workspace is open or it isn't scanned.
+final class DependencyGraphNotifier extends AsyncNotifier<DependencyGraph?> {
+  @override
+  FutureOr<DependencyGraph?> build() {
+    _watchIndex(ref);
+    final path = ref.watch(workspaceProvider.select((s) => s.value?.path));
+    final scannedAt = ref.watch(scanSummaryProvider.select((s) => s.value?.lastScanAt));
+    if (path == null || scannedAt == null) return null;
+    return LoadDependencyGraphUseCase(ref.read(xrefRepoProvider)).call();
+  }
+}
+
+final dependencyGraphProvider = AsyncNotifierProvider<DependencyGraphNotifier, DependencyGraph?>(
+  DependencyGraphNotifier.new,
+);
+
+/// ViewModel of the unresolved classes (F6.4) of one archive, or of the workspace (`null`).
+final class UnresolvedClassesNotifier extends AsyncNotifier<List<UnresolvedClassEntity>> {
+  final String? sha256;
+
+  UnresolvedClassesNotifier(this.sha256);
+
+  @override
+  FutureOr<List<UnresolvedClassEntity>> build() {
+    _watchIndex(ref);
+    return LoadUnresolvedClassesUseCase(ref.read(xrefRepoProvider)).call(sha256: sha256);
+  }
+}
+
+final unresolvedClassesProvider = AsyncNotifierProvider.autoDispose
+    .family<UnresolvedClassesNotifier, List<UnresolvedClassEntity>, String?>(UnresolvedClassesNotifier.new);

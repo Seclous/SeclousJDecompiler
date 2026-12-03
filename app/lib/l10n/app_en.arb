@@ -25,8 +25,6 @@
   "@dashboardTabArchives": { "description": "Main-window tab: all archives of the workspace." },
   "dashboardTabClasses": "Classes",
   "@dashboardTabClasses": { "description": "Main-window tab: workspace-wide class search." },
-  "dashboardTabDependencies": "Dependencies",
-  "@dashboardTabDependencies": { "description": "Main-window tab: dependencies between archives." },
   "dashboardTabFindings": "Findings",
   "@dashboardTabFindings": { "description": "Main-window tab: problems found while scanning/decompiling." },
   "dashboardWorkspaceNone": "No workspace",
@@ -768,5 +766,130 @@
   "@entryTruncated": {
     "description": "Entry view: large entry cut off.",
     "placeholders": { "shown": { "type": "String" }, "total": { "type": "String" } }
+  },
+
+  "xrefStart": "Index",
+  "@xrefStart": { "description": "Overview header: builds the cross-reference index (F6)." },
+  "xrefBuild": "Build index",
+  "@xrefBuild": { "description": "Button in views that need the cross-reference index." },
+  "xrefBusy": "Not available while a scan or an index run is in progress.",
+  "@xrefBusy": { "description": "Tooltip of the disabled Index button while a job blocks it." },
+  "xrefNotScanned": "Scan the inputs first.",
+  "@xrefNotScanned": { "description": "Tooltip of the disabled Index button before the first scan." },
+  "xrefAllDone": "Every archive is indexed.",
+  "@xrefAllDone": { "description": "Tooltip of the disabled Index button when nothing is pending." },
+  "xrefJobTitle": "Building the cross-reference index",
+  "@xrefJobTitle": { "description": "Title of the running index job card." },
+  "xrefProgress": "{done} / {total} archives · {classes} classes · {elapsed}",
+  "@xrefProgress": {
+    "description": "Progress of a running index job. All values are preformatted.",
+    "placeholders": {
+      "done": { "type": "String" },
+      "total": { "type": "String" },
+      "classes": { "type": "String" },
+      "elapsed": { "type": "String" }
+    }
+  },
+  "xrefCancelled": "Indexing was cancelled. Archives indexed so far are kept.",
+  "@xrefCancelled": { "description": "SnackBar after an index run was cancelled." },
+  "xrefCardTitle": "Cross-reference index",
+  "@xrefCardTitle": { "description": "Overview card title of the index state." },
+  "xrefNoneMessage": "Not built yet. Index the archives to see who uses which class, archive dependencies and unresolved references.",
+  "@xrefNoneMessage": { "description": "Overview index card before anything is indexed." },
+  "xrefStatus": "{done} of {total} archives indexed",
+  "@xrefStatus": {
+    "description": "Overview index card: indexed / unique archives (preformatted).",
+    "placeholders": { "done": { "type": "String" }, "total": { "type": "String" } }
+  },
+  "xrefCounts": "{classes} classes · {refs} references · {deps} dependencies",
+  "@xrefCounts": {
+    "description": "Overview index card: size of the index (preformatted).",
+    "placeholders": { "classes": { "type": "String" }, "refs": { "type": "String" }, "deps": { "type": "String" } }
+  },
+  "xrefUnresolvedCount": "{count, plural, =1{1 referenced class was not found in any archive} other{{count} referenced classes were not found in any archive}}",
+  "@xrefUnresolvedCount": {
+    "description": "Overview index card: number of unresolved classes.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+
+  "classViewUsages": "Usages",
+  "@classViewUsages": { "description": "Class view sub-tab: used by / uses (F6.2)." },
+  "usagesNotIndexed": "This archive is not in the cross-reference index yet. Build the index to see who uses this class.",
+  "@usagesNotIndexed": { "description": "Usages tab without an index for the archive." },
+  "usagesOf": "Usages of",
+  "@usagesOf": { "description": "Usages tab: label before the class/member picker." },
+  "usagesWholeClass": "class",
+  "@usagesWholeClass": { "description": "Usages tab picker: entry for the class itself (followed by its name)." },
+  "usagesUsedBy": "Used by ({count})",
+  "@usagesUsedBy": {
+    "description": "Usages tab: header of the list of referencing classes (preformatted count).",
+    "placeholders": { "count": { "type": "String" } }
+  },
+  "usagesUses": "Uses ({count})",
+  "@usagesUses": {
+    "description": "Usages tab: header of the list of referenced classes (preformatted count).",
+    "placeholders": { "count": { "type": "String" } }
+  },
+  "usagesNoneUsedBy": "No indexed class references it.",
+  "@usagesNoneUsedBy": { "description": "Usages tab: nobody uses the class/member." },
+  "usagesNoneUses": "It references no other classes.",
+  "@usagesNoneUses": { "description": "Usages tab: the class references nothing." },
+  "usagesPlatform": "JDK",
+  "@usagesPlatform": { "description": "Usages tab: the referenced class belongs to the Java platform." },
+  "usagesUnresolved": "not found",
+  "@usagesUnresolved": { "description": "Usages tab: the referenced class is in no scanned archive." },
+  "usagesUnresolvedHint": "Referenced but not found in any scanned archive.",
+  "@usagesUnresolvedHint": { "description": "Tooltip of an unresolved class." },
+
+  "archiveTabDependencies": "Dependencies",
+  "@archiveTabDependencies": { "description": "Archive detail sub-tab: archive dependencies (F6.3)." },
+  "archiveDependenciesNotIndexed": "This archive is not in the cross-reference index yet.",
+  "@archiveDependenciesNotIndexed": { "description": "Archive dependencies tab without an index for the archive." },
+
+  "dependenciesDependsOn": "Depends on ({count})",
+  "@dependenciesDependsOn": {
+    "description": "Header: archives this archive depends on.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "dependenciesUsedBy": "Used by ({count})",
+  "@dependenciesUsedBy": {
+    "description": "Header: archives that depend on this archive.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "dependenciesNoneDependsOn": "Depends on no other scanned archive.",
+  "@dependenciesNoneDependsOn": { "description": "No outgoing dependencies." },
+  "dependenciesNoneUsedBy": "No scanned archive depends on it.",
+  "@dependenciesNoneUsedBy": { "description": "No incoming dependencies." },
+  "dependenciesRefs": "{refs} refs · {classes} classes",
+  "@dependenciesRefs": {
+    "description": "References and distinct classes of a dependency (preformatted).",
+    "placeholders": { "refs": { "type": "String" }, "classes": { "type": "String" } }
+  },
+
+  "unresolvedTitle": "Unresolved references ({count})",
+  "@unresolvedTitle": {
+    "description": "Card title: classes referenced but found nowhere (F6.4).",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "unresolvedTitlePlain": "Unresolved references",
+  "@unresolvedTitlePlain": { "description": "Card title while loading." },
+  "unresolvedHint": "Referenced but not found in any scanned archive (JDK classes excluded).",
+  "@unresolvedHint": { "description": "Explanation in the unresolved references card." },
+  "unresolvedNone": "Every referenced class was found.",
+  "@unresolvedNone": { "description": "Unresolved references card: nothing unresolved." },
+  "unresolvedRefs": "{refs} refs",
+  "@unresolvedRefs": {
+    "description": "References to an unresolved class (preformatted).",
+    "placeholders": { "refs": { "type": "String" } }
+  },
+  "unresolvedRefsInArchives": "{refs} refs · {archives, plural, =1{1 archive} other{{archives} archives}}",
+  "@unresolvedRefsInArchives": {
+    "description": "References to an unresolved class and the number of referencing archives.",
+    "placeholders": { "refs": { "type": "String" }, "archives": { "type": "int" } }
+  },
+  "unresolvedMore": "Show {count} more",
+  "@unresolvedMore": {
+    "description": "Expands the unresolved references list.",
+    "placeholders": { "count": { "type": "int" } }
   }
 }

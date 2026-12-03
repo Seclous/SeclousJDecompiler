@@ -18,6 +18,7 @@
 - UI: archive detail *Packages* tab (all packages, filter, sort) + clickable packages that open them in the *Classes* tab
 - UI: resizable side panes (Archives facets, class-view tree + info panel), widths remembered
 - Fix: Windows "Failed to update ui::AXTree … will not be in the tree" log spam (Flutter 3.50 `OverlayPortal` semantics bug; workaround `PopupOwner`/`AppTooltip`, arc42 §11 TD-1)
+- F6 Cross-reference index: incremental *Index* job (F6.1), *Usages* sub-tab in the class view (F6.2), archive *Dependencies* sub-tab (F6.3), unresolved references (F6.4). The top-level Dependencies tab (d5) was dropped by user decision
 
 ## Open — MVP
 
@@ -25,12 +26,7 @@
 - [ ] **F5 Code viewer**
   - [ ] F5.1 Read-only Java source with syntax highlighting (light/dark)
   - [ ] F5.2 Bytecode tab via `javap -c -p` (hidden without a JDK)
-  - [ ] F5.3 Clickable type references (needs F6)
-- [ ] **F6 Cross-reference index** (no Java)
-  - [ ] F6.1 Index from constant pools
-  - [ ] F6.2 "Used by" for classes, methods, fields
-  - [ ] F6.3 Archive-to-archive dependencies
-  - [ ] F6.4 Unresolved references
+  - [ ] F5.3 Clickable type references (index ready: F6)
 - [ ] **F7 Search** (global search box is still disabled)
   - [ ] F7.1 Class/member name search (≤ 200 ms on 1M classes)
   - [ ] F7.2 Full-text search over decompiled sources (FTS5)
@@ -46,13 +42,11 @@
 ## Open — UI (drill-down views, `mockups/d1–d6`)
 
 - [ ] Classes tab (d4)
-- [ ] Dependencies tab: graph / matrix / table (d5)
 - [ ] Findings tab (d6)
 
 ### Follow-ups from F3 (d1–d3)
 
 - [ ] Class view: *Bytecode* sub-tab (F5.2); *Source* shows plain text until the code viewer (F5.1)
-- [ ] Archive detail: *Uses* / *Used by* (needs F6.3)
 - [ ] Archives list facets on windows < 980 px (hidden there today; needs a filter menu)
 - [ ] Open an extracted folder in the system file manager
 - [ ] Workspaces scanned before DB schema v4 show no GAV / multi-release / signed flags until rescanned
@@ -61,6 +55,13 @@
 
 - [ ] B1 Archive diff
 - [ ] B3 CI/CD pipeline and release automation (open question, deferred by user)
+
+### Follow-ups from F6
+
+- [ ] Loose `.class` files (outside archives) and multi-release copies (`META-INF/versions/N`) are not indexed
+- [ ] "Used by" matches the owner a reference was compiled against; calls through a subclass or interface don't count for the declaring class (no hierarchy resolution)
+- [ ] Archive dependencies and unresolved classes are recomputed for the whole workspace after every index run (fine for the fixtures; measure at 5k archives / 1M classes)
+- [ ] Use the xref tables for F7.1 name search
 
 ### Follow-ups from F4
 

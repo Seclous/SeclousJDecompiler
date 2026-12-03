@@ -43,9 +43,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dashboardTabClasses => 'Classes';
 
   @override
-  String get dashboardTabDependencies => 'Dependencies';
-
-  @override
   String get dashboardTabFindings => 'Findings';
 
   @override
@@ -1035,5 +1032,154 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String entryTruncated(String shown, String total) {
     return 'Showing the first $shown of $total.';
+  }
+
+  @override
+  String get xrefStart => 'Index';
+
+  @override
+  String get xrefBuild => 'Build index';
+
+  @override
+  String get xrefBusy => 'Not available while a scan or an index run is in progress.';
+
+  @override
+  String get xrefNotScanned => 'Scan the inputs first.';
+
+  @override
+  String get xrefAllDone => 'Every archive is indexed.';
+
+  @override
+  String get xrefJobTitle => 'Building the cross-reference index';
+
+  @override
+  String xrefProgress(String done, String total, String classes, String elapsed) {
+    return '$done / $total archives · $classes classes · $elapsed';
+  }
+
+  @override
+  String get xrefCancelled => 'Indexing was cancelled. Archives indexed so far are kept.';
+
+  @override
+  String get xrefCardTitle => 'Cross-reference index';
+
+  @override
+  String get xrefNoneMessage =>
+      'Not built yet. Index the archives to see who uses which class, archive dependencies and unresolved references.';
+
+  @override
+  String xrefStatus(String done, String total) {
+    return '$done of $total archives indexed';
+  }
+
+  @override
+  String xrefCounts(String classes, String refs, String deps) {
+    return '$classes classes · $refs references · $deps dependencies';
+  }
+
+  @override
+  String xrefUnresolvedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count referenced classes were not found in any archive',
+      one: '1 referenced class was not found in any archive',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get classViewUsages => 'Usages';
+
+  @override
+  String get usagesNotIndexed =>
+      'This archive is not in the cross-reference index yet. Build the index to see who uses this class.';
+
+  @override
+  String get usagesOf => 'Usages of';
+
+  @override
+  String get usagesWholeClass => 'class';
+
+  @override
+  String usagesUsedBy(String count) {
+    return 'Used by ($count)';
+  }
+
+  @override
+  String usagesUses(String count) {
+    return 'Uses ($count)';
+  }
+
+  @override
+  String get usagesNoneUsedBy => 'No indexed class references it.';
+
+  @override
+  String get usagesNoneUses => 'It references no other classes.';
+
+  @override
+  String get usagesPlatform => 'JDK';
+
+  @override
+  String get usagesUnresolved => 'not found';
+
+  @override
+  String get usagesUnresolvedHint => 'Referenced but not found in any scanned archive.';
+
+  @override
+  String get archiveTabDependencies => 'Dependencies';
+
+  @override
+  String get archiveDependenciesNotIndexed => 'This archive is not in the cross-reference index yet.';
+
+  @override
+  String dependenciesDependsOn(int count) {
+    return 'Depends on ($count)';
+  }
+
+  @override
+  String dependenciesUsedBy(int count) {
+    return 'Used by ($count)';
+  }
+
+  @override
+  String get dependenciesNoneDependsOn => 'Depends on no other scanned archive.';
+
+  @override
+  String get dependenciesNoneUsedBy => 'No scanned archive depends on it.';
+
+  @override
+  String dependenciesRefs(String refs, String classes) {
+    return '$refs refs · $classes classes';
+  }
+
+  @override
+  String unresolvedTitle(int count) {
+    return 'Unresolved references ($count)';
+  }
+
+  @override
+  String get unresolvedTitlePlain => 'Unresolved references';
+
+  @override
+  String get unresolvedHint => 'Referenced but not found in any scanned archive (JDK classes excluded).';
+
+  @override
+  String get unresolvedNone => 'Every referenced class was found.';
+
+  @override
+  String unresolvedRefs(String refs) {
+    return '$refs refs';
+  }
+
+  @override
+  String unresolvedRefsInArchives(String refs, int archives) {
+    String _temp0 = intl.Intl.pluralLogic(archives, locale: localeName, other: '$archives archives', one: '1 archive');
+    return '$refs refs · $_temp0';
+  }
+
+  @override
+  String unresolvedMore(int count) {
+    return 'Show $count more';
   }
 }

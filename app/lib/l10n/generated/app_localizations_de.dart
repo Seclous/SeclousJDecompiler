@@ -43,9 +43,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get dashboardTabClasses => 'Klassen';
 
   @override
-  String get dashboardTabDependencies => 'Abhängigkeiten';
-
-  @override
   String get dashboardTabFindings => 'Befunde';
 
   @override
@@ -1043,5 +1040,154 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String entryTruncated(String shown, String total) {
     return 'Die ersten $shown von $total werden angezeigt.';
+  }
+
+  @override
+  String get xrefStart => 'Indizieren';
+
+  @override
+  String get xrefBuild => 'Index aufbauen';
+
+  @override
+  String get xrefBusy => 'Nicht verfügbar, während ein Scan oder eine Indizierung läuft.';
+
+  @override
+  String get xrefNotScanned => 'Zuerst die Eingaben scannen.';
+
+  @override
+  String get xrefAllDone => 'Alle Archive sind indiziert.';
+
+  @override
+  String get xrefJobTitle => 'Querverweis-Index wird aufgebaut';
+
+  @override
+  String xrefProgress(String done, String total, String classes, String elapsed) {
+    return '$done / $total Archive · $classes Klassen · $elapsed';
+  }
+
+  @override
+  String get xrefCancelled => 'Die Indizierung wurde abgebrochen. Bereits indizierte Archive bleiben erhalten.';
+
+  @override
+  String get xrefCardTitle => 'Querverweis-Index';
+
+  @override
+  String get xrefNoneMessage =>
+      'Noch nicht aufgebaut. Indizieren Sie die Archive, um zu sehen, wer welche Klasse verwendet, welche Archive voneinander abhängen und welche Verweise unaufgelöst sind.';
+
+  @override
+  String xrefStatus(String done, String total) {
+    return '$done von $total Archiven indiziert';
+  }
+
+  @override
+  String xrefCounts(String classes, String refs, String deps) {
+    return '$classes Klassen · $refs Verweise · $deps Abhängigkeiten';
+  }
+
+  @override
+  String xrefUnresolvedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count referenzierte Klassen wurden in keinem Archiv gefunden',
+      one: '1 referenzierte Klasse wurde in keinem Archiv gefunden',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get classViewUsages => 'Verwendungen';
+
+  @override
+  String get usagesNotIndexed =>
+      'Dieses Archiv ist noch nicht im Querverweis-Index. Bauen Sie den Index auf, um zu sehen, wer diese Klasse verwendet.';
+
+  @override
+  String get usagesOf => 'Verwendungen von';
+
+  @override
+  String get usagesWholeClass => 'Klasse';
+
+  @override
+  String usagesUsedBy(String count) {
+    return 'Verwendet von ($count)';
+  }
+
+  @override
+  String usagesUses(String count) {
+    return 'Verwendet ($count)';
+  }
+
+  @override
+  String get usagesNoneUsedBy => 'Keine indizierte Klasse verweist darauf.';
+
+  @override
+  String get usagesNoneUses => 'Sie verweist auf keine anderen Klassen.';
+
+  @override
+  String get usagesPlatform => 'JDK';
+
+  @override
+  String get usagesUnresolved => 'nicht gefunden';
+
+  @override
+  String get usagesUnresolvedHint => 'Referenziert, aber in keinem gescannten Archiv gefunden.';
+
+  @override
+  String get archiveTabDependencies => 'Abhängigkeiten';
+
+  @override
+  String get archiveDependenciesNotIndexed => 'Dieses Archiv ist noch nicht im Querverweis-Index.';
+
+  @override
+  String dependenciesDependsOn(int count) {
+    return 'Hängt ab von ($count)';
+  }
+
+  @override
+  String dependenciesUsedBy(int count) {
+    return 'Verwendet von ($count)';
+  }
+
+  @override
+  String get dependenciesNoneDependsOn => 'Hängt von keinem anderen gescannten Archiv ab.';
+
+  @override
+  String get dependenciesNoneUsedBy => 'Kein gescanntes Archiv hängt davon ab.';
+
+  @override
+  String dependenciesRefs(String refs, String classes) {
+    return '$refs Verweise · $classes Klassen';
+  }
+
+  @override
+  String unresolvedTitle(int count) {
+    return 'Unaufgelöste Verweise ($count)';
+  }
+
+  @override
+  String get unresolvedTitlePlain => 'Unaufgelöste Verweise';
+
+  @override
+  String get unresolvedHint => 'Referenziert, aber in keinem gescannten Archiv gefunden (JDK-Klassen ausgenommen).';
+
+  @override
+  String get unresolvedNone => 'Alle referenzierten Klassen wurden gefunden.';
+
+  @override
+  String unresolvedRefs(String refs) {
+    return '$refs Verweise';
+  }
+
+  @override
+  String unresolvedRefsInArchives(String refs, int archives) {
+    String _temp0 = intl.Intl.pluralLogic(archives, locale: localeName, other: '$archives Archive', one: '1 Archiv');
+    return '$refs Verweise · $_temp0';
+  }
+
+  @override
+  String unresolvedMore(int count) {
+    return '$count weitere anzeigen';
   }
 }

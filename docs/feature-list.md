@@ -40,11 +40,11 @@
 - F5.2 Bytecode view via `javap -c -p` if the configured Java has `javap`; hidden otherwise.
 - F5.3 Clickable type references that navigate to the referenced class (via the xref index).
 
-### F6 Cross-reference index · planned · no Java
-- F6.1 Index built from constant pools (Class, Methodref, InterfaceMethodref, Fieldref).
-- F6.2 "Used by" for classes, methods and fields.
-- F6.3 Dependencies between archives (which archive uses which).
-- F6.4 Unresolved references: classes referenced but not found in any scanned archive.
+### F6 Cross-reference index · done · no Java
+- F6.1 Index built from constant pools (Class, Methodref, InterfaceMethodref, Fieldref). *(Done: explicit, incremental "Index" job (per SHA-256, cancellable); also descriptor and annotation types; multi-release copies and loose `.class` files are not indexed.)*
+- F6.2 "Used by" for classes, methods and fields. *(Done: class view "Usages" sub-tab, plus the classes a class uses. References count for the owner they were compiled against; no supertype resolution.)*
+- F6.3 Dependencies between archives (which archive uses which). *(Done: archive detail "Dependencies" sub-tab; no separate top-level Dependencies tab.)*
+- F6.4 Unresolved references: classes referenced but not found in any scanned archive. *(Done: JDK classes count as resolved via a built-in list of platform packages; shown per archive in its "Dependencies" sub-tab.)*
 
 ### F7 Search · planned
 - F7.1 Class/member name search from the index (≤ 200 ms on 1M classes).

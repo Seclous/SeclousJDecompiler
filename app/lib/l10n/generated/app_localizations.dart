@@ -158,12 +158,6 @@ abstract class AppLocalizations {
   /// **'Classes'**
   String get dashboardTabClasses;
 
-  /// Main-window tab: dependencies between archives.
-  ///
-  /// In en, this message translates to:
-  /// **'Dependencies'**
-  String get dashboardTabDependencies;
-
   /// Main-window tab: problems found while scanning/decompiling.
   ///
   /// In en, this message translates to:
@@ -1742,6 +1736,234 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Showing the first {shown} of {total}.'**
   String entryTruncated(String shown, String total);
+
+  /// Overview header: builds the cross-reference index (F6).
+  ///
+  /// In en, this message translates to:
+  /// **'Index'**
+  String get xrefStart;
+
+  /// Button in views that need the cross-reference index.
+  ///
+  /// In en, this message translates to:
+  /// **'Build index'**
+  String get xrefBuild;
+
+  /// Tooltip of the disabled Index button while a job blocks it.
+  ///
+  /// In en, this message translates to:
+  /// **'Not available while a scan or an index run is in progress.'**
+  String get xrefBusy;
+
+  /// Tooltip of the disabled Index button before the first scan.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan the inputs first.'**
+  String get xrefNotScanned;
+
+  /// Tooltip of the disabled Index button when nothing is pending.
+  ///
+  /// In en, this message translates to:
+  /// **'Every archive is indexed.'**
+  String get xrefAllDone;
+
+  /// Title of the running index job card.
+  ///
+  /// In en, this message translates to:
+  /// **'Building the cross-reference index'**
+  String get xrefJobTitle;
+
+  /// Progress of a running index job. All values are preformatted.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} / {total} archives · {classes} classes · {elapsed}'**
+  String xrefProgress(String done, String total, String classes, String elapsed);
+
+  /// SnackBar after an index run was cancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Indexing was cancelled. Archives indexed so far are kept.'**
+  String get xrefCancelled;
+
+  /// Overview card title of the index state.
+  ///
+  /// In en, this message translates to:
+  /// **'Cross-reference index'**
+  String get xrefCardTitle;
+
+  /// Overview index card before anything is indexed.
+  ///
+  /// In en, this message translates to:
+  /// **'Not built yet. Index the archives to see who uses which class, archive dependencies and unresolved references.'**
+  String get xrefNoneMessage;
+
+  /// Overview index card: indexed / unique archives (preformatted).
+  ///
+  /// In en, this message translates to:
+  /// **'{done} of {total} archives indexed'**
+  String xrefStatus(String done, String total);
+
+  /// Overview index card: size of the index (preformatted).
+  ///
+  /// In en, this message translates to:
+  /// **'{classes} classes · {refs} references · {deps} dependencies'**
+  String xrefCounts(String classes, String refs, String deps);
+
+  /// Overview index card: number of unresolved classes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 referenced class was not found in any archive} other{{count} referenced classes were not found in any archive}}'**
+  String xrefUnresolvedCount(int count);
+
+  /// Class view sub-tab: used by / uses (F6.2).
+  ///
+  /// In en, this message translates to:
+  /// **'Usages'**
+  String get classViewUsages;
+
+  /// Usages tab without an index for the archive.
+  ///
+  /// In en, this message translates to:
+  /// **'This archive is not in the cross-reference index yet. Build the index to see who uses this class.'**
+  String get usagesNotIndexed;
+
+  /// Usages tab: label before the class/member picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Usages of'**
+  String get usagesOf;
+
+  /// Usages tab picker: entry for the class itself (followed by its name).
+  ///
+  /// In en, this message translates to:
+  /// **'class'**
+  String get usagesWholeClass;
+
+  /// Usages tab: header of the list of referencing classes (preformatted count).
+  ///
+  /// In en, this message translates to:
+  /// **'Used by ({count})'**
+  String usagesUsedBy(String count);
+
+  /// Usages tab: header of the list of referenced classes (preformatted count).
+  ///
+  /// In en, this message translates to:
+  /// **'Uses ({count})'**
+  String usagesUses(String count);
+
+  /// Usages tab: nobody uses the class/member.
+  ///
+  /// In en, this message translates to:
+  /// **'No indexed class references it.'**
+  String get usagesNoneUsedBy;
+
+  /// Usages tab: the class references nothing.
+  ///
+  /// In en, this message translates to:
+  /// **'It references no other classes.'**
+  String get usagesNoneUses;
+
+  /// Usages tab: the referenced class belongs to the Java platform.
+  ///
+  /// In en, this message translates to:
+  /// **'JDK'**
+  String get usagesPlatform;
+
+  /// Usages tab: the referenced class is in no scanned archive.
+  ///
+  /// In en, this message translates to:
+  /// **'not found'**
+  String get usagesUnresolved;
+
+  /// Tooltip of an unresolved class.
+  ///
+  /// In en, this message translates to:
+  /// **'Referenced but not found in any scanned archive.'**
+  String get usagesUnresolvedHint;
+
+  /// Archive detail sub-tab: archive dependencies (F6.3).
+  ///
+  /// In en, this message translates to:
+  /// **'Dependencies'**
+  String get archiveTabDependencies;
+
+  /// Archive dependencies tab without an index for the archive.
+  ///
+  /// In en, this message translates to:
+  /// **'This archive is not in the cross-reference index yet.'**
+  String get archiveDependenciesNotIndexed;
+
+  /// Header: archives this archive depends on.
+  ///
+  /// In en, this message translates to:
+  /// **'Depends on ({count})'**
+  String dependenciesDependsOn(int count);
+
+  /// Header: archives that depend on this archive.
+  ///
+  /// In en, this message translates to:
+  /// **'Used by ({count})'**
+  String dependenciesUsedBy(int count);
+
+  /// No outgoing dependencies.
+  ///
+  /// In en, this message translates to:
+  /// **'Depends on no other scanned archive.'**
+  String get dependenciesNoneDependsOn;
+
+  /// No incoming dependencies.
+  ///
+  /// In en, this message translates to:
+  /// **'No scanned archive depends on it.'**
+  String get dependenciesNoneUsedBy;
+
+  /// References and distinct classes of a dependency (preformatted).
+  ///
+  /// In en, this message translates to:
+  /// **'{refs} refs · {classes} classes'**
+  String dependenciesRefs(String refs, String classes);
+
+  /// Card title: classes referenced but found nowhere (F6.4).
+  ///
+  /// In en, this message translates to:
+  /// **'Unresolved references ({count})'**
+  String unresolvedTitle(int count);
+
+  /// Card title while loading.
+  ///
+  /// In en, this message translates to:
+  /// **'Unresolved references'**
+  String get unresolvedTitlePlain;
+
+  /// Explanation in the unresolved references card.
+  ///
+  /// In en, this message translates to:
+  /// **'Referenced but not found in any scanned archive (JDK classes excluded).'**
+  String get unresolvedHint;
+
+  /// Unresolved references card: nothing unresolved.
+  ///
+  /// In en, this message translates to:
+  /// **'Every referenced class was found.'**
+  String get unresolvedNone;
+
+  /// References to an unresolved class (preformatted).
+  ///
+  /// In en, this message translates to:
+  /// **'{refs} refs'**
+  String unresolvedRefs(String refs);
+
+  /// References to an unresolved class and the number of referencing archives.
+  ///
+  /// In en, this message translates to:
+  /// **'{refs} refs · {archives, plural, =1{1 archive} other{{archives} archives}}'**
+  String unresolvedRefsInArchives(String refs, int archives);
+
+  /// Expands the unresolved references list.
+  ///
+  /// In en, this message translates to:
+  /// **'Show {count} more'**
+  String unresolvedMore(int count);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

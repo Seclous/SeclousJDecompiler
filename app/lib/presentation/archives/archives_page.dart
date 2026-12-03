@@ -22,6 +22,7 @@ final class ArchivesPage extends ConsumerWidget {
   static String labelOf(ArchivesRoute route) => switch (route) {
     EntryRoute(:final entry) => entry.baseName,
     ClassViewRoute(:final entry?) => entry.baseName,
+    ClassViewRoute(:final entryName?) => entryName.substring(entryName.lastIndexOf('/') + 1),
     _ => route.archiveName,
   };
 
@@ -70,6 +71,9 @@ final class ArchivesPage extends ConsumerWidget {
         backLabel: backLabel,
         onBack: back,
         onOpenPrefix: openPrefix,
+        // Classes of the same archive open as tabs inside the view itself.
+        onOpenClass: (sha256, path, entryName) =>
+            push(ClassViewRoute(sha256: sha256, path: path, entryName: entryName)),
       ),
       EntryRoute() => EntryView(
         key: ValueKey(route),

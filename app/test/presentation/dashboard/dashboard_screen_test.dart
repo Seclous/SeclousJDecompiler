@@ -26,6 +26,7 @@ import '../../helpers/fake_inspection_repo.dart';
 import '../../helpers/fake_path_picker.dart';
 import '../../helpers/fake_scan_repo.dart';
 import '../../helpers/fake_workspace_repo.dart';
+import '../../helpers/fake_xref_repo.dart';
 import '../../helpers/overlay_semantics.dart';
 import '../../helpers/pump_app.dart';
 
@@ -46,6 +47,7 @@ void main() {
   late FakeScanRepo scanRepo;
   late FakeExtractionRepo extractionRepo;
   late FakeDecompilationRepo decompilationRepo;
+  late FakeXrefRepo xrefRepo;
 
   setUp(() {
     repo = FakeWorkspaceRepo(workspaces: {_wsPath: _acme()});
@@ -53,6 +55,7 @@ void main() {
     scanRepo = FakeScanRepo();
     extractionRepo = FakeExtractionRepo();
     decompilationRepo = FakeDecompilationRepo();
+    xrefRepo = FakeXrefRepo();
   });
 
   Future<void> pumpDashboard(
@@ -67,7 +70,7 @@ void main() {
     await tester.pumpScreen(
       const DashboardScreen(),
       overrides: [
-        ...await defaultTestOverrides(const {}, null, decompilationRepo),
+        ...await defaultTestOverrides(const {}, null, decompilationRepo, xrefRepo),
         workspaceRepoProvider.overrideWithValue(repo),
         pathPickerProvider.overrideWithValue(picker),
         scanRepoProvider.overrideWithValue(scanRepo),
@@ -127,7 +130,9 @@ void main() {
         expect(find.text(_inputDir), findsOneWidget);
         expect(find.text(_inputJar), findsOneWidget);
         expect(find.textContaining(de ? '2 Eingaben' : '2 inputs'), findsOneWidget);
-        expect(find.text(de ? 'Eingaben hinzufügen' : 'Add inputs'), findsOneWidget);
+        // The test font is wider than real fonts: the German labels collapse to icons (label in the tooltip).
+        final addInputs = de ? find.byTooltip('Eingaben hinzufügen') : find.text('Add inputs');
+        expect(addInputs, findsOneWidget);
         await tester.expectOverlayPortalsOwnSemanticsNodes();
         expect(tester.takeException(), isNull);
       });
@@ -372,6 +377,14 @@ void main() {
           for (final major in [52, 55, 61, 65, 69]) {
             expect(find.byKey(Key('javaVersionChart.bar.$major')), findsOneWidget);
           }
+          await tester.scrollUntilVisible(
+            find.text(de ? 'Fehler' : 'Error'),
+            200,
+            scrollable: find.descendant(
+              of: find.byKey(const Key('overview.scroll')),
+              matching: find.byType(Scrollable),
+            ),
+          );
           expect(find.text(de ? 'Fehler' : 'Error'), findsOneWidget);
           expect(find.text(de ? 'Warnung' : 'Warning'), findsOneWidget);
           expect(
@@ -732,6 +745,93 @@ void main() {
       await tester.pumpAndSettle();
       await tester.expectOverlayPortalsOwnSemanticsNodes();
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('cross-reference index (F6)', () {
+    VoidCallback? indexPressed(WidgetTester tester) =>
+        tester.widget<OutlinedButton>(find.byKey(const Key('xref.start'))).onPressed;
+
+    for (final themeMode in [ThemeMode.light, ThemeMode.dark]) {
+      for (final locale in const [Locale('en'), Locale('de')]) {
+        testWidgets('renders the index state in ${themeMode.name} / ${locale.languageCode}', (tester) async {
+          scanRepo.summary = FakeScanRepo.scannedSummary();
+          xrefRepo = FakeXrefRepo.indexed();
+          await pumpDashboard(tester, themeMode: themeMode, locale: locale);
+          await openAcme(tester);
+
+          final de = locale.languageCode == 'de';
+          await tester.ensureVisible(find.byKey(const Key('overview.xref')));
+          await tester.pumpAndSettle();
+          expect(find.byKey(const Key('overview.xref')), findsOneWidget);
+          expect(indexPressed(tester), isNull);
+          expect(find.byTooltip(de ? 'Alle Archive sind indiziert.' : 'Every archive is indexed.'), findsOneWidget);
+          await tester.expectOverlayPortalsOwnSemanticsNodes();
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+
+    testWidgets('before the first scan, Index is disabled with a reason', (tester) async {
+      await pumpDashboard(tester);
+      await openAcme(tester);
+      expect(indexPressed(tester), isNull);
+      expect(find.byTooltip('Scan the inputs first.'), findsOneWidget);
+      expect(find.byKey(const Key('overview.xref')), findsNothing);
+    });
+
+    testWidgets('after a scan, the card explains the index and Index is enabled', (tester) async {
+      scanRepo.summary = FakeScanRepo.scannedSummary();
+      await pumpDashboard(tester);
+      await openAcme(tester);
+      await tester.ensureVisible(find.byKey(const Key('overview.xref')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Not built yet.'), findsOneWidget);
+      expect(indexPressed(tester), isNotNull);
+    });
+
+    testWidgets('a running index shows progress, blocks the other jobs and can be cancelled', (tester) async {
+      scanRepo.summary = FakeScanRepo.scannedSummary();
+      xrefRepo.release = Completer<void>();
+      await pumpDashboard(tester);
+      await openAcme(tester);
+
+      await tester.tap(find.byKey(const Key('xref.start')));
+      await tester.pump();
+
+      expect(find.byKey(const Key('xrefJob')), findsOneWidget);
+      expect(find.text('/data/app.ear!/web.war'), findsOneWidget);
+      expect(find.byKey(const Key('overview.xref')), findsNothing);
+      expect(indexPressed(tester), isNull);
+      expect(tester.widget<FilledButton>(find.byKey(const Key('scan.start'))).onPressed, isNull);
+
+      await tester.tap(find.byKey(const Key('xrefJob.cancel')));
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.byKey(const Key('xrefJob')), findsNothing);
+      expect(find.text('Indexing was cancelled. Archives indexed so far are kept.'), findsOneWidget);
+    });
+
+    testWidgets('a finished index updates the card', (tester) async {
+      scanRepo.summary = FakeScanRepo.scannedSummary();
+      await pumpDashboard(tester);
+      await openAcme(tester);
+
+      await tapAndSettle(tester, find.byKey(const Key('xref.start')));
+      expect(find.text('5 of 5 archives indexed'), findsOneWidget);
+
+      // The top bar has no Dependencies tab: dependencies live in the archive detail.
+      expect(find.byKey(const Key('dashboard.tab.dependencies')), findsNothing);
+    });
+
+    testWidgets('a failing index is shown as a SnackBar', (tester) async {
+      scanRepo.summary = FakeScanRepo.scannedSummary();
+      await pumpDashboard(tester);
+      await openAcme(tester);
+      xrefRepo.failNext = const StorageFull();
+      await tapAndSettle(tester, find.byKey(const Key('xref.start')));
+      expect(find.byType(SnackBar), findsOneWidget);
     });
   });
 }
