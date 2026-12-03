@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:seclous_jdecompiler/config/constants.dart';
 import 'package:seclous_jdecompiler/config/theme.dart';
 import 'package:seclous_jdecompiler/core/bytecode/state/bytecode_provider.dart';
+import 'package:seclous_jdecompiler/core/code_view/domain/java_tokenizer.dart';
 import 'package:seclous_jdecompiler/core/inspection/domain/archive_content_entity.dart';
 import 'package:seclous_jdecompiler/core/inspection/domain/class_info_entity.dart';
 import 'package:seclous_jdecompiler/core/inspection/domain/class_outline.dart';
@@ -88,6 +89,10 @@ final class _ClassViewState extends ConsumerState<ClassView> {
   /// back to the class later doesn't jump again.
   ({ArchiveEntryEntity entry, SourceReveal reveal})? _reveal;
 
+  /// Where the user is in the active class's source ([ClassViewLocation.sourceAt]): set when a link is followed or a
+  /// declaration jumped to; dropped by any other change.
+  CodeRange? _sourceAt;
+
   /// A member by key; the *Usages* tab matches it by name and descriptor.
   static UsageMember? _usageMemberOf(MemberKey? key) => key == null
       ? null
@@ -101,6 +106,7 @@ final class _ClassViewState extends ConsumerState<ClassView> {
       final m? => (name: m.member.name, descriptor: m.member.descriptor, isMethod: m.isMethod),
       null => null,
     },
+    sourceAt: _sourceAt,
   );
 
   @override
@@ -177,7 +183,11 @@ final class _ClassViewState extends ConsumerState<ClassView> {
     _active = active;
     _tab = location.tab;
     _usageMember = _usageMemberOf(location.usagesOf);
-    _reveal = null;
+    _sourceAt = location.sourceAt;
+    _reveal = switch ((active, location.sourceAt)) {
+      (final entry?, final at?) when location.tab == ClassViewTab.source => (entry: entry, reveal: SourceReveal.at(at)),
+      _ => null,
+    };
     _reported = location;
   }
 
@@ -194,6 +204,7 @@ final class _ClassViewState extends ConsumerState<ClassView> {
     if (_active != entry) _usageMember = null;
     _active = entry;
     _reveal = null;
+    _sourceAt = null;
   });
 
   /// Shows [entry] as the user's choice (tree, tab strip, link): a navigation.
@@ -206,6 +217,7 @@ final class _ClassViewState extends ConsumerState<ClassView> {
   void _showUse(ArchiveEntryEntity entry, XrefTarget target) => setState(() {
     _tab = ClassViewTab.source;
     _reveal = (entry: entry, reveal: SourceReveal(target));
+    _sourceAt = null;
   });
 
   /// A *Usages* row: the user class at its first use of [target] (a tab here, or another archive's class view).
@@ -219,6 +231,24 @@ final class _ClassViewState extends ConsumerState<ClassView> {
     if (entry == null) return;
     _openClass(entry);
     _showUse(entry, target);
+    _report(navigation: true);
+  }
+
+  /// A link in the source is about to be followed: the current history entry remembers it, so going back returns
+  /// to it.
+  void _followLink(CodeRange at) {
+    _sourceAt = at;
+    _report(navigation: false);
+  }
+
+  /// A use of a member declared in the shown source: its declaration, as a navigation (back returns to the use).
+  void _goToDeclaration(CodeRange declaration) {
+    final active = _active;
+    if (active == null) return;
+    setState(() {
+      _sourceAt = declaration;
+      _reveal = (entry: active, reveal: SourceReveal.at(declaration));
+    });
     _report(navigation: true);
   }
 
@@ -237,6 +267,7 @@ final class _ClassViewState extends ConsumerState<ClassView> {
     _usageMember = member;
     _tab = ClassViewTab.usages;
     _reveal = null;
+    _sourceAt = null;
   });
 
   /// A member of the info panel: its usages (a navigation).
@@ -264,6 +295,7 @@ final class _ClassViewState extends ConsumerState<ClassView> {
     setState(() {
       _tab = tab;
       _reveal = null;
+      _sourceAt = null;
     });
     _report(navigation: false);
   }
@@ -277,7 +309,10 @@ final class _ClassViewState extends ConsumerState<ClassView> {
     setState(() {
       final index = _open.indexOf(entry);
       _open.removeAt(index);
-      if (_active == entry) _active = _open.isEmpty ? null : _open[index.clamp(0, _open.length - 1)];
+      if (_active == entry) {
+        _active = _open.isEmpty ? null : _open[index.clamp(0, _open.length - 1)];
+        _sourceAt = null;
+      }
     });
     _report(navigation: false);
   }
@@ -287,7 +322,10 @@ final class _ClassViewState extends ConsumerState<ClassView> {
     setState(() {
       final closing = entries.toSet();
       _open.removeWhere(closing.contains);
-      if (closing.contains(_active)) _active = _open.contains(focus) ? focus : null;
+      if (closing.contains(_active)) {
+        _active = _open.contains(focus) ? focus : null;
+        _sourceAt = null;
+      }
     });
     _report(navigation: false);
   }
@@ -370,6 +408,8 @@ final class _ClassViewState extends ConsumerState<ClassView> {
                                     onOpenClass: _openOtherClass,
                                     onOpenMemberUsages: _showMemberUsages,
                                     onOpenUsage: _openUsage,
+                                    onFollowLink: _followLink,
+                                    onGoToDeclaration: _goToDeclaration,
                                     reveal: _reveal?.entry == active ? _reveal?.reveal : null,
                                   ),
                                 ),
@@ -692,6 +732,8 @@ final class _ClassBody extends ConsumerWidget {
   final ValueChanged<MemberReferenceEntity> onOpenMemberUsages;
   final OpenUsageCallback onOpenUsage;
   final SourceReveal? reveal;
+  final ValueChanged<CodeRange> onFollowLink;
+  final ValueChanged<CodeRange> onGoToDeclaration;
 
   const _ClassBody({
     required this.sha256,
@@ -703,6 +745,8 @@ final class _ClassBody extends ConsumerWidget {
     required this.onOpenMemberUsages,
     required this.onOpenUsage,
     required this.reveal,
+    required this.onFollowLink,
+    required this.onGoToDeclaration,
     super.key,
   });
 
@@ -717,6 +761,8 @@ final class _ClassBody extends ConsumerWidget {
           onOpenClass: onOpenClass,
           onOpenMemberUsages: onOpenMemberUsages,
           reveal: reveal,
+          onFollowLink: onFollowLink,
+          onGoToDeclaration: onGoToDeclaration,
         );
       case ClassViewTab.bytecode:
         return BytecodeView(sha256: sha256, entry: entry);

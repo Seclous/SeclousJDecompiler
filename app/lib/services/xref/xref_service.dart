@@ -306,7 +306,8 @@ final class XrefService {
   }
 
   /// Classes referencing class [className] (internal name), or its member [memberName] /
-  /// [memberDescriptor] of [memberKind] when given; at most [limit], by class name.
+  /// [memberDescriptor] of [memberKind] when given; at most [limit], by class name. A member's own class is
+  /// among its users when it uses the member itself (private helpers); a class is never listed as its own user.
   Future<List<ClassUsageIn>> usedBy(
     String className, {
     MemberRefKindIn? memberKind,
@@ -326,7 +327,7 @@ final class XrefService {
           WHERE r.owner_id = (SELECT id FROM xref_names WHERE name = ?1)
             ${member ? 'AND r.kind = ?2 AND r.name_id = (SELECT id FROM xref_names WHERE name = ?3) '
                     'AND r.descriptor_id = (SELECT id FROM xref_names WHERE name = ?4)' : ''}
-            AND c.name_id <> r.owner_id
+            ${member ? '' : 'AND c.name_id <> r.owner_id'}
           GROUP BY c.id
           HAVING archive_path IS NOT NULL
           ORDER BY cn.name, archive_path
@@ -353,8 +354,7 @@ final class XrefService {
   }
 
   /// Fields and methods the class [entryName] of archive [sha256] and its nested classes reference whose owner
-  /// a scanned archive defines (the archive itself first), distinct, by owner and name. References to the
-  /// class's own members are not indexed (F6.1), so they are not here.
+  /// a scanned archive defines (the archive itself first), distinct, by owner and name, its own members included.
   Future<List<MemberReferenceIn>> memberReferences(String sha256, String entryName) async {
     final (:database, path: _) = _open();
     final rows = await database
@@ -423,6 +423,7 @@ final class XrefService {
             JOIN xref_names n ON n.id = r.owner_id
             WHERE c.archive_sha256 = ?1
               AND (c.entry_name = ?2 OR (?3 AND substr(c.entry_name, 1, length(?4)) = ?4))
+              AND r.owner_id <> c.name_id -- a class doesn't use itself (only its own members are indexed)
             GROUP BY r.owner_id
           ) u
           LEFT JOIN xref_classes d ON d.id = u.def_id

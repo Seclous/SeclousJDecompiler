@@ -1,3 +1,4 @@
+import 'package:seclous_jdecompiler/core/code_view/domain/java_tokenizer.dart';
 import 'package:seclous_jdecompiler/core/inspection/domain/archive_content_entity.dart';
 import 'package:seclous_jdecompiler/core/xref/domain/class_usage_entity.dart';
 
@@ -80,13 +81,17 @@ final class ArchiveDetailLocation extends ArchivesViewLocation {
 /// Sub-tabs of the class view.
 enum ClassViewTab { outline, source, bytecode, usages, hex }
 
-/// Open classes, the active one, its sub-tab and the member the *Usages* tab shows (`null` = the class).
+/// Open classes, the active one, its sub-tab and the member the *Usages* tab shows (`null` = the class). On the
+/// *Source* tab, [sourceAt] is the range of the active source the user was at (the link they followed, the
+/// declaration they jumped to); restoring the location scrolls back to it and flashes its line.
 final class ClassViewLocation extends ArchivesViewLocation {
   final List<ArchiveEntryEntity> open;
   final ArchiveEntryEntity? active;
   final ClassViewTab tab;
   final MemberKey? usagesOf;
-  const ClassViewLocation({required this.open, required this.active, required this.tab, this.usagesOf});
+  final CodeRange? sourceAt;
+
+  const ClassViewLocation({required this.open, required this.active, required this.tab, this.usagesOf, this.sourceAt});
 
   @override
   bool operator ==(Object other) =>
@@ -94,9 +99,10 @@ final class ClassViewLocation extends ArchivesViewLocation {
       other.active == active &&
       other.tab == tab &&
       other.usagesOf == usagesOf &&
+      other.sourceAt == sourceAt &&
       other.open.length == open.length &&
       Iterable<int>.generate(open.length).every((i) => other.open[i] == open[i]);
 
   @override
-  int get hashCode => Object.hash(active, tab, usagesOf, Object.hashAll(open));
+  int get hashCode => Object.hash(active, tab, usagesOf, sourceAt, Object.hashAll(open));
 }

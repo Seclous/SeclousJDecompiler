@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:seclous_jdecompiler/services/classfile/class_file_in.dart';
 import 'package:seclous_jdecompiler/services/scan/scan_service.dart';
 import 'package:seclous_jdecompiler/services/workspace/workspace_store_service.dart';
 import 'package:seclous_jdecompiler/services/xref/xref_service.dart';
@@ -67,10 +68,27 @@ void main() {
         r'com/acme/app/Invoice$Line.text()Ljava/lang/String;',
       ]),
     );
-    // JDK owners have no archive; self references are not indexed.
+    // The class's own members are included (`this.lines`); JDK owners have no archive.
+    expect(labels, contains('com/acme/app/Invoice.linesLjava/util/List;'));
     expect(labels.where((l) => l.startsWith('java/')), isEmpty);
     final plus = refs.firstWhere((r) => r.name == 'plus');
     expect((plus.archiveSha256, plus.entryName), (modelSha, 'com/acme/model/Money.class'));
     expect(plus.archivePath, endsWith('acme-model.jar'));
+  });
+
+  test("a private member's users include its own class; a class is never its own user or dependency", () async {
+    const invoice = 'com/acme/app/Invoice';
+    final users = await service.usedBy(
+      invoice,
+      memberKind: MemberRefKindIn.field,
+      memberName: 'lines',
+      memberDescriptor: 'Ljava/util/List;',
+    );
+    // `lines` is private: used by Invoice itself (add, total) and by its anonymous class.
+    expect(users.map((u) => u.className), containsAll([invoice, r'com/acme/app/Invoice$1']));
+
+    expect((await service.usedBy(invoice)).map((u) => u.className), isNot(contains(invoice)));
+    final uses = await service.uses(appSha, 'com/acme/app/Invoice.class');
+    expect(uses.map((u) => u.className), isNot(contains(invoice)));
   });
 }

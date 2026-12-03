@@ -45,12 +45,21 @@ final class SourceView extends ConsumerWidget {
   /// Use to reveal once the source and its links are loaded.
   final SourceReveal? reveal;
 
+  /// Called with the range of a link just before it is followed (navigation history: where the user was).
+  final ValueChanged<CodeRange>? onFollowLink;
+
+  /// Shows the declaration of a member declared in this source (a use of it was clicked); without it, the
+  /// declaration is revealed right here, outside the navigation history.
+  final ValueChanged<CodeRange>? onGoToDeclaration;
+
   const SourceView({
     required this.sha256,
     required this.entry,
     this.onOpenClass,
     this.onOpenMemberUsages,
     this.reveal,
+    this.onFollowLink,
+    this.onGoToDeclaration,
     super.key,
   });
 
@@ -70,6 +79,8 @@ final class SourceView extends ConsumerWidget {
         onOpenClass: onOpenClass,
         onOpenMemberUsages: onOpenMemberUsages,
         reveal: reveal,
+        onFollowLink: onFollowLink,
+        onGoToDeclaration: onGoToDeclaration,
       ),
       AsyncError(:final error) when !state.isLoading => _JavaOrError(error: error, onRetry: retry),
       _ => Center(
@@ -95,6 +106,8 @@ final class _Result extends ConsumerWidget {
   final OpenClassCallback? onOpenClass;
   final ValueChanged<MemberReferenceEntity>? onOpenMemberUsages;
   final SourceReveal? reveal;
+  final ValueChanged<CodeRange>? onFollowLink;
+  final ValueChanged<CodeRange>? onGoToDeclaration;
 
   const _Result({
     required this.sha256,
@@ -104,6 +117,8 @@ final class _Result extends ConsumerWidget {
     required this.onOpenClass,
     required this.onOpenMemberUsages,
     required this.reveal,
+    required this.onFollowLink,
+    required this.onGoToDeclaration,
   });
 
   @override
@@ -118,6 +133,7 @@ final class _Result extends ConsumerWidget {
     final memberTargets = onOpenMemberUsages == null && reveal == null
         ? null
         : ref.watch(sourceMemberTargetsProvider(linkKey));
+    final classInfo = onOpenMemberUsages == null ? null : _topLevelInfo(ref);
 
     final text = source.source;
     if (text == null) {
@@ -213,25 +229,33 @@ final class _Result extends ConsumerWidget {
             sha256: sha256,
             topLevelClass: source.entryName.replaceAll(RegExp(r'\.class$'), ''),
             targets: typeTargets?.value ?? const [],
-            classInfo: onOpenMemberUsages == null ? null : _topLevelInfo(ref),
+            classInfo: classInfo?.info,
             memberTargets: memberTargets?.value ?? const [],
             onOpenClass: onOpenClass,
             onOpenMemberUsages: onOpenMemberUsages,
+            onFollowLink: onFollowLink,
+            onGoToDeclaration: onGoToDeclaration,
             reveal: reveal,
-            // Links are what the use is looked up in; without them only plain names are found.
-            revealReady: !(typeTargets?.isLoading ?? false) && !(memberTargets?.isLoading ?? false),
+            // Links are what the use is looked up in; without them only plain names are found. Declarations come
+            // from the class file: without them a use could be placed on the declaration itself.
+            revealReady:
+                !(typeTargets?.isLoading ?? false) &&
+                !(memberTargets?.isLoading ?? false) &&
+                !(classInfo?.loading ?? false),
           ),
         ),
       ],
     );
   }
 
-  /// Class file of the top-level class the source shows (its declared members link to their usages).
-  ClassInfoEntity? _topLevelInfo(WidgetRef ref) {
-    final top = source.entryName == entry.name
-        ? entry
-        : ref.watch(archiveContentProvider(sha256)).value?.entries.where((e) => e.name == source.entryName).firstOrNull;
-    return top == null ? null : ref.watch(classInfoProvider((sha256: sha256, entry: top))).value;
+  /// Class file of the top-level class the source shows (its declared members link to their usages), and
+  /// whether it is still being read.
+  ({ClassInfoEntity? info, bool loading}) _topLevelInfo(WidgetRef ref) {
+    final content = source.entryName == entry.name ? null : ref.watch(archiveContentProvider(sha256));
+    final top = content == null ? entry : content.value?.entries.where((e) => e.name == source.entryName).firstOrNull;
+    if (top == null) return (info: null, loading: content?.isLoading ?? false);
+    final info = ref.watch(classInfoProvider((sha256: sha256, entry: top)));
+    return (info: info.value, loading: info.isLoading);
   }
 }
 
@@ -251,6 +275,8 @@ final class _SourceCode extends StatefulWidget {
   final List<MemberReferenceEntity> memberTargets;
   final OpenClassCallback? onOpenClass;
   final ValueChanged<MemberReferenceEntity>? onOpenMemberUsages;
+  final ValueChanged<CodeRange>? onFollowLink;
+  final ValueChanged<CodeRange>? onGoToDeclaration;
   final SourceReveal? reveal;
 
   /// The link targets are loaded: [reveal] can be looked up.
@@ -266,6 +292,8 @@ final class _SourceCode extends StatefulWidget {
     required this.revealReady,
     this.onOpenClass,
     this.onOpenMemberUsages,
+    this.onFollowLink,
+    this.onGoToDeclaration,
     this.reveal,
   });
 
@@ -304,15 +332,21 @@ final class _SourceCodeState extends State<_SourceCode> {
     _locateReveal();
   }
 
-  /// Looks a new [_SourceCode.reveal] up once the links are known (once per reveal).
+  /// Looks a new [_SourceCode.reveal] up once the links are known (once per reveal); a range needs no lookup.
   void _locateReveal() {
     final reveal = widget.reveal;
-    if (reveal == null || identical(reveal, _revealFor) || !widget.revealReady) return;
+    if (reveal == null || identical(reveal, _revealFor)) return;
+    if (reveal.range case final at?) {
+      _revealFor = reveal;
+      _codeReveal = CodeReveal(at.start, at.end);
+      return;
+    }
+    if (!widget.revealReady) return;
     _revealFor = reveal;
     final range = UsageLocator.find(
       widget.text,
       _tokens,
-      reveal.target,
+      reveal.target!,
       memberLinks: _memberMatches,
       typeLinks: [for (final l in _typeMatches) (start: l.start, end: l.end, className: l.target.className)],
     );
@@ -355,6 +389,7 @@ final class _SourceCodeState extends State<_SourceCode> {
         for (final link in _typeMatches)
           CodeLink(link.start, link.end, (_) {
             final t = link.target;
+            widget.onFollowLink?.call((start: link.start, end: link.end));
             open(t.archiveSha256!, t.archivePath!, t.entryName!);
           }),
     ];
@@ -375,8 +410,10 @@ final class _SourceCodeState extends State<_SourceCode> {
     final targets = link.targets;
     final picked = targets.length == 1 ? targets.single : await _pickMember(targets, position);
     if (picked == null || !mounted) return;
+    widget.onFollowLink?.call((start: link.start, end: link.end));
     final declaration = link.declaration ? null : _declarationOf(picked);
     if (declaration == null) return open(picked);
+    if (widget.onGoToDeclaration case final go?) return go(declaration);
     setState(() => _codeReveal = CodeReveal(declaration.start, declaration.end));
   }
 
@@ -430,12 +467,15 @@ final class _SourceCodeState extends State<_SourceCode> {
   );
 }
 
-/// Asks the *Source* tab to show where the class uses [target] (a *Usages* row was opened). Compared by identity:
-/// each request reveals once.
+/// Asks the *Source* tab to show where the class uses [target] (a *Usages* row was opened), or the [range] given
+/// (navigation history, a jump to a declaration). Compared by identity: each request reveals once.
 final class SourceReveal {
-  final XrefTarget target;
+  final XrefTarget? target;
+  final CodeRange? range;
 
-  SourceReveal(this.target);
+  SourceReveal(XrefTarget this.target) : range = null;
+
+  SourceReveal.at(CodeRange this.range) : target = null;
 }
 
 /// Error of the source view. Missing or too old Java gets the Java-home prompt (F4.1): pick a folder
