@@ -206,6 +206,18 @@ abstract class AppLocalizations {
   /// **'Settings (Ctrl+,)'**
   String get dashboardSettingsTooltip;
 
+  /// Tooltip of the back button in the top bar (navigation history; also mouse button 4), incl. shortcut.
+  ///
+  /// In en, this message translates to:
+  /// **'Back (Alt+←)'**
+  String get dashboardBackTooltip;
+
+  /// Tooltip of the forward button in the top bar (navigation history; also mouse button 5), incl. shortcut.
+  ///
+  /// In en, this message translates to:
+  /// **'Forward (Alt+→)'**
+  String get dashboardForwardTooltip;
+
   /// Status bar text when no workspace is open.
   ///
   /// In en, this message translates to:
@@ -1958,6 +1970,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{refs} refs · {classes} classes'**
   String dependenciesRefs(String refs, String classes);
+
+  /// Dependency views: switch to the graph (default).
+  ///
+  /// In en, this message translates to:
+  /// **'Graph'**
+  String get dependencyViewGraph;
+
+  /// Dependency views: switch to the lists.
+  ///
+  /// In en, this message translates to:
+  /// **'List'**
+  String get dependencyViewList;
+
+  /// Graph node standing for the nodes that don't fit; opens the list view.
+  ///
+  /// In en, this message translates to:
+  /// **'+{count} more – show list'**
+  String dependencyGraphMore(int count);
+
+  /// Graph node summarizing the referenced Java platform classes.
+  ///
+  /// In en, this message translates to:
+  /// **'JDK · {count} classes'**
+  String dependencyGraphPlatform(int count);
+
+  /// Graph node summarizing the classes referenced but found nowhere; opens the list view.
+  ///
+  /// In en, this message translates to:
+  /// **'Unresolved · {count} classes'**
+  String dependencyGraphUnresolved(int count);
+
+  /// Graph focus node of an archive: its class count (preformatted).
+  ///
+  /// In en, this message translates to:
+  /// **'{count} classes'**
+  String dependencyGraphClasses(String count);
 
   /// Card title: classes referenced but found nowhere (F6.4).
   ///

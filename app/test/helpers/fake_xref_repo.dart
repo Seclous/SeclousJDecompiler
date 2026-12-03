@@ -33,6 +33,9 @@ final class FakeXrefRepo implements XrefRepo {
   /// What `memberReferences` returns.
   List<MemberReferenceEntity> memberReferenceList = const [];
 
+  /// What `usedBy` returns for a member target.
+  List<ClassUsageEntity> memberUsageList = memberUsages;
+
   final calls = <String>[];
 
   FakeXrefRepo({XrefSummaryEntity? summary, DependencyGraph? graph, Set<String>? indexedArchives})
@@ -178,7 +181,7 @@ final class FakeXrefRepo implements XrefRepo {
   Future<List<ClassUsageEntity>> usedBy(XrefTarget target) async {
     calls.add('usedBy ${target.className} ${target.memberName ?? ''}');
     _maybeFail();
-    return target.isMember ? memberUsages : usages;
+    return target.isMember ? memberUsageList : usages;
   }
 
   @override

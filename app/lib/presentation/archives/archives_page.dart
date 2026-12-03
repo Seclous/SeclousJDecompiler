@@ -10,13 +10,26 @@ import 'package:seclous_jdecompiler/presentation/archives/entry_view.dart';
 import 'package:seclous_jdecompiler/presentation/common/l10n/l10n_extension.dart';
 
 /// The Archives tab (`mockups/d1–d3`): the archives list, or the last drill-down step of [stack]
-/// (archive detail, class view, entry view). The stack is owned by the dashboard so other tabs
-/// (overview "largest archives") can open an archive here.
+/// (archive detail, class view, entry view). The stack and the top view's [location] are owned by the
+/// dashboard (navigation history: back / forward) so other tabs (overview "largest archives") can open an
+/// archive here.
 final class ArchivesPage extends ConsumerWidget {
   final List<ArchivesRoute> stack;
   final ValueChanged<List<ArchivesRoute>> onStackChanged;
 
-  const ArchivesPage({required this.stack, required this.onStackChanged, super.key});
+  /// State of the top view to show (sub-tab, open classes); `null` = what its route says.
+  final ArchivesViewLocation? location;
+
+  /// Reports a new state of the top view: a navigation of its own when `navigation` is set.
+  final void Function(ArchivesViewLocation location, {required bool navigation})? onLocationChanged;
+
+  const ArchivesPage({
+    required this.stack,
+    required this.onStackChanged,
+    this.location,
+    this.onLocationChanged,
+    super.key,
+  });
 
   /// Short label of a route for the back link (`core.jar`, `Foo.class`).
   static String labelOf(ArchivesRoute route) => switch (route) {
@@ -64,6 +77,11 @@ final class ArchivesPage extends ConsumerWidget {
         onOpenPrefix: openPrefix,
         onOpenArchive: openArchive,
         onOpen: push,
+        location: switch (location) {
+          final ArchiveDetailLocation l => l,
+          _ => null,
+        },
+        onLocationChanged: (l) => onLocationChanged?.call(l, navigation: false),
       ),
       ClassViewRoute() => ClassView(
         key: ValueKey(route),
@@ -76,6 +94,13 @@ final class ArchivesPage extends ConsumerWidget {
             push(ClassViewRoute(sha256: sha256, path: path, entryName: entryName)),
         onOpenMemberUsages: (sha256, path, entryName, member) =>
             push(ClassViewRoute(sha256: sha256, path: path, entryName: entryName, usagesOf: member)),
+        onOpenUsage: (sha256, path, entryName, target) =>
+            push(ClassViewRoute(sha256: sha256, path: path, entryName: entryName, revealUsageOf: target)),
+        location: switch (location) {
+          final ClassViewLocation l => l,
+          _ => null,
+        },
+        onLocationChanged: onLocationChanged,
       ),
       EntryRoute() => EntryView(
         key: ValueKey(route),

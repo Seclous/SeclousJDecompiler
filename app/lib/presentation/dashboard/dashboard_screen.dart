@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,6 +16,7 @@ import 'package:seclous_jdecompiler/presentation/archives/archives_page.dart';
 import 'package:seclous_jdecompiler/presentation/archives/archives_route.dart';
 import 'package:seclous_jdecompiler/presentation/common/errors/app_error_view.dart';
 import 'package:seclous_jdecompiler/presentation/common/l10n/l10n_extension.dart';
+import 'package:seclous_jdecompiler/presentation/common/navigation/navigation_history.dart';
 import 'package:seclous_jdecompiler/presentation/common/pickers/path_picker.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/app_backdrop.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/empty_state_view.dart';
@@ -44,21 +46,68 @@ final class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   static const _newShortcut = SingleActivator(LogicalKeyboardKey.keyN, control: true);
   static const _openShortcut = SingleActivator(LogicalKeyboardKey.keyO, control: true);
 
+  static const _backShortcut = SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true);
+  static const _forwardShortcut = SingleActivator(LogicalKeyboardKey.arrowRight, alt: true);
+
   final _searchFocusNode = FocusNode(debugLabel: 'dashboard.search');
-  DashboardTab _selectedTab = DashboardTab.overview;
 
-  /// Drill-down steps of the Archives tab; reset when the workspace or its inventory changes.
-  List<ArchivesRoute> _archivesStack = const [];
+  /// Back / forward history of the selected tab and the Archives tab's drill-down (stack + top view state);
+  /// reset when the workspace or its inventory changes (the routes point at archives of the inventory).
+  var _history = NavigationHistory<_Location>(const (tab: DashboardTab.overview, stack: [], view: null));
 
-  void _openArchive(ArchiveSummaryEntity archive) => setState(() {
-    _archivesStack = [ArchiveDetailRoute(sha256: archive.sha256, path: archive.path)];
-    _selectedTab = DashboardTab.archives;
-  });
+  DashboardTab get _selectedTab => _history.current.tab;
 
-  void _showArchives() => setState(() {
-    _archivesStack = const [];
-    _selectedTab = DashboardTab.archives;
-  });
+  List<ArchivesRoute> get _archivesStack => _history.current.stack;
+
+  /// Records a navigation to [tab] and/or [stack]. A new stack's top view starts as its route says, or — when it
+  /// was shown before (back link, breadcrumb) — as it was last left (sub-tab, open classes).
+  void _navigate({DashboardTab? tab, List<ArchivesRoute>? stack}) {
+    final current = _history.current;
+    final top = stack?.lastOrNull;
+    final view = stack == null
+        ? current.view
+        : top == null
+        ? null
+        : [current, ..._history.past].where((l) => identical(l.stack.lastOrNull, top)).firstOrNull?.view;
+    final next = (tab: tab ?? current.tab, stack: stack ?? current.stack, view: view);
+    if (next.tab == current.tab && identical(next.stack, current.stack)) return;
+    setState(() => _history.push(next));
+  }
+
+  /// The Archives tab's top view reports its state: a navigation of its own, or an update of the current entry.
+  void _onViewLocationChanged(ArchivesViewLocation view, {required bool navigation}) {
+    final current = _history.current;
+    final next = (tab: current.tab, stack: current.stack, view: view);
+    setState(() => navigation ? _history.push(next) : _history.replace(next));
+  }
+
+  void _back() {
+    if (_history.canGoBack) setState(_history.back);
+  }
+
+  void _forward() {
+    if (_history.canGoForward) setState(_history.forward);
+  }
+
+  /// Mouse buttons 4 / 5 (back / forward) anywhere in the window.
+  void _onPointerDown(PointerDownEvent event) {
+    if (event.kind != PointerDeviceKind.mouse) return;
+    if (event.buttons & kBackMouseButton != 0) {
+      _back();
+    } else if (event.buttons & kForwardMouseButton != 0) {
+      _forward();
+    }
+  }
+
+  void _resetHistory() =>
+      setState(() => _history = NavigationHistory((tab: _selectedTab, stack: const [], view: null)));
+
+  void _openArchive(ArchiveSummaryEntity archive) => _navigate(
+    tab: DashboardTab.archives,
+    stack: [ArchiveDetailRoute(sha256: archive.sha256, path: archive.path)],
+  );
+
+  void _showArchives() => _navigate(tab: DashboardTab.archives, stack: const []);
 
   @override
   void dispose() {
@@ -231,110 +280,120 @@ final class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final xrefJob = ref.watch(xrefJobProvider);
     // Routes point at archives of the current inventory; a switch or rescan invalidates them.
     ref
-      ..listen(workspaceProvider.select((s) => s.value?.path), (_, _) => setState(() => _archivesStack = const []))
+      ..listen(workspaceProvider.select((s) => s.value?.path), (_, _) => _resetHistory())
       ..listen(scanSummaryProvider.select((s) => s.value?.lastScanAt), (previous, next) {
-        if (previous != null && previous != next) setState(() => _archivesStack = const []);
+        if (previous != null && previous != next) _resetHistory();
       });
 
-    return CallbackShortcuts(
-      bindings: {
-        const SingleActivator(LogicalKeyboardKey.keyF, control: true): _searchFocusNode.requestFocus,
-        const SingleActivator(LogicalKeyboardKey.comma, control: true): _openSettings,
-        _newShortcut: _newWorkspace,
-        _openShortcut: _openWorkspace,
-      },
-      child: Focus(
-        autofocus: true,
-        child: Scaffold(
-          body: AppBackdrop(
-            child: Column(
-              children: [
-                DashboardTopBar(
-                  selectedTab: _selectedTab,
-                  onTabSelected: (tab) => setState(() => _selectedTab = tab),
-                  workspaceName: workspace?.name,
-                  workspaceMenuItems: _workspaceMenuItems(workspace, recent),
-                  searchFocusNode: _searchFocusNode,
-                  // Search needs the index built by the scan feature.
-                  searchEnabled: false,
-                  searchUnavailableReason: workspace == null
-                      ? l10n.dashboardSearchUnavailable
-                      : l10n.dashboardSearchNotIndexed,
-                  onSettingsPressed: _openSettings,
-                ),
-                SizedBox(
-                  height: 2,
-                  child: workspaceState.isLoading ? const LinearProgressIndicator(minHeight: 2) : null,
-                ),
-                Expanded(
-                  // IndexedStack keeps each tab's state (scroll position, filters) while switching.
-                  child: IndexedStack(
-                    index: _selectedTab.index,
-                    children: [
-                      for (final tab in DashboardTab.values)
-                        _TabPage(
-                          tab: tab,
-                          child: switch ((workspace, tab)) {
-                            (null, _) => EmptyStateView(
-                              icon: tab.icon,
-                              title: l10n.dashboardEmptyTitle,
-                              message: l10n.dashboardEmptyMessage,
-                              action: NoWorkspaceActions(
-                                onNew: _newWorkspace,
-                                onOpen: _openWorkspace,
-                                recent: tab == DashboardTab.overview ? recent : const [],
-                                onOpenRecent: _openRecent,
-                                onForgetRecent: _forgetRecent,
-                              ),
-                            ),
-                            (final WorkspaceEntity ws, DashboardTab.overview) => WorkspaceOverview(
-                              workspace: ws,
-                              summary: summary,
-                              summaryError: summaryState.hasError
-                                  ? summaryState.error
-                                  : extractionState.hasError
-                                  ? extractionState.error
-                                  : null,
-                              job: job,
-                              extraction: extractionState.value,
-                              extractionJob: extractionJob,
-                              decompilation: decompilationState.value,
-                              decompileJob: decompileJob,
-                              xref: xrefState.value,
-                              xrefJob: xrefJob,
-                              onIndex: _index,
-                              onCancelIndex: _cancelIndex,
-                              onAddFiles: _addFiles,
-                              onAddFolder: _addFolder,
-                              onScan: _scan,
-                              onCancelScan: _cancelScan,
-                              onExtract: _extract,
-                              onCancelExtract: _cancelExtract,
-                              onDecompile: _decompile,
-                              onCancelDecompile: _cancelDecompile,
-                              onRetrySummary: _retrySummary,
-                              onOpenArchive: _openArchive,
-                              onShowAllArchives: _showArchives,
-                            ),
-                            (_, DashboardTab.archives) when summary?.isScanned ?? false => ArchivesPage(
-                              stack: _archivesStack,
-                              onStackChanged: (stack) => setState(() => _archivesStack = stack),
-                            ),
-                            (_, _) => EmptyStateView(
-                              icon: tab.icon,
-                              title: l10n.dashboardNotScannedTitle,
-                              // The drill-down views come with later features (extraction, xref, …).
-                              message: summary?.isScanned ?? false
-                                  ? l10n.dashboardTabUnavailableMessage
-                                  : l10n.dashboardNotScannedMessage,
-                            ),
-                          },
-                        ),
-                    ],
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: _onPointerDown,
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.keyF, control: true): _searchFocusNode.requestFocus,
+          const SingleActivator(LogicalKeyboardKey.comma, control: true): _openSettings,
+          _newShortcut: _newWorkspace,
+          _openShortcut: _openWorkspace,
+          _backShortcut: _back,
+          _forwardShortcut: _forward,
+        },
+        child: Focus(
+          autofocus: true,
+          child: Scaffold(
+            body: AppBackdrop(
+              child: Column(
+                children: [
+                  DashboardTopBar(
+                    selectedTab: _selectedTab,
+                    onTabSelected: (tab) => _navigate(tab: tab),
+                    onBack: _history.canGoBack ? _back : null,
+                    onForward: _history.canGoForward ? _forward : null,
+                    workspaceName: workspace?.name,
+                    workspaceMenuItems: _workspaceMenuItems(workspace, recent),
+                    searchFocusNode: _searchFocusNode,
+                    // Search needs the index built by the scan feature.
+                    searchEnabled: false,
+                    searchUnavailableReason: workspace == null
+                        ? l10n.dashboardSearchUnavailable
+                        : l10n.dashboardSearchNotIndexed,
+                    onSettingsPressed: _openSettings,
                   ),
-                ),
-                DashboardStatusBar(workspacePath: workspace?.path),
-              ],
+                  SizedBox(
+                    height: 2,
+                    child: workspaceState.isLoading ? const LinearProgressIndicator(minHeight: 2) : null,
+                  ),
+                  Expanded(
+                    // IndexedStack keeps each tab's state (scroll position, filters) while switching.
+                    child: IndexedStack(
+                      index: _selectedTab.index,
+                      children: [
+                        for (final tab in DashboardTab.values)
+                          _TabPage(
+                            tab: tab,
+                            child: switch ((workspace, tab)) {
+                              (null, _) => EmptyStateView(
+                                icon: tab.icon,
+                                title: l10n.dashboardEmptyTitle,
+                                message: l10n.dashboardEmptyMessage,
+                                action: NoWorkspaceActions(
+                                  onNew: _newWorkspace,
+                                  onOpen: _openWorkspace,
+                                  recent: tab == DashboardTab.overview ? recent : const [],
+                                  onOpenRecent: _openRecent,
+                                  onForgetRecent: _forgetRecent,
+                                ),
+                              ),
+                              (final WorkspaceEntity ws, DashboardTab.overview) => WorkspaceOverview(
+                                workspace: ws,
+                                summary: summary,
+                                summaryError: summaryState.hasError
+                                    ? summaryState.error
+                                    : extractionState.hasError
+                                    ? extractionState.error
+                                    : null,
+                                job: job,
+                                extraction: extractionState.value,
+                                extractionJob: extractionJob,
+                                decompilation: decompilationState.value,
+                                decompileJob: decompileJob,
+                                xref: xrefState.value,
+                                xrefJob: xrefJob,
+                                onIndex: _index,
+                                onCancelIndex: _cancelIndex,
+                                onAddFiles: _addFiles,
+                                onAddFolder: _addFolder,
+                                onScan: _scan,
+                                onCancelScan: _cancelScan,
+                                onExtract: _extract,
+                                onCancelExtract: _cancelExtract,
+                                onDecompile: _decompile,
+                                onCancelDecompile: _cancelDecompile,
+                                onRetrySummary: _retrySummary,
+                                onOpenArchive: _openArchive,
+                                onShowAllArchives: _showArchives,
+                              ),
+                              (_, DashboardTab.archives) when summary?.isScanned ?? false => ArchivesPage(
+                                stack: _archivesStack,
+                                onStackChanged: (stack) => _navigate(stack: stack),
+                                location: _history.current.view,
+                                onLocationChanged: _onViewLocationChanged,
+                              ),
+                              (_, _) => EmptyStateView(
+                                icon: tab.icon,
+                                title: l10n.dashboardNotScannedTitle,
+                                // The drill-down views come with later features (extraction, xref, …).
+                                message: summary?.isScanned ?? false
+                                    ? l10n.dashboardTabUnavailableMessage
+                                    : l10n.dashboardNotScannedMessage,
+                              ),
+                            },
+                          ),
+                      ],
+                    ),
+                  ),
+                  DashboardStatusBar(workspacePath: workspace?.path),
+                ],
+              ),
             ),
           ),
         ),
@@ -394,3 +453,7 @@ final class _ScrollableIfEmptyState extends StatelessWidget {
     );
   }
 }
+
+/// One entry of the navigation history: the selected tab, the Archives tab's drill-down stack and the state of
+/// its top view (`null` = what the route says).
+typedef _Location = ({DashboardTab tab, List<ArchivesRoute> stack, ArchivesViewLocation? view});

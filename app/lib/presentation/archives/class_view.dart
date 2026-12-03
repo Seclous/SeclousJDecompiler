@@ -24,8 +24,6 @@ import 'package:seclous_jdecompiler/presentation/common/widgets/hex_view.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/popup_owner.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/resizable_pane.dart';
 
-enum _ClassTab { outline, source, bytecode, usages, hex }
-
 /// Class view inside the Archives tab (`mockups/d3-class-view.html`, F3.2): the archive's classes as
 /// a package tree, opened classes as tabs (outline · source (F4/F5) · bytecode (F5.2, only with a JDK) · usages (F6)
 /// · hex), and a side panel with class info and members (a member opens its usages).
@@ -41,6 +39,17 @@ final class ClassView extends ConsumerStatefulWidget {
   /// Opens a class of another archive with the usages of [MemberKey] (member links in the source).
   final void Function(String sha256, String path, String entryName, MemberKey member)? onOpenMemberUsages;
 
+  /// Opens a class of another archive on its *Source* tab at its first use of a target (*Usages* rows).
+  final OpenUsageCallback? onOpenUsage;
+
+  /// Location to show (navigation history); `null` = what [route] says. A new value is applied to the
+  /// view, unless it is the one the view last reported through [onLocationChanged].
+  final ClassViewLocation? location;
+
+  /// Reports a new location: a navigation of its own (another class, a member's usages) when `navigation`
+  /// is set, otherwise an update of the current one (sub-tab, closed tabs).
+  final void Function(ClassViewLocation location, {required bool navigation})? onLocationChanged;
+
   const ClassView({
     required this.route,
     required this.backLabel,
@@ -48,6 +57,9 @@ final class ClassView extends ConsumerStatefulWidget {
     required this.onOpenPrefix,
     this.onOpenClass,
     this.onOpenMemberUsages,
+    this.onOpenUsage,
+    this.location,
+    this.onLocationChanged,
     super.key,
   });
 
@@ -59,50 +71,163 @@ final class _ClassViewState extends ConsumerState<ClassView> {
   static const _treeWidth = 260.0;
   static const _infoWidth = 300.0;
 
-  late final List<ArchiveEntryEntity> _open = [?widget.route.entry];
-  late ArchiveEntryEntity? _active = widget.route.entry;
-  late var _tab = widget.route.usagesOf == null ? _ClassTab.outline : _ClassTab.usages;
+  final List<ArchiveEntryEntity> _open = [];
+  ArchiveEntryEntity? _active;
+  var _tab = ClassViewTab.outline;
 
   /// Member whose usages the *Usages* tab shows (`null` = the class); reset when another class is shown.
-  late UsageMember? _usageMember = _usageMemberOf(widget.route.usagesOf);
+  UsageMember? _usageMember;
+
+  /// Last location reported to or applied from the parent; only changes against it are reported.
+  ClassViewLocation? _reported;
+
+  /// Entry name to open once the archive's entries are known ([ClassViewRoute.entryName]).
+  String? _pendingEntryName;
+
+  /// Use the *Source* tab of [entry] reveals (a *Usages* row was opened); dropped by any other change, so going
+  /// back to the class later doesn't jump again.
+  ({ArchiveEntryEntity entry, SourceReveal reveal})? _reveal;
 
   /// A member by key; the *Usages* tab matches it by name and descriptor.
   static UsageMember? _usageMemberOf(MemberKey? key) => key == null
       ? null
       : (member: MemberEntity(accessFlags: 0, name: key.name, descriptor: key.descriptor), isMethod: key.isMethod);
 
-  /// Entry name to open once the archive's entries are known ([ClassViewRoute.entryName]).
-  late String? _pendingEntryName = widget.route.entry == null ? widget.route.entryName : null;
+  ClassViewLocation get _location => ClassViewLocation(
+    open: List.unmodifiable(_open),
+    active: _active,
+    tab: _tab,
+    usagesOf: switch (_usageMember) {
+      final m? => (name: m.member.name, descriptor: m.member.descriptor, isMethod: m.isMethod),
+      null => null,
+    },
+  );
 
   @override
   void initState() {
     super.initState();
-    if (_pendingEntryName != null) {
-      ref.listenManual(archiveContentProvider(widget.route.sha256), (_, next) {
-        final content = next.value;
-        final name = _pendingEntryName;
-        if (content == null || name == null) return;
-        _pendingEntryName = null;
-        final entry = content.entries.where((e) => e.name == name).firstOrNull;
-        if (entry == null) return;
-        _openClass(entry);
-        if (widget.route.usagesOf case final member?) _showUsages(_usageMemberOf(member)!);
-      }, fireImmediately: true);
+    if (widget.location case final location?) {
+      _apply(location, keepOpen: false);
+      return;
     }
+    _apply(_routeLocation(), keepOpen: false);
+    if (_active case final active?) {
+      if (widget.route.revealUsageOf case final target?) _reveal = (entry: active, reveal: SourceReveal(target));
+      return;
+    }
+    if (widget.route.entryName == null) return;
+    _pendingEntryName = widget.route.entryName;
+    ref.listenManual(archiveContentProvider(widget.route.sha256), (_, next) {
+      final content = next.value;
+      final name = _pendingEntryName;
+      if (content == null || name == null) return;
+      _pendingEntryName = null;
+      final entry = content.entries.where((e) => e.name == name).firstOrNull;
+      if (entry == null) return;
+      _openClass(entry);
+      if (widget.route.usagesOf case final member?) _showUsages(_usageMemberOf(member)!);
+      if (widget.route.revealUsageOf case final target?) _showUse(entry, target);
+      // Resolving the route's class is part of opening it, not a navigation.
+      _reported = _location;
+    }, fireImmediately: true);
+  }
+
+  @override
+  void didUpdateWidget(ClassView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final location = widget.location;
+    if (identical(location, oldWidget.location) || (location != null && identical(location, _reported))) return;
+    // Back / forward within this view: the classes open now stay open, the restored one is shown.
+    _apply(location ?? _routeLocation(), keepOpen: true);
+  }
+
+  /// What [ClassView.route] opens; the class named by [ClassViewRoute.entryName] once the entries are read.
+  ClassViewLocation _routeLocation() {
+    final route = widget.route;
+    final entry =
+        route.entry ??
+        ref
+            .read(archiveContentProvider(route.sha256))
+            .value
+            ?.entries
+            .where((e) => e.name == route.entryName)
+            .firstOrNull;
+    return ClassViewLocation(
+      open: [?entry],
+      active: entry,
+      tab: entry == null
+          ? ClassViewTab.outline
+          : route.revealUsageOf != null
+          ? ClassViewTab.source
+          : route.usagesOf != null
+          ? ClassViewTab.usages
+          : ClassViewTab.outline,
+      usagesOf: entry == null ? null : route.usagesOf,
+    );
+  }
+
+  /// Shows [location] (no setState: called from initState / didUpdateWidget).
+  void _apply(ClassViewLocation location, {required bool keepOpen}) {
+    if (!keepOpen) _open.clear();
+    for (final entry in location.open) {
+      if (!_open.contains(entry)) _open.add(entry);
+    }
+    final active = location.active;
+    if (active != null && !_open.contains(active)) _open.add(active);
+    _active = active;
+    _tab = location.tab;
+    _usageMember = _usageMemberOf(location.usagesOf);
+    _reveal = null;
+    _reported = location;
+  }
+
+  /// Tells the parent about a changed location (see [ClassView.onLocationChanged]).
+  void _report({required bool navigation}) {
+    final location = _location;
+    if (location == _reported) return;
+    _reported = location;
+    widget.onLocationChanged?.call(location, navigation: navigation);
   }
 
   void _openClass(ArchiveEntryEntity entry) => setState(() {
     if (!_open.contains(entry)) _open.add(entry);
     if (_active != entry) _usageMember = null;
     _active = entry;
+    _reveal = null;
   });
+
+  /// Shows [entry] as the user's choice (tree, tab strip, link): a navigation.
+  void _navigateToClass(ArchiveEntryEntity entry) {
+    _openClass(entry);
+    _report(navigation: true);
+  }
+
+  /// The *Source* tab of the open [entry], revealing its first use of [target].
+  void _showUse(ArchiveEntryEntity entry, XrefTarget target) => setState(() {
+    _tab = ClassViewTab.source;
+    _reveal = (entry: entry, reveal: SourceReveal(target));
+  });
+
+  /// A *Usages* row: the user class at its first use of [target] (a tab here, or another archive's class view).
+  void _openUsage(String sha256, String path, String entryName, XrefTarget target) {
+    if (sha256 != widget.route.sha256) {
+      widget.onOpenUsage?.call(sha256, path, entryName, target);
+      return;
+    }
+    final content = ref.read(archiveContentProvider(sha256)).value;
+    final entry = content?.entries.where((e) => e.name == entryName).firstOrNull;
+    if (entry == null) return;
+    _openClass(entry);
+    _showUse(entry, target);
+    _report(navigation: true);
+  }
 
   /// Opens [entryName] of archive [sha256]: as a tab when it is in this archive, otherwise via the parent.
   void _openOtherClass(String sha256, String path, String entryName) {
     if (sha256 == widget.route.sha256) {
       final content = ref.read(archiveContentProvider(sha256)).value;
       final entry = content?.entries.where((e) => e.name == entryName).firstOrNull;
-      if (entry != null) _openClass(entry);
+      if (entry != null) _navigateToClass(entry);
       return;
     }
     widget.onOpenClass?.call(sha256, path, entryName);
@@ -110,8 +235,15 @@ final class _ClassViewState extends ConsumerState<ClassView> {
 
   void _showUsages(UsageMember member) => setState(() {
     _usageMember = member;
-    _tab = _ClassTab.usages;
+    _tab = ClassViewTab.usages;
+    _reveal = null;
   });
+
+  /// A member of the info panel: its usages (a navigation).
+  void _navigateToUsages(UsageMember member) {
+    _showUsages(member);
+    _report(navigation: true);
+  }
 
   /// A member link in the source: its usages, in the owner's class view (a tab here, or another archive's).
   void _showMemberUsages(MemberReferenceEntity m) {
@@ -125,20 +257,40 @@ final class _ClassViewState extends ConsumerState<ClassView> {
     if (entry == null) return;
     _openClass(entry);
     _showUsages(_usageMemberOf(key)!);
+    _report(navigation: true);
   }
 
-  void _close(ArchiveEntryEntity entry) => setState(() {
-    final index = _open.indexOf(entry);
-    _open.removeAt(index);
-    if (_active == entry) _active = _open.isEmpty ? null : _open[index.clamp(0, _open.length - 1)];
-  });
+  void _selectTab(ClassViewTab tab) {
+    setState(() {
+      _tab = tab;
+      _reveal = null;
+    });
+    _report(navigation: false);
+  }
+
+  void _selectUsageMember(UsageMember? member) {
+    setState(() => _usageMember = member);
+    _report(navigation: false);
+  }
+
+  void _close(ArchiveEntryEntity entry) {
+    setState(() {
+      final index = _open.indexOf(entry);
+      _open.removeAt(index);
+      if (_active == entry) _active = _open.isEmpty ? null : _open[index.clamp(0, _open.length - 1)];
+    });
+    _report(navigation: false);
+  }
 
   /// Closes [entries]; if the active class is among them, [focus] becomes active (when still open).
-  void _closeMany(Iterable<ArchiveEntryEntity> entries, ArchiveEntryEntity? focus) => setState(() {
-    final closing = entries.toSet();
-    _open.removeWhere(closing.contains);
-    if (closing.contains(_active)) _active = _open.contains(focus) ? focus : null;
-  });
+  void _closeMany(Iterable<ArchiveEntryEntity> entries, ArchiveEntryEntity? focus) {
+    setState(() {
+      final closing = entries.toSet();
+      _open.removeWhere(closing.contains);
+      if (closing.contains(_active)) _active = _open.contains(focus) ? focus : null;
+    });
+    _report(navigation: false);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -146,7 +298,7 @@ final class _ClassViewState extends ConsumerState<ClassView> {
     final sha256 = widget.route.sha256;
     final bytecode = ref.watch(bytecodeAvailableProvider);
     // The bytecode tab disappears when the Java setting no longer points to a JDK.
-    final tab = _tab == _ClassTab.bytecode && !bytecode ? _ClassTab.outline : _tab;
+    final tab = _tab == ClassViewTab.bytecode && !bytecode ? ClassViewTab.outline : _tab;
     final contentState = ref.watch(archiveContentProvider(sha256));
     final active = _active;
     final path = active == null ? widget.route.path : '${widget.route.path}!/${active.name}';
@@ -180,7 +332,7 @@ final class _ClassViewState extends ConsumerState<ClassView> {
                             ? EntryTreeView(
                                 keyPrefix: 'classView.tree',
                                 tree: EntryTree.classes(content.entries),
-                                onOpen: _openClass,
+                                onOpen: _navigateToClass,
                                 selected: active,
                                 expandAll: content.classEntries.length <= 200,
                               )
@@ -199,15 +351,11 @@ final class _ClassViewState extends ConsumerState<ClassView> {
                                 _OpenTabs(
                                   open: _open,
                                   active: active,
-                                  onSelect: _openClass,
+                                  onSelect: _navigateToClass,
                                   onClose: _close,
                                   onCloseMany: _closeMany,
                                 ),
-                                _SubTabs(
-                                  tab: tab,
-                                  showBytecode: bytecode,
-                                  onSelect: (tab) => setState(() => _tab = tab),
-                                ),
+                                _SubTabs(tab: tab, showBytecode: bytecode, onSelect: _selectTab),
                                 const Divider(height: 1),
                                 Expanded(
                                   child: _ClassBody(
@@ -216,9 +364,11 @@ final class _ClassViewState extends ConsumerState<ClassView> {
                                     entry: active,
                                     tab: tab,
                                     usageMember: _usageMember,
-                                    onSelectUsageMember: (member) => setState(() => _usageMember = member),
+                                    onSelectUsageMember: _selectUsageMember,
                                     onOpenClass: _openOtherClass,
                                     onOpenMemberUsages: _showMemberUsages,
+                                    onOpenUsage: _openUsage,
+                                    reveal: _reveal?.entry == active ? _reveal?.reveal : null,
                                   ),
                                 ),
                               ],
@@ -234,7 +384,7 @@ final class _ClassViewState extends ConsumerState<ClassView> {
                       maxWidth: constraints.maxWidth * 0.4,
                       child: _Panel(
                         title: l10n.classViewInfo,
-                        child: _ClassInfoPanel(sha256: sha256, entry: active, onShowUsages: _showUsages),
+                        child: _ClassInfoPanel(sha256: sha256, entry: active, onShowUsages: _navigateToUsages),
                       ),
                     ),
                 ],
@@ -494,18 +644,18 @@ final class _ContextMenuState extends State<_ContextMenu> {
 }
 
 final class _SubTabs extends StatelessWidget {
-  final _ClassTab tab;
+  final ClassViewTab tab;
 
   /// The configured Java has `javap` (F5.2); otherwise the bytecode tab is hidden.
   final bool showBytecode;
-  final ValueChanged<_ClassTab> onSelect;
+  final ValueChanged<ClassViewTab> onSelect;
 
   const _SubTabs({required this.tab, required this.showBytecode, required this.onSelect});
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    Widget chip(String label, _ClassTab value) => ChoiceChip(
+    Widget chip(String label, ClassViewTab value) => ChoiceChip(
       key: Key('classView.sub.${value.name}'),
       label: Text(label),
       selected: value == tab,
@@ -519,11 +669,11 @@ final class _SubTabs extends StatelessWidget {
       child: Wrap(
         spacing: Spacing.s,
         children: [
-          chip(l10n.classViewOutline, _ClassTab.outline),
-          chip(l10n.classViewSource, _ClassTab.source),
-          if (showBytecode) chip(l10n.classViewBytecode, _ClassTab.bytecode),
-          chip(l10n.classViewUsages, _ClassTab.usages),
-          chip(l10n.classViewHex, _ClassTab.hex),
+          chip(l10n.classViewOutline, ClassViewTab.outline),
+          chip(l10n.classViewSource, ClassViewTab.source),
+          if (showBytecode) chip(l10n.classViewBytecode, ClassViewTab.bytecode),
+          chip(l10n.classViewUsages, ClassViewTab.usages),
+          chip(l10n.classViewHex, ClassViewTab.hex),
         ],
       ),
     );
@@ -533,11 +683,13 @@ final class _SubTabs extends StatelessWidget {
 final class _ClassBody extends ConsumerWidget {
   final String sha256;
   final ArchiveEntryEntity entry;
-  final _ClassTab tab;
+  final ClassViewTab tab;
   final UsageMember? usageMember;
   final ValueChanged<UsageMember?> onSelectUsageMember;
   final OpenClassCallback onOpenClass;
   final ValueChanged<MemberReferenceEntity> onOpenMemberUsages;
+  final OpenUsageCallback onOpenUsage;
+  final SourceReveal? reveal;
 
   const _ClassBody({
     required this.sha256,
@@ -547,6 +699,8 @@ final class _ClassBody extends ConsumerWidget {
     required this.onSelectUsageMember,
     required this.onOpenClass,
     required this.onOpenMemberUsages,
+    required this.onOpenUsage,
+    required this.reveal,
     super.key,
   });
 
@@ -554,31 +708,33 @@ final class _ClassBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final key = (sha256: sha256, entry: entry);
     switch (tab) {
-      case _ClassTab.source:
+      case ClassViewTab.source:
         return SourceView(
           sha256: sha256,
           entry: entry,
           onOpenClass: onOpenClass,
           onOpenMemberUsages: onOpenMemberUsages,
+          reveal: reveal,
         );
-      case _ClassTab.bytecode:
+      case ClassViewTab.bytecode:
         return BytecodeView(sha256: sha256, entry: entry);
-      case _ClassTab.usages:
+      case ClassViewTab.usages:
         return UsagesView(
           sha256: sha256,
           entry: entry,
           member: usageMember,
           onSelectMember: onSelectUsageMember,
           onOpenClass: onOpenClass,
+          onOpenUsage: onOpenUsage,
         );
-      case _ClassTab.hex:
+      case ClassViewTab.hex:
         final state = ref.watch(entryContentProvider(key));
         return state.when(
           data: (content) => HexView(bytes: content.bytes),
           error: (error, _) => AppErrorView(error: error, onRetry: () => ref.invalidate(entryContentProvider(key))),
           loading: () => const Center(child: CircularProgressIndicator()),
         );
-      case _ClassTab.outline:
+      case ClassViewTab.outline:
         final state = ref.watch(classInfoProvider(key));
         return state.when(
           data: (info) {

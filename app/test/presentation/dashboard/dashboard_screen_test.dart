@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,6 +15,7 @@ import 'package:seclous_jdecompiler/core/scan/domain/scan_summary_entity.dart';
 import 'package:seclous_jdecompiler/core/workspace/data/workspace_repo_impl.dart';
 import 'package:seclous_jdecompiler/core/workspace/domain/recent_workspace_entity.dart';
 import 'package:seclous_jdecompiler/core/workspace/domain/workspace_entity.dart';
+import 'package:seclous_jdecompiler/presentation/archives/class_view.dart';
 import 'package:seclous_jdecompiler/presentation/common/pickers/path_picker.dart';
 import 'package:seclous_jdecompiler/presentation/dashboard/dashboard_screen.dart';
 import 'package:seclous_jdecompiler/presentation/dashboard/dashboard_tab.dart';
@@ -832,6 +834,129 @@ void main() {
       xrefRepo.failNext = const StorageFull();
       await tapAndSettle(tester, find.byKey(const Key('xref.start')));
       expect(find.byType(SnackBar), findsOneWidget);
+    });
+  });
+
+  group('navigation history', () {
+    bool enabled(WidgetTester tester, String key) =>
+        tester
+            .widget<IconButton>(find.descendant(of: find.byKey(Key(key)), matching: find.byType(IconButton)))
+            .onPressed !=
+        null;
+
+    Future<void> mouseButton(WidgetTester tester, int button) async {
+      final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse, buttons: button);
+      await gesture.down(tester.getCenter(find.byKey(const Key('dashboard.page.overview'), skipOffstage: false).first));
+      await gesture.up();
+      await tester.pumpAndSettle();
+    }
+
+    bool tabSelected(WidgetTester tester, int entryIndex) {
+      final tab = find.ancestor(of: find.byKey(Key('classView.tab.$entryIndex')), matching: find.byType(Semantics));
+      return tester.widget<Semantics>(tab.first).properties.selected ?? false;
+    }
+
+    testWidgets('tabs: back / forward via buttons, Alt+arrows and mouse buttons 4 / 5', (tester) async {
+      await pumpDashboard(tester);
+      expect(enabled(tester, 'dashboard.back'), isFalse);
+      expect(enabled(tester, 'dashboard.forward'), isFalse);
+
+      await tapAndSettle(tester, find.byKey(const Key('dashboard.tab.findings')));
+      await tapAndSettle(tester, find.byKey(const Key('dashboard.tab.classes')));
+      expect(enabled(tester, 'dashboard.back'), isTrue);
+
+      await tapAndSettle(tester, find.byKey(const Key('dashboard.back')));
+      expect(isPageVisible(tester, DashboardTab.findings), isTrue);
+      expect(enabled(tester, 'dashboard.forward'), isTrue);
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      await tester.pumpAndSettle();
+      expect(isPageVisible(tester, DashboardTab.overview), isTrue);
+      expect(enabled(tester, 'dashboard.back'), isFalse);
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      await tester.pumpAndSettle();
+      expect(isPageVisible(tester, DashboardTab.findings), isTrue);
+
+      await mouseButton(tester, kForwardMouseButton);
+      expect(isPageVisible(tester, DashboardTab.classes), isTrue);
+      await mouseButton(tester, kBackMouseButton);
+      await mouseButton(tester, kBackMouseButton);
+      expect(isPageVisible(tester, DashboardTab.overview), isTrue);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('archives drill-down: classes, sub-tabs and archive tabs are restored', (tester) async {
+      scanRepo.summary = ScanSummaryEntity(
+        lastScanAt: FakeScanRepo.scannedAt,
+        archiveCount: 4,
+        uniqueArchiveCount: 3,
+        classCount: 4,
+        largestArchives: const [
+          ArchiveSummaryEntity(
+            sha256: FakeInspectionRepo.coreSha,
+            kind: 'jar',
+            size: 3000,
+            classCount: 3,
+            path: FakeInspectionRepo.corePath,
+            locationCount: 2,
+          ),
+        ],
+      );
+      await pumpDashboard(tester);
+      await openAcme(tester);
+
+      await tapAndSettle(tester, find.byKey(const Key('largestArchives.${FakeInspectionRepo.coreSha}')));
+      await tapAndSettle(tester, find.byKey(const Key('archive.tab.classes')));
+      await tapAndSettle(tester, find.byKey(const Key('archive.classes.p::com.acme.billing')));
+      await tapAndSettle(tester, find.byKey(const Key('archive.classes.e:3')));
+      expect(tabSelected(tester, 3), isTrue);
+
+      // Another class of the archive (tree, tab strip or a link) is a navigation; a sub-tab is not.
+      await tapAndSettle(tester, find.byKey(const Key('classView.tree.e:4')));
+      await tapAndSettle(tester, find.byKey(const Key('classView.sub.source')));
+      expect(tabSelected(tester, 4), isTrue);
+
+      await tapAndSettle(tester, find.byKey(const Key('dashboard.back')));
+      expect(tabSelected(tester, 3), isTrue);
+      expect(find.byKey(const Key('classView.tab.4')), findsOneWidget); // stays open
+      expect(find.byKey(const Key('classView.outline')), findsOneWidget);
+
+      await mouseButton(tester, kForwardMouseButton);
+      expect(tabSelected(tester, 4), isTrue);
+      expect(find.byKey(const Key('source.text')), findsOneWidget);
+
+      // Back to the archive detail on the Classes tab, then to the overview.
+      await mouseButton(tester, kBackMouseButton);
+      await mouseButton(tester, kBackMouseButton);
+      expect(find.byType(ClassView), findsNothing);
+      expect(find.byKey(const Key('archive.classes.list')), findsOneWidget);
+      await mouseButton(tester, kBackMouseButton);
+      expect(isPageVisible(tester, DashboardTab.overview), isTrue);
+
+      // Forward twice: the class view is rebuilt with its first class.
+      await mouseButton(tester, kForwardMouseButton);
+      await mouseButton(tester, kForwardMouseButton);
+      expect(tabSelected(tester, 3), isTrue);
+      expect(find.byKey(const Key('classView.tab.4')), findsNothing);
+
+      // A new navigation drops the forward entries.
+      await tapAndSettle(tester, find.byKey(const Key('archives.back')));
+      expect(enabled(tester, 'dashboard.forward'), isFalse);
+      expect(find.byKey(const Key('archive.classes.list')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('switching the workspace clears the history', (tester) async {
+      await pumpDashboard(tester);
+      await tapAndSettle(tester, find.byKey(const Key('dashboard.tab.findings')));
+      expect(enabled(tester, 'dashboard.back'), isTrue);
+      await openAcme(tester);
+      expect(enabled(tester, 'dashboard.back'), isFalse);
     });
   });
 }

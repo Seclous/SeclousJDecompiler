@@ -41,9 +41,16 @@ void main() {
     OpenClassCallback? onOpenClass,
     ValueChanged<MemberReferenceEntity>? onOpenMemberUsages,
     FakeXrefRepo? xref,
+    SourceReveal? reveal,
   }) async {
     final widget = Scaffold(
-      body: SourceView(sha256: 'abc', entry: entry, onOpenClass: onOpenClass, onOpenMemberUsages: onOpenMemberUsages),
+      body: SourceView(
+        sha256: 'abc',
+        entry: entry,
+        onOpenClass: onOpenClass,
+        onOpenMemberUsages: onOpenMemberUsages,
+        reveal: reveal,
+      ),
     );
     final overrides = [
       ...await defaultTestOverrides(const {}, null, repo, xref),
@@ -316,6 +323,56 @@ void main() {
       await tester.tap(find.byKey(const Key('source.memberMenu.1')));
       await tester.pumpAndSettle();
       expect(opened.single.ownerClass, 'com/acme/Rate');
+    });
+
+    testWidgets('a reveal scrolls to the first use of its target and flashes that line', (tester) async {
+      final lines = [
+        'package com.acme;',
+        'class Invoice {',
+        for (var i = 0; i < 200; i++) '  int f$i;',
+        '  int total(Money a) { return a.plus(1); }',
+        for (var i = 0; i < 200; i++) '  int g$i;',
+        '}',
+      ];
+      repo.source = sourceOf(lines.join('\n'));
+      final xref = FakeXrefRepo(indexedArchives: {'abc'})..memberReferenceList = [plus('com/acme/Money', 'model')];
+      final reveal = SourceReveal(
+        const XrefTarget.ofMember('com/acme/Money', kind: XrefMemberKind.method, name: 'plus', descriptor: '(I)I'),
+      );
+      await pump(tester, xref: xref, reveal: reveal, settle: false);
+      for (var i = 0; i < 20 && find.byKey(const Key('codeView.reveal')).evaluate().isEmpty; i++) {
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+
+      final highlight = find.byKey(const Key('codeView.reveal'));
+      expect(highlight, findsOneWidget);
+      expect(tester.widget<FadeTransition>(highlight).opacity.value, 1);
+      // Line 203 is on screen, about a third from the top.
+      final scroll = find.byKey(const Key('source.scroll'));
+      expect(tester.widget<SingleChildScrollView>(scroll).controller!.offset, greaterThan(1000));
+      final viewport = tester.getRect(scroll);
+      final line = tester.getRect(highlight);
+      expect(line.top, greaterThan(viewport.top));
+      expect(line.bottom, lessThan(viewport.top + viewport.height / 2));
+
+      // Fades out after about a second and a half; rebuilding with the same reveal does not flash again.
+      await tester.pump(const Duration(milliseconds: 1000));
+      expect(tester.widget<FadeTransition>(highlight).opacity.value, inExclusiveRange(0, 1));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('codeView.reveal')), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a reveal without a use in the source just shows the source', (tester) async {
+      repo.source = sourceOf('package com.acme;\nclass Invoice {}\n');
+      final reveal = SourceReveal(const XrefTarget.ofClass('com/acme/Missing'));
+      await pump(
+        tester,
+        xref: FakeXrefRepo(indexedArchives: {'abc'}),
+        reveal: reveal,
+      );
+      expect(find.byKey(const Key('source.text')), findsOneWidget);
+      expect(find.byKey(const Key('codeView.reveal')), findsNothing);
     });
   });
 }

@@ -7,7 +7,8 @@ import 'package:seclous_jdecompiler/presentation/common/l10n/l10n_extension.dart
 import 'package:seclous_jdecompiler/presentation/common/widgets/popup_owner.dart';
 import 'package:seclous_jdecompiler/presentation/dashboard/dashboard_tab.dart';
 
-/// Top bar of the main window: workspace switcher + top-level tabs on the left, global search + settings on the right.
+/// Top bar of the main window: back / forward, workspace switcher + top-level tabs on the left, global search +
+/// settings on the right.
 ///
 /// When the tabs don't fit next to a minimal search field, they collapse into the selected tab and a
 /// three-dots menu listing every tab, so narrow windows never overflow.
@@ -28,6 +29,10 @@ final class DashboardTopBar extends StatelessWidget {
   final bool searchEnabled;
   final VoidCallback onSettingsPressed;
 
+  /// Navigation history (Alt+← / Alt+→, mouse buttons 4 / 5); `null` disables the button.
+  final VoidCallback? onBack;
+  final VoidCallback? onForward;
+
   const DashboardTopBar({
     required this.selectedTab,
     required this.onTabSelected,
@@ -37,6 +42,8 @@ final class DashboardTopBar extends StatelessWidget {
     required this.searchFocusNode,
     required this.searchEnabled,
     required this.onSettingsPressed,
+    this.onBack,
+    this.onForward,
     super.key,
   });
 
@@ -58,6 +65,19 @@ final class DashboardTopBar extends StatelessWidget {
       ),
       child: Row(
         children: [
+          _HistoryButton(
+            key: const Key('dashboard.back'),
+            tooltip: l10n.dashboardBackTooltip,
+            icon: Icons.arrow_back,
+            onPressed: onBack,
+          ),
+          _HistoryButton(
+            key: const Key('dashboard.forward'),
+            tooltip: l10n.dashboardForwardTooltip,
+            icon: Icons.arrow_forward,
+            onPressed: onForward,
+          ),
+          const SizedBox(width: Spacing.s),
           PopupOwner(
             child: MenuAnchor(
               menuChildren: workspaceMenuItems,
@@ -283,4 +303,24 @@ final class _SearchField extends StatelessWidget {
     // UI guidelines §6: unavailable features are disabled with a tooltip that explains why.
     return enabled ? field : AppTooltip(message: unavailableReason, child: field);
   }
+}
+
+/// Back / forward button of the navigation history.
+final class _HistoryButton extends StatelessWidget {
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback? onPressed;
+
+  const _HistoryButton({required this.tooltip, required this.icon, required this.onPressed, super.key});
+
+  @override
+  Widget build(BuildContext context) => PopupOwner(
+    child: IconButton(
+      tooltip: tooltip,
+      iconSize: 18,
+      visualDensity: VisualDensity.compact,
+      icon: Icon(icon),
+      onPressed: onPressed,
+    ),
+  );
 }

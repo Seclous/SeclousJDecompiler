@@ -41,6 +41,10 @@
   "@dashboardTabsMenuTooltip": { "description": "Tooltip of the three-dots menu that lists the main-window tabs when the window is too narrow to show them." },
   "dashboardSettingsTooltip": "Settings (Ctrl+,)",
   "@dashboardSettingsTooltip": { "description": "Tooltip of the settings button in the top bar, incl. shortcut." },
+  "dashboardBackTooltip": "Back (Alt+←)",
+  "@dashboardBackTooltip": { "description": "Tooltip of the back button in the top bar (navigation history; also mouse button 4), incl. shortcut." },
+  "dashboardForwardTooltip": "Forward (Alt+→)",
+  "@dashboardForwardTooltip": { "description": "Tooltip of the forward button in the top bar (navigation history; also mouse button 5), incl. shortcut." },
   "dashboardStatusNoWorkspace": "No workspace open",
   "@dashboardStatusNoWorkspace": { "description": "Status bar text when no workspace is open." },
   "dashboardSearchNotIndexed": "Search is available once the workspace has been scanned.",
@@ -879,6 +883,31 @@
   "@dependenciesRefs": {
     "description": "References and distinct classes of a dependency (preformatted).",
     "placeholders": { "refs": { "type": "String" }, "classes": { "type": "String" } }
+  },
+
+  "dependencyViewGraph": "Graph",
+  "@dependencyViewGraph": { "description": "Dependency views: switch to the graph (default)." },
+  "dependencyViewList": "List",
+  "@dependencyViewList": { "description": "Dependency views: switch to the lists." },
+  "dependencyGraphMore": "+{count} more – show list",
+  "@dependencyGraphMore": {
+    "description": "Graph node standing for the nodes that don't fit; opens the list view.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "dependencyGraphPlatform": "JDK · {count} classes",
+  "@dependencyGraphPlatform": {
+    "description": "Graph node summarizing the referenced Java platform classes.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "dependencyGraphUnresolved": "Unresolved · {count} classes",
+  "@dependencyGraphUnresolved": {
+    "description": "Graph node summarizing the classes referenced but found nowhere; opens the list view.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "dependencyGraphClasses": "{count} classes",
+  "@dependencyGraphClasses": {
+    "description": "Graph focus node of an archive: its class count (preformatted).",
+    "placeholders": { "count": { "type": "String" } }
   },
 
   "unresolvedTitle": "Unresolved references ({count})",

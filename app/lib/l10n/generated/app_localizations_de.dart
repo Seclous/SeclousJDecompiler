@@ -67,6 +67,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get dashboardSettingsTooltip => 'Einstellungen (Strg+,)';
 
   @override
+  String get dashboardBackTooltip => 'Zurück (Alt+←)';
+
+  @override
+  String get dashboardForwardTooltip => 'Vorwärts (Alt+→)';
+
+  @override
   String get dashboardStatusNoWorkspace => 'Kein Arbeitsbereich geöffnet';
 
   @override
@@ -1181,6 +1187,32 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String dependenciesRefs(String refs, String classes) {
     return '$refs Verweise · $classes Klassen';
+  }
+
+  @override
+  String get dependencyViewGraph => 'Graph';
+
+  @override
+  String get dependencyViewList => 'Liste';
+
+  @override
+  String dependencyGraphMore(int count) {
+    return '+$count weitere – Liste zeigen';
+  }
+
+  @override
+  String dependencyGraphPlatform(int count) {
+    return 'JDK · $count Klassen';
+  }
+
+  @override
+  String dependencyGraphUnresolved(int count) {
+    return 'Unaufgelöst · $count Klassen';
+  }
+
+  @override
+  String dependencyGraphClasses(String count) {
+    return '$count Klassen';
   }
 
   @override
