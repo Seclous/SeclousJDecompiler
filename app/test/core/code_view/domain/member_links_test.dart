@@ -88,6 +88,38 @@ public class Invoice {
     ]);
   });
 
+  test('own members via this:: / Own. / Own:: are linked (no self references in the index); declarations flagged', () {
+    const source = '''
+package com.acme.app;
+
+public class Invoice {
+   private static int helper(int x) { return x; }
+
+   void run(List<Integer> l, Other o) {
+      helper(1);
+      Invoice.helper(2);
+      l.forEach(Invoice::helper);
+      l.forEach(this::helper);
+      o.helper(3);
+   }
+}
+''';
+    final own = [member('com/acme/app/Invoice', 'helper', '(I)I')];
+    final resolved = MemberLinks.resolve(source, JavaTokenizer.tokenize(source), declared: own, referenced: const []);
+    expect(
+      [for (final l in resolved) (source.substring(l.start, l.end), l.declaration)],
+      [
+        ('helper', true),
+        ('helper', false), // helper(1)
+        ('helper', false), // Invoice.helper(2)
+        ('helper', false), // Invoice::helper
+        ('helper', false), // this::helper
+        // o.helper(3): another class's method, not indexed → not linked
+      ],
+    );
+    expect(resolved.every((l) => l.targets.single == own.single), isTrue);
+  });
+
   test('parameters, locals and JDK calls are not linked; neither is anything without candidates', () {
     expect(links('class A { void m(int lines) { int total = lines; } }', declared: declared), isEmpty);
     expect(links(invoice), isEmpty);

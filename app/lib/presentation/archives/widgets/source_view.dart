@@ -361,20 +361,41 @@ final class _SourceCodeState extends State<_SourceCode> {
     final members = [
       if (widget.onOpenMemberUsages != null)
         for (final link in _memberMatches)
-          CodeLink(link.start, link.end, (position) => _openMember(link.targets, position), member: true),
+          CodeLink(link.start, link.end, (position) => _openMember(link, position), member: true),
     ];
     return [...types, ...members]..sort((a, b) => a.start - b.start);
   }
 
-  /// One target opens its usages; several (overloads, the same name on other classes) offer a menu.
-  Future<void> _openMember(List<MemberReferenceEntity> targets, Offset position) async {
+  /// A use of a member declared in this source jumps to its declaration (scrolled into view, line flashed), like
+  /// an IDE; the declaration itself and members of other classes open their usages. Several targets (overloads,
+  /// the same name on other classes) offer a menu first.
+  Future<void> _openMember(MemberLink link, Offset position) async {
     final open = widget.onOpenMemberUsages;
     if (open == null) return;
-    if (targets.length == 1) return open(targets.single);
+    final targets = link.targets;
+    final picked = targets.length == 1 ? targets.single : await _pickMember(targets, position);
+    if (picked == null || !mounted) return;
+    final declaration = link.declaration ? null : _declarationOf(picked);
+    if (declaration == null) return open(picked);
+    setState(() => _codeReveal = CodeReveal(declaration.start, declaration.end));
+  }
+
+  /// Where [member] is declared in this source (a declaration link naming only it, else any naming it).
+  CodeRange? _declarationOf(MemberReferenceEntity member) {
+    CodeRange? any;
+    for (final l in _memberMatches) {
+      if (!l.declaration || !l.targets.contains(member)) continue;
+      if (l.targets.length == 1) return (start: l.start, end: l.end);
+      any ??= (start: l.start, end: l.end);
+    }
+    return any;
+  }
+
+  Future<MemberReferenceEntity?> _pickMember(List<MemberReferenceEntity> targets, Offset position) {
     final overlay = Overlay.of(context).context.findRenderObject()! as RenderBox;
     final local = overlay.globalToLocal(position);
     final mono = Theme.of(context).extension<CodeTheme>()!.textStyle.copyWith(fontSize: 12);
-    final picked = await showMenu<MemberReferenceEntity>(
+    return showMenu<MemberReferenceEntity>(
       context: context,
       position: RelativeRect.fromRect(local & const Size(1, 1), Offset.zero & overlay.size),
       items: [
@@ -395,7 +416,6 @@ final class _SourceCodeState extends State<_SourceCode> {
           ),
       ],
     );
-    if (picked != null && mounted) open(picked);
   }
 
   @override

@@ -4,8 +4,8 @@ import 'package:seclous_jdecompiler/core/inspection/domain/java_descriptors.dart
 import 'package:seclous_jdecompiler/core/xref/domain/class_usage_entity.dart';
 
 /// A clickable member name in a source (F5.3): `[start, end)` may mean any of [targets] (several: the user
-/// picks one).
-typedef MemberLink = ({int start, int end, List<MemberReferenceEntity> targets});
+/// picks one). [declaration]: the name is where the member is declared in this source (not a use).
+typedef MemberLink = ({int start, int end, List<MemberReferenceEntity> targets, bool declaration});
 
 /// Finds the field and method names of a decompiled source and what they refer to, without a Java parser:
 ///
@@ -13,8 +13,9 @@ typedef MemberLink = ({int start, int end, List<MemberReferenceEntity> targets})
 ///   match [declared] (its class-file members) by name; overloaded methods by their erased parameter types,
 ///   else by parameter count.
 /// - **Uses**: `x.name(`, `Type::name`, `name(` match the [referenced] members of that name (what the class and
-///   its nested classes reference, from the xref index) plus declared methods for unqualified / `this.` calls;
-///   `x.name` (no call) matches referenced and declared fields.
+///   its nested classes reference, from the xref index) plus declared methods for unqualified, `this.` / `this::`
+///   and `Own.` / `Own::` uses (the index has no self references);
+///   `x.name` (no call) matches referenced fields, declared ones only when qualified like that.
 ///
 /// Type names (upper-case, linked by `TypeLinks`), locals and parameters are never linked; neither is a name
 /// with no candidate.
@@ -29,6 +30,8 @@ abstract final class MemberLinks {
   }) {
     if (declared.isEmpty && referenced.isEmpty) return const [];
     final depths = _braceDepths(text, tokens);
+    final owner = declared.firstOrNull?.ownerClass;
+    final ownName = owner?.substring(owner.lastIndexOf('/') + 1);
     final links = <MemberLink>[];
 
     List<MemberReferenceEntity> named(List<MemberReferenceEntity> list, String name, {required bool method}) => [
@@ -46,10 +49,14 @@ abstract final class MemberLinks {
       final isCall = after.char == '(';
       final viaDot = before.char == '.';
       final viaRef = before.char == ':' && before.index > 0 && text[before.index - 1] == ':';
-      final viaThis = viaDot && _wordBefore(text, before.index) == 'this';
+      // `this.x`, `this::x`, `Own.x`, `Own::x`: the class's own member (self references are not indexed).
+      final qualifier = viaDot ? _wordBefore(text, before.index) : (viaRef ? _wordBefore(text, before.index - 1) : '');
+      final viaThis = qualifier == 'this' || (ownName != null && qualifier == ownName);
 
       List<MemberReferenceEntity> targets;
+      var declaration = false;
       if (depths[k] == (brace: 1, paren: 0) && !viaDot && !viaRef && _isDeclaration(text, before)) {
+        declaration = true;
         if (isCall) {
           targets = _byParameters(named(declared, word, method: true), text, after.index);
         } else if (const {'=', ';', ','}.contains(after.char)) {
@@ -69,7 +76,9 @@ abstract final class MemberLinks {
         continue;
       }
       final distinct = targets.toSet().toList();
-      if (distinct.isNotEmpty) links.add((start: id.start, end: id.end, targets: distinct));
+      if (distinct.isNotEmpty) {
+        links.add((start: id.start, end: id.end, targets: distinct, declaration: declaration));
+      }
     }
     return links;
   }
