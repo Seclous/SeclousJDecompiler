@@ -378,6 +378,47 @@ void main() {
     expect(find.text('Pick a class on the left.'), findsOneWidget);
   });
 
+  testWidgets('class view: the source keeps its scroll position per class when switching tabs', (tester) async {
+    decompilation.source = DecompiledSourceEntity(
+      entryName: 'x.class',
+      engine: DecompilerEngine.vineflower,
+      source: [for (var i = 0; i < 300; i++) 'int field$i;'].join('\n'),
+      decompiledAt: DateTime.utc(2026, 12, 3),
+    );
+    await pumpPage(
+      tester,
+      stack: const [ClassViewRoute(sha256: FakeInspectionRepo.coreSha, path: FakeInspectionRepo.corePath)],
+    );
+    final scroll = find.byKey(const Key('source.scroll'));
+    double offset() => tester.widget<SingleChildScrollView>(scroll).controller!.offset;
+    Future<void> wheel(double dy) async {
+      tester.binding.handlePointerEvent(
+        PointerScrollEvent(position: tester.getCenter(scroll), scrollDelta: Offset(0, dy)),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await tap(tester, find.byKey(const Key('classView.tree.e:3')));
+    await tap(tester, find.byKey(const Key('classView.sub.source')));
+    await wheel(600);
+    expect(offset(), 600);
+
+    // Another class starts at the top and keeps its own position.
+    await tap(tester, find.byKey(const Key('classView.tree.e:4')));
+    await tap(tester, find.byKey(const Key('classView.sub.source')));
+    expect(offset(), 0);
+    await wheel(200);
+
+    await tap(tester, find.byKey(const Key('classView.tab.3')));
+    expect(offset(), 600);
+    // Also after visiting another sub-tab.
+    await tap(tester, find.byKey(const Key('classView.sub.hex')));
+    await tap(tester, find.byKey(const Key('classView.sub.source')));
+    expect(offset(), 600);
+    await tap(tester, find.byKey(const Key('classView.tab.4')));
+    expect(offset(), 200);
+  });
+
   testWidgets('class view: Bytecode tab with a JDK (F5.2)', (tester) async {
     await pumpPage(
       tester,
