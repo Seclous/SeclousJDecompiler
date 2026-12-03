@@ -1,4 +1,5 @@
 import 'package:seclous_jdecompiler/core/inspection/domain/archive_content_entity.dart';
+import 'package:seclous_jdecompiler/core/xref/domain/class_usage_entity.dart';
 
 /// A drill-down step inside the Archives tab (UI guidelines §9). The tab shows the last route of its
 /// stack, or the archives list when the stack is empty.
@@ -33,12 +34,22 @@ typedef MemberKey = ({String name, String descriptor, bool isMethod});
 /// Class view of an archive (`mockups/d3-class-view.html`), with [entry] opened first — or the class entry
 /// named [entryName], looked up once the archive's entries are read (links from other archives, F6) — and,
 /// with [usagesOf], its *Usages* tab showing that member (member links in another archive's source, F5.3).
+/// With [revealUsageOf], its *Source* tab at the first use of that class or member (a *Usages* row of another
+/// archive's class).
 final class ClassViewRoute extends ArchivesRoute {
   final ArchiveEntryEntity? entry;
   final String? entryName;
   final MemberKey? usagesOf;
+  final XrefTarget? revealUsageOf;
 
-  const ClassViewRoute({required super.sha256, required super.path, this.entry, this.entryName, this.usagesOf});
+  const ClassViewRoute({
+    required super.sha256,
+    required super.path,
+    this.entry,
+    this.entryName,
+    this.usagesOf,
+    this.revealUsageOf,
+  });
 }
 
 /// Hex/text view of one entry (F3.3).
@@ -46,4 +57,46 @@ final class EntryRoute extends ArchivesRoute {
   final ArchiveEntryEntity entry;
 
   const EntryRoute({required super.sha256, required super.path, required this.entry});
+}
+
+/// State of the drill-down view on top of the stack that the navigation history restores (back / forward).
+sealed class ArchivesViewLocation {
+  const ArchivesViewLocation();
+}
+
+/// Selected sub-tab of the archive detail.
+final class ArchiveDetailLocation extends ArchivesViewLocation {
+  final int tab;
+
+  const ArchiveDetailLocation(this.tab);
+
+  @override
+  bool operator ==(Object other) => other is ArchiveDetailLocation && other.tab == tab;
+
+  @override
+  int get hashCode => tab.hashCode;
+}
+
+/// Sub-tabs of the class view.
+enum ClassViewTab { outline, source, bytecode, usages, hex }
+
+/// Open classes, the active one, its sub-tab and the member the *Usages* tab shows (`null` = the class).
+final class ClassViewLocation extends ArchivesViewLocation {
+  final List<ArchiveEntryEntity> open;
+  final ArchiveEntryEntity? active;
+  final ClassViewTab tab;
+  final MemberKey? usagesOf;
+  const ClassViewLocation({required this.open, required this.active, required this.tab, this.usagesOf});
+
+  @override
+  bool operator ==(Object other) =>
+      other is ClassViewLocation &&
+      other.active == active &&
+      other.tab == tab &&
+      other.usagesOf == usagesOf &&
+      other.open.length == open.length &&
+      Iterable<int>.generate(open.length).every((i) => other.open[i] == open[i]);
+
+  @override
+  int get hashCode => Object.hash(active, tab, usagesOf, Object.hashAll(open));
 }

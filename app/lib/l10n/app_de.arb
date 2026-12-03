@@ -22,6 +22,8 @@
   "dashboardSearchUnavailable": "Öffne einen Arbeitsbereich, um zu suchen.",
   "dashboardTabsMenuTooltip": "Alle Ansichten",
   "dashboardSettingsTooltip": "Einstellungen (Strg+,)",
+  "dashboardBackTooltip": "Zurück (Alt+←)",
+  "dashboardForwardTooltip": "Vorwärts (Alt+→)",
   "dashboardStatusNoWorkspace": "Kein Arbeitsbereich geöffnet",
   "dashboardSearchNotIndexed": "Die Suche ist verfügbar, sobald der Arbeitsbereich gescannt wurde.",
   "dashboardNotScannedTitle": "Noch nichts anzuzeigen",
@@ -325,6 +327,13 @@
   "dependenciesNoneDependsOn": "Hängt von keinem anderen gescannten Archiv ab.",
   "dependenciesNoneUsedBy": "Kein gescanntes Archiv hängt davon ab.",
   "dependenciesRefs": "{refs} Verweise · {classes} Klassen",
+
+  "dependencyViewGraph": "Graph",
+  "dependencyViewList": "Liste",
+  "dependencyGraphMore": "+{count} weitere – Liste zeigen",
+  "dependencyGraphPlatform": "JDK · {count} Klassen",
+  "dependencyGraphUnresolved": "Unaufgelöst · {count} Klassen",
+  "dependencyGraphClasses": "{count} Klassen",
 
   "unresolvedTitle": "Unaufgelöste Verweise ({count})",
   "unresolvedTitlePlain": "Unaufgelöste Verweise",

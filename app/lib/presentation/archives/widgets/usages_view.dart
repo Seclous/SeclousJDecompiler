@@ -7,6 +7,8 @@ import 'package:seclous_jdecompiler/core/inspection/domain/class_info_entity.dar
 import 'package:seclous_jdecompiler/core/inspection/domain/class_outline.dart';
 import 'package:seclous_jdecompiler/core/inspection/domain/java_descriptors.dart';
 import 'package:seclous_jdecompiler/core/inspection/state/inspection_provider.dart';
+import 'package:seclous_jdecompiler/core/layout/domain/dependency_view_mode.dart';
+import 'package:seclous_jdecompiler/core/layout/state/dependency_view_provider.dart';
 import 'package:seclous_jdecompiler/core/xref/domain/class_usage_entity.dart';
 import 'package:seclous_jdecompiler/core/xref/state/xref_provider.dart';
 import 'package:seclous_jdecompiler/presentation/archives/archives_route.dart';
@@ -15,16 +17,21 @@ import 'package:seclous_jdecompiler/presentation/common/format/formatters.dart';
 import 'package:seclous_jdecompiler/presentation/common/l10n/l10n_extension.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/build_index_button.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/popup_owner.dart';
+import 'package:seclous_jdecompiler/presentation/common/widgets/star_graph_view.dart';
 
 /// Opens class [entryName] of archive [sha256] (whose display path is [path]).
 typedef OpenClassCallback = void Function(String sha256, String path, String entryName);
+
+/// Opens class [entryName] of archive [sha256] at its first use of [target] (*Source* tab, line revealed).
+typedef OpenUsageCallback = void Function(String sha256, String path, String entryName, XrefTarget target);
 
 /// A member of the class whose usages are shown (`null` = the class itself).
 typedef UsageMember = ({MemberEntity member, bool isMethod});
 
 /// *Usages* sub-tab of the class view (F6.2, `mockups/d3`): which classes use the class (or the selected
 /// field / method), and which classes it uses with where they come from (archive, JDK, unresolved).
-/// Rows open the class. Without an index it offers to build one.
+/// Rows open the class; a user opens on its *Source* tab at the first use ([onOpenUsage]). Without an index it
+/// offers to build one.
 final class UsagesView extends ConsumerWidget {
   final String sha256;
   final ArchiveEntryEntity entry;
@@ -32,12 +39,16 @@ final class UsagesView extends ConsumerWidget {
   final ValueChanged<UsageMember?> onSelectMember;
   final OpenClassCallback onOpenClass;
 
+  /// Opens a user of the target where it uses it.
+  final OpenUsageCallback onOpenUsage;
+
   const UsagesView({
     required this.sha256,
     required this.entry,
     required this.member,
     required this.onSelectMember,
     required this.onOpenClass,
+    required this.onOpenUsage,
     super.key,
   });
 
@@ -81,7 +92,8 @@ final class UsagesView extends ConsumerWidget {
             descriptor: member.member.descriptor,
           );
 
-    final usedBy = _UsedByList(target: target, selfSha256: sha256, onOpenClass: onOpenClass);
+    final graphMode = ref.watch(dependencyViewModeProvider) == DependencyViewMode.graph;
+    final usedBy = _UsedByList(target: target, selfSha256: sha256, onOpenUsage: onOpenUsage);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -91,15 +103,27 @@ final class UsagesView extends ConsumerWidget {
             children: [
               Text(l10n.usagesOf, style: theme.textTheme.bodySmall),
               const SizedBox(width: Spacing.s),
-              Flexible(
+              Expanded(
                 child: _TargetPicker(info: info, member: member, onSelect: onSelectMember),
               ),
+              const SizedBox(width: Spacing.s),
+              const DependencyViewSwitch(),
             ],
           ),
         ),
         const Divider(height: 1),
         Expanded(
-          child: member != null
+          child: graphMode
+              ? _UsagesGraph(
+                  sha256: sha256,
+                  entryName: entry.name,
+                  info: info,
+                  member: member,
+                  target: target,
+                  onOpenClass: onOpenClass,
+                  onOpenUsage: onOpenUsage,
+                )
+              : member != null
               ? usedBy
               : LayoutBuilder(
                   builder: (context, constraints) {
@@ -259,9 +283,9 @@ final class _ClassRow extends StatelessWidget {
 final class _UsedByList extends ConsumerWidget {
   final XrefTarget target;
   final String selfSha256;
-  final OpenClassCallback onOpenClass;
+  final OpenUsageCallback onOpenUsage;
 
-  const _UsedByList({required this.target, required this.selfSha256, required this.onOpenClass});
+  const _UsedByList({required this.target, required this.selfSha256, required this.onOpenUsage});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -297,7 +321,7 @@ final class _UsedByList extends ConsumerWidget {
                       trailing: u.archiveSha256 == selfSha256
                           ? null
                           : Text(ArchivesRoute.nameOf(u.archivePath), style: theme.textTheme.bodySmall),
-                      onTap: () => onOpenClass(u.archiveSha256, u.archivePath, u.entryName),
+                      onTap: () => onOpenUsage(u.archiveSha256, u.archivePath, u.entryName, target),
                     );
                   },
                 ),
@@ -367,6 +391,125 @@ final class _UsesList extends ConsumerWidget {
                 ),
         ),
       ],
+    );
+  }
+}
+
+/// Graph of the *Usages* tab: classes using the class (or member) on the left, the classes it uses on the
+/// right (class targets only), JDK classes as one node. Node keys `usages.graph.usedBy.<i>`,
+/// `usages.graph.uses.<i>`, `usages.graph.platform`, `usages.graph.focus`.
+final class _UsagesGraph extends ConsumerWidget {
+  final String sha256;
+  final String entryName;
+  final ClassInfoEntity info;
+  final UsageMember? member;
+  final XrefTarget target;
+  final OpenClassCallback onOpenClass;
+  final OpenUsageCallback onOpenUsage;
+
+  const _UsagesGraph({
+    required this.sha256,
+    required this.entryName,
+    required this.info,
+    required this.member,
+    required this.target,
+    required this.onOpenClass,
+    required this.onOpenUsage,
+  });
+
+  static const _id = 'usages.graph';
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    final member = this.member;
+    final usedByState = ref.watch(classUsagesProvider(target));
+    final key = (sha256: sha256, entryName: entryName);
+    final usesState = member == null ? ref.watch(classDependenciesProvider(key)) : null;
+    if (usedByState.hasError) {
+      return AppErrorView(error: usedByState.error!, onRetry: () => ref.invalidate(classUsagesProvider(target)));
+    }
+    if (usesState != null && usesState.hasError) {
+      return AppErrorView(error: usesState.error!, onRetry: () => ref.invalidate(classDependenciesProvider(key)));
+    }
+    final usedBy = usedByState.value;
+    final uses = usesState?.value;
+    if (usedBy == null || (member == null && uses == null)) return const Center(child: CircularProgressIndicator());
+
+    void showList() => ref.read(dependencyViewModeProvider.notifier).select(DependencyViewMode.list);
+    String packageOf(String name) => name.contains('.') ? name.substring(0, name.lastIndexOf('.')) : '';
+    String simpleOf(String name) => name.substring(name.lastIndexOf('.') + 1);
+
+    final incoming = [
+      for (final (i, u) in usedBy.indexed)
+        GraphNode(
+          key: Key('$_id.usedBy.$i'),
+          label: simpleOf(u.name),
+          detail: u.archiveSha256 == sha256 ? packageOf(u.name) : ArchivesRoute.nameOf(u.archivePath),
+          tooltip: '${u.archivePath}!/${u.entryName}',
+          onTap: () => onOpenUsage(u.archiveSha256, u.archivePath, u.entryName, target),
+        ),
+    ];
+
+    final outgoing = <GraphNode>[];
+    if (uses != null) {
+      final inArchives = uses.where((u) => u.resolution == ClassResolution.archive).toList()
+        ..sort((a, b) => b.refCount.compareTo(a.refCount));
+      final unresolved = uses.where((u) => u.resolution == ClassResolution.unresolved).toList()
+        ..sort((a, b) => b.refCount.compareTo(a.refCount));
+      final platform = uses.where((u) => u.resolution == ClassResolution.platform).toList()
+        ..sort((a, b) => b.refCount.compareTo(a.refCount));
+      for (final (i, u) in [...inArchives, ...unresolved].indexed) {
+        final archiveSha = u.archiveSha256;
+        final unresolvedClass = u.resolution == ClassResolution.unresolved;
+        outgoing.add(
+          GraphNode(
+            key: Key('$_id.uses.$i'),
+            label: simpleOf(u.name),
+            detail: unresolvedClass
+                ? l10n.usagesUnresolved
+                : archiveSha == sha256
+                ? packageOf(u.name)
+                : ArchivesRoute.nameOf(u.archivePath!),
+            tooltip: unresolvedClass ? '${u.name}\n${l10n.usagesUnresolvedHint}' : '${u.archivePath}!/${u.entryName}',
+            tone: unresolvedClass ? GraphNodeTone.warning : GraphNodeTone.normal,
+            weight: u.refCount,
+            onTap: archiveSha == null ? null : () => onOpenClass(archiveSha, u.archivePath!, u.entryName!),
+          ),
+        );
+      }
+      if (platform.isNotEmpty) {
+        const shown = 20;
+        outgoing.add(
+          GraphNode(
+            key: const Key('$_id.platform'),
+            label: l10n.dependencyGraphPlatform(platform.length),
+            tooltip: [for (final u in platform.take(shown)) u.name, if (platform.length > shown) '…'].join('\n'),
+            tone: GraphNodeTone.muted,
+            weight: platform.fold(0, (sum, u) => sum + u.refCount),
+            onTap: showList,
+          ),
+        );
+      }
+    }
+
+    return StarGraphView(
+      id: _id,
+      focus: GraphNode(
+        key: const Key('$_id.focus'),
+        label: member == null
+            ? info.simpleName
+            : ClassOutline.memberLabel(member.member, isMethod: member.isMethod, simpleClassName: info.simpleName),
+        detail: member == null ? packageOf(info.name) : info.simpleName,
+        tooltip: info.name,
+      ),
+      incomingTitle: l10n.usagesUsedBy(Formatters.count(usedBy.length, locale)),
+      incoming: incoming,
+      outgoingTitle: uses == null ? null : l10n.usagesUses(Formatters.count(uses.length, locale)),
+      outgoing: outgoing,
+      moreLabel: l10n.dependencyGraphMore,
+      onMore: showList,
     );
   }
 }

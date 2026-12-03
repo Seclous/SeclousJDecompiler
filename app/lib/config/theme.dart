@@ -18,6 +18,9 @@ final class CodeTheme extends ThemeExtension<CodeTheme> {
   /// Line numbers in the gutter.
   final Color lineNumber;
 
+  /// Background of a line the viewer reveals (fades out); every syntax color stays >= 4.5:1 on it.
+  final Color revealHighlight;
+
   const CodeTheme({
     required this.textStyle,
     required this.keyword,
@@ -27,6 +30,7 @@ final class CodeTheme extends ThemeExtension<CodeTheme> {
     required this.comment,
     required this.annotation,
     required this.lineNumber,
+    required this.revealHighlight,
   });
 
   @override
@@ -39,6 +43,7 @@ final class CodeTheme extends ThemeExtension<CodeTheme> {
     Color? comment,
     Color? annotation,
     Color? lineNumber,
+    Color? revealHighlight,
   }) => CodeTheme(
     textStyle: textStyle ?? this.textStyle,
     keyword: keyword ?? this.keyword,
@@ -48,6 +53,7 @@ final class CodeTheme extends ThemeExtension<CodeTheme> {
     comment: comment ?? this.comment,
     annotation: annotation ?? this.annotation,
     lineNumber: lineNumber ?? this.lineNumber,
+    revealHighlight: revealHighlight ?? this.revealHighlight,
   );
 
   @override
@@ -62,6 +68,7 @@ final class CodeTheme extends ThemeExtension<CodeTheme> {
           comment: Color.lerp(comment, other.comment, t)!,
           annotation: Color.lerp(annotation, other.annotation, t)!,
           lineNumber: Color.lerp(lineNumber, other.lineNumber, t)!,
+          revealHighlight: Color.lerp(revealHighlight, other.revealHighlight, t)!,
         );
 }
 
@@ -220,6 +227,9 @@ final class AppTheme {
       comment: light ? AppColors.codeCommentLight : AppColors.codeCommentDark,
       annotation: light ? AppColors.codeAnnotationLight : AppColors.codeAnnotationDark,
       lineNumber: _textSecondary,
+      revealHighlight: AppColors.brand.withValues(
+        alpha: light ? Styling.revealHighlightLightAlpha : Styling.revealHighlightDarkAlpha,
+      ),
       textStyle: TextStyle(
         fontFamily: Styling.codeFontFamily,
         fontFamilyFallback: Styling.codeFontFallback,

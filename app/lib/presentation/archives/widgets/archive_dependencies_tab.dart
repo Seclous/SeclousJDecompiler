@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:seclous_jdecompiler/config/constants.dart';
 import 'package:seclous_jdecompiler/config/theme.dart';
+import 'package:seclous_jdecompiler/core/layout/domain/dependency_view_mode.dart';
+import 'package:seclous_jdecompiler/core/layout/state/dependency_view_provider.dart';
 import 'package:seclous_jdecompiler/core/xref/domain/dependency_graph.dart';
 import 'package:seclous_jdecompiler/core/xref/state/xref_provider.dart';
 import 'package:seclous_jdecompiler/presentation/common/errors/app_error_view.dart';
@@ -10,6 +12,7 @@ import 'package:seclous_jdecompiler/presentation/common/l10n/l10n_extension.dart
 import 'package:seclous_jdecompiler/presentation/common/widgets/archive_kind_badge.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/build_index_button.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/popup_owner.dart';
+import 'package:seclous_jdecompiler/presentation/common/widgets/star_graph_view.dart';
 import 'package:seclous_jdecompiler/presentation/dashboard/widgets/overview_card.dart';
 
 /// *Dependencies* sub-tab of the archive detail (F6.3, F6.4, `mockups/d2`): the archives this one depends on
@@ -47,6 +50,29 @@ final class ArchiveDependenciesTab extends ConsumerWidget {
       );
     }
 
+    final graphMode = ref.watch(dependencyViewModeProvider) == DependencyViewMode.graph;
+    void showList() => ref.read(dependencyViewModeProvider.notifier).select(DependencyViewMode.list);
+    return Column(
+      key: const Key('archive.dependencies'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Align(alignment: AlignmentDirectional.centerEnd, child: DependencyViewSwitch()),
+        const SizedBox(height: Spacing.s),
+        Expanded(
+          child: graphMode
+              ? Card(
+                  margin: EdgeInsets.zero,
+                  clipBehavior: Clip.antiAlias,
+                  child: _ArchiveGraph(around: around, onOpenArchive: onOpenArchive, onShowList: showList),
+                )
+              : _lists(context, around),
+        ),
+      ],
+    );
+  }
+
+  Widget _lists(BuildContext context, FocusNeighbourhood around) {
+    final l10n = context.l10n;
     final dependsOn = _LinksCard(
       id: 'archive.dependencies.dependsOn',
       title: l10n.dependenciesDependsOn(around.dependsOn.length),
@@ -66,7 +92,7 @@ final class ArchiveDependenciesTab extends ConsumerWidget {
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= 900;
         return ListView(
-          key: const Key('archive.dependencies'),
+          key: const Key('archive.dependencies.list'),
           children: [
             if (wide)
               Row(
@@ -87,6 +113,59 @@ final class ArchiveDependenciesTab extends ConsumerWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// Graph of the archive: archives using it on the left, archives it uses (and its unresolved classes as one
+/// node) on the right. Node keys `archive.dependencies.graph.usedBy.<sha256>` / `….dependsOn.<sha256>`,
+/// `….focus`, `….unresolved`.
+final class _ArchiveGraph extends StatelessWidget {
+  final FocusNeighbourhood around;
+  final void Function(String sha256, String path) onOpenArchive;
+  final VoidCallback onShowList;
+
+  const _ArchiveGraph({required this.around, required this.onOpenArchive, required this.onShowList});
+
+  static const _id = 'archive.dependencies.graph';
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    final focus = around.focus;
+    GraphNode node(DependencyLinkEntity link, String side) => GraphNode(
+      key: Key('$_id.$side.${link.node.sha256}'),
+      label: link.node.name,
+      detail: l10n.dependenciesRefs(Formatters.count(link.refCount, locale), Formatters.count(link.classCount, locale)),
+      tooltip: link.node.path,
+      weight: link.refCount,
+      onTap: () => onOpenArchive(link.node.sha256, link.node.path),
+    );
+    return StarGraphView(
+      id: _id,
+      focus: GraphNode(
+        key: const Key('$_id.focus'),
+        label: focus.name,
+        detail: l10n.dependencyGraphClasses(Formatters.count(focus.classCount, locale)),
+        tooltip: focus.path,
+      ),
+      incomingTitle: l10n.dependenciesUsedBy(around.usedBy.length),
+      incoming: [for (final link in around.usedBy) node(link, 'usedBy')],
+      outgoingTitle: l10n.dependenciesDependsOn(around.dependsOn.length),
+      outgoing: [
+        for (final link in around.dependsOn) node(link, 'dependsOn'),
+        if (focus.unresolvedCount > 0)
+          GraphNode(
+            key: const Key('$_id.unresolved'),
+            label: l10n.dependencyGraphUnresolved(focus.unresolvedCount),
+            tooltip: l10n.unresolvedHint,
+            tone: GraphNodeTone.warning,
+            onTap: onShowList,
+          ),
+      ],
+      moreLabel: l10n.dependencyGraphMore,
+      onMore: onShowList,
     );
   }
 }

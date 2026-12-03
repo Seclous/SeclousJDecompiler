@@ -22,6 +22,7 @@ import 'package:seclous_jdecompiler/presentation/archives/archives_page.dart';
 import 'package:seclous_jdecompiler/presentation/archives/archives_route.dart';
 import 'package:seclous_jdecompiler/presentation/archives/class_view.dart';
 import 'package:seclous_jdecompiler/presentation/archives/entry_view.dart';
+import 'package:seclous_jdecompiler/presentation/archives/widgets/source_view.dart';
 import 'package:seclous_jdecompiler/presentation/common/errors/app_error_view.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/hex_view.dart';
 
@@ -115,6 +116,13 @@ void main() {
   Future<void> tap(WidgetTester tester, Finder finder) async {
     await tester.ensureVisible(finder);
     await tester.pumpAndSettle();
+    await tester.tap(finder);
+    await tester.pumpAndSettle();
+  }
+
+  /// Taps without `ensureVisible`, which would page the archive detail's `TabBarView` to a widget's
+  /// leading edge (alignment 0) when it sits at the trailing end.
+  Future<void> tapDirect(WidgetTester tester, Finder finder) async {
     await tester.tap(finder);
     await tester.pumpAndSettle();
   }
@@ -724,6 +732,7 @@ void main() {
       xref = indexedCore();
       await pumpPage(tester, stack: const [classRoute]);
       await tap(tester, find.byKey(const Key('classView.sub.usages')));
+      await tapDirect(tester, find.byKey(const Key('dependencyView.list')));
 
       expect(find.byKey(const Key('usages.usedBy.0')), findsOneWidget);
       expect(find.byKey(const Key('usages.usedBy.1')), findsOneWidget);
@@ -749,25 +758,75 @@ void main() {
       xref = indexedCore();
       await pumpPage(tester, stack: const [classRoute]);
       await tap(tester, find.byKey(const Key('classView.sub.usages')));
+      await tapDirect(tester, find.byKey(const Key('dependencyView.list')));
       await tap(tester, find.byKey(const Key('usages.usedBy.0')));
       // The back link names the class we came from.
       expect(find.textContaining('InvoiceService.class'), findsWidgets);
       expect(find.byKey(const Key('classView.tab.3')), findsNothing);
     });
 
+    testWidgets('a member user opens on its Source tab at the use: here as a tab, else on top of the stack', (
+      tester,
+    ) async {
+      const finalize = XrefTarget.ofMember(
+        'com/acme/billing/InvoiceService',
+        kind: XrefMemberKind.method,
+        name: 'finalize',
+        descriptor: '(J)Lcom/acme/billing/Invoice;',
+      );
+      xref = indexedCore()
+        ..memberUsageList = [
+          const ClassUsageEntity(
+            archiveSha256: FakeInspectionRepo.coreSha,
+            archivePath: FakeInspectionRepo.corePath,
+            entryName: 'com/acme/billing/Invoice.class',
+            className: 'com/acme/billing/Invoice',
+          ),
+          ...FakeXrefRepo.memberUsages,
+        ];
+      await pumpPage(tester, stack: const [classRoute]);
+      await tap(tester, find.byKey(const Key(r'classView.member.finalize(J)Lcom/acme/billing/Invoice;')));
+      await tapDirect(tester, find.byKey(const Key('dependencyView.list')));
+
+      // Same archive: the user opens as a tab on its Source tab, asked to reveal the member.
+      await tap(tester, find.byKey(const Key('usages.usedBy.0')));
+      expect(find.byKey(const Key('classView.tab.4')), findsOneWidget);
+      final source = tester.widget<SourceView>(find.byType(SourceView));
+      expect(source.entry.name, 'com/acme/billing/Invoice.class');
+      expect(source.reveal!.target, finalize);
+
+      // Another tab and back: no second reveal.
+      await tap(tester, find.byKey(const Key('classView.sub.outline')));
+      await tap(tester, find.byKey(const Key('classView.sub.source')));
+      expect(tester.widget<SourceView>(find.byType(SourceView)).reveal, isNull);
+
+      // Another archive (the class itself this time): a class view on top of the stack, opening the user at the use.
+      await tap(tester, find.byKey(const Key('classView.tab.3')));
+      await tap(tester, find.byKey(const Key('classView.sub.usages')));
+      await tapDirect(tester, find.byKey(const Key('dependencyView.list')));
+      await tap(tester, find.byKey(const Key('usages.usedBy.0')));
+      final pushed = tester.widget<ClassView>(find.byType(ClassView)).route;
+      expect(pushed.sha256, 'web');
+      expect(pushed.entryName, 'WEB-INF/classes/com/acme/web/Controller.class');
+      expect(pushed.revealUsageOf, const XrefTarget.ofClass('com/acme/billing/InvoiceService'));
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('a narrow Usages view stacks both lists', (tester) async {
       xref = indexedCore();
       await pumpPage(tester, stack: const [classRoute], size: const Size(700, 700));
       await tap(tester, find.byKey(const Key('classView.sub.usages')));
+      await tapDirect(tester, find.byKey(const Key('dependencyView.list')));
       expect(find.byKey(const Key('usages.usedBy')), findsOneWidget);
       expect(find.byKey(const Key('usages.uses')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('archive Dependencies tab: both directions, unresolved classes, open an archive', (tester) async {
+    testWidgets('archive Dependencies list: both directions, unresolved classes, open an archive', (tester) async {
       xref = indexedCore();
       await pumpPage(tester, stack: const [_core]);
       await tap(tester, find.byKey(const Key('archive.tab.dependencies')));
+      await tapDirect(tester, find.byKey(const Key('dependencyView.list')));
 
       expect(find.byKey(const Key('archive.dependencies.dependsOn.util')), findsOneWidget);
       expect(find.byKey(const Key('archive.dependencies.usedBy.web')), findsOneWidget);
@@ -777,6 +836,65 @@ void main() {
 
       await tap(tester, find.byKey(const Key('archive.dependencies.dependsOn.util')));
       expect(find.byWidgetPredicate((w) => w is ArchiveDetailView && w.route.sha256 == 'util'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('archive Dependencies tab shows a graph by default', (tester) async {
+      xref = indexedCore();
+      await pumpPage(tester, stack: const [_core]);
+      await tap(tester, find.byKey(const Key('archive.tab.dependencies')));
+
+      expect(find.byKey(const Key('archive.dependencies.graph')), findsOneWidget);
+      expect(find.byKey(const Key('archive.dependencies.list')), findsNothing);
+      expect(find.byKey(const Key('archive.dependencies.graph.focus')), findsOneWidget);
+      expect(find.byKey(const Key('archive.dependencies.graph.usedBy.web')), findsOneWidget);
+      expect(find.byKey(const Key('archive.dependencies.graph.dependsOn.util')), findsOneWidget);
+      expect(find.byKey(const Key('archive.dependencies.graph.unresolved')), findsOneWidget);
+      await tester.expectOverlayPortalsOwnSemanticsNodes();
+
+      // The unresolved node switches to the lists, where the classes are listed.
+      await tapDirect(tester, find.byKey(const Key('archive.dependencies.graph.unresolved')));
+      expect(find.byKey(const Key('archive.dependencies.list')), findsOneWidget);
+      expect(find.byKey(const Key('unresolved.javax/servlet/Servlet')), findsOneWidget);
+
+      await tapDirect(tester, find.byKey(const Key('dependencyView.graph')));
+      await tapDirect(tester, find.byKey(const Key('archive.dependencies.graph.dependsOn.util')));
+      expect(find.byWidgetPredicate((w) => w is ArchiveDetailView && w.route.sha256 == 'util'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Usages shows a graph by default: users, used classes, JDK as one node', (tester) async {
+      xref = indexedCore();
+      await pumpPage(tester, stack: const [classRoute]);
+      await tap(tester, find.byKey(const Key('classView.sub.usages')));
+
+      expect(find.byKey(const Key('usages.graph')), findsOneWidget);
+      expect(find.byKey(const Key('usages.graph.focus')), findsOneWidget);
+      expect(find.byKey(const Key('usages.graph.usedBy.1')), findsOneWidget);
+      // In archives (most referenced first), then unresolved; JDK classes as one node.
+      expect(find.byKey(const Key('usages.graph.uses.2')), findsOneWidget);
+      expect(find.byKey(const Key('usages.graph.uses.3')), findsNothing);
+      expect(find.byKey(const Key('usages.graph.platform')), findsOneWidget);
+      await tester.expectOverlayPortalsOwnSemanticsNodes();
+
+      // A member: only its users.
+      await tap(tester, find.byKey(const Key('classView.sub.outline')));
+      await tap(tester, find.byKey(const Key(r'classView.member.finalize(J)Lcom/acme/billing/Invoice;')));
+      expect(find.byKey(const Key('usages.graph.usedBy.0')), findsOneWidget);
+      expect(find.byKey(const Key('usages.graph.uses.0')), findsNothing);
+      expect(find.textContaining('Plugin'), findsWidgets);
+
+      await tap(tester, find.byKey(const Key('usages.graph.usedBy.0')));
+      expect(find.textContaining('InvoiceService.class'), findsWidgets);
+      expect(find.byKey(const Key('classView.tab.3')), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a narrow Usages graph does not overflow', (tester) async {
+      xref = indexedCore();
+      await pumpPage(tester, stack: const [classRoute], size: const Size(700, 700));
+      await tap(tester, find.byKey(const Key('classView.sub.usages')));
+      expect(find.byKey(const Key('usages.graph')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

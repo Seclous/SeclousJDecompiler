@@ -67,6 +67,12 @@ abstract final class Styling {
   static const workspaceSwitcherMaxWidth = 240.0;
   static const selectedTabAlpha = 0.22;
 
+  // Amber background of a line the code viewer reveals (a usage): the most that keeps every code color >= 4.5:1
+  // (light 4.51, dark 4.56); a solid amber bar at the line start makes it visible.
+  static const revealHighlightBarWidth = 3.0;
+  static const revealHighlightLightAlpha = 0.10;
+  static const revealHighlightDarkAlpha = 0.12;
+
   // Hexagon backdrop (seclous.com background, see AppBackdrop). Alpha of a pixel = strength × (1 − luminance − floor):
   // the GIF's grey hexagon shading becomes the theme's tint, its white background transparent.
   static const backdropAsset = 'assets/images/seclous_hexagon_bg.gif';

@@ -1,4 +1,7 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:seclous_jdecompiler/config/constants.dart';
 import 'package:seclous_jdecompiler/config/theme.dart';
@@ -14,6 +17,15 @@ final class CodeLink {
   final bool member;
 
   const CodeLink(this.start, this.end, this.onTap, {this.member = false});
+}
+
+/// Asks a [HighlightedCodeView] to scroll the range `[start, end)` into view and flash its line. Compared by
+/// identity: a new instance reveals again, rebuilding with the same one does nothing.
+final class CodeReveal {
+  final int start;
+  final int end;
+
+  CodeReveal(this.start, this.end);
 }
 
 /// Read-only code with syntax highlighting (F5.1), a line-number gutter and optional clickable ranges.
@@ -39,6 +51,13 @@ final class HighlightedCodeView extends StatefulWidget {
   /// Key of the horizontal scroll view.
   final Key? horizontalKey;
 
+  /// Range to scroll to (about a third from the top); its line is highlighted and fades out
+  /// ([revealDuration]). Key of the highlight: `codeView.reveal`.
+  final CodeReveal? reveal;
+
+  /// How long a revealed line stays highlighted: fully for the first half, then fading out.
+  static const revealDuration = Duration(milliseconds: 1600);
+
   const HighlightedCodeView({
     required this.text,
     required this.tokens,
@@ -46,6 +65,7 @@ final class HighlightedCodeView extends StatefulWidget {
     this.textKey,
     this.scrollKey,
     this.horizontalKey,
+    this.reveal,
     super.key,
   });
 
@@ -57,12 +77,35 @@ final class HighlightedCodeView extends StatefulWidget {
   State<HighlightedCodeView> createState() => _HighlightedCodeViewState();
 }
 
-final class _HighlightedCodeViewState extends State<HighlightedCodeView> {
+final class _HighlightedCodeViewState extends State<HighlightedCodeView> with SingleTickerProviderStateMixin {
   final _recognizers = <TapGestureRecognizer>[];
   TextSpan? _span;
   CodeTheme? _spanTheme;
   TextStyle? _mono;
   late List<String> _lines = HighlightedCodeView.lines(widget.text);
+
+  final _paragraphKey = GlobalKey();
+  ScrollController? _vertical;
+
+  /// The last reveal handled (see [CodeReveal]).
+  CodeReveal? _revealed;
+
+  /// Vertical extent of the highlighted line in the text's coordinates; `null` = no highlight.
+  ({double top, double height})? _highlight;
+  late final _flash = AnimationController(vsync: this, duration: HighlightedCodeView.revealDuration)
+    ..addStatusListener((status) {
+      if (status == AnimationStatus.completed && mounted) setState(() => _highlight = null);
+    });
+  late final Animation<double> _flashOpacity = TweenSequence([
+    TweenSequenceItem(tween: ConstantTween(1.0), weight: 1),
+    TweenSequenceItem(tween: Tween(begin: 1.0, end: 0.0).chain(CurveTween(curve: Curves.easeOut)), weight: 1),
+  ]).animate(_flash);
+
+  @override
+  void initState() {
+    super.initState();
+    _scheduleReveal();
+  }
 
   @override
   void didUpdateWidget(HighlightedCodeView oldWidget) {
@@ -71,12 +114,55 @@ final class _HighlightedCodeViewState extends State<HighlightedCodeView> {
       _lines = HighlightedCodeView.lines(widget.text);
       _span = null;
     }
+    _scheduleReveal();
   }
 
   @override
   void dispose() {
+    _flash.dispose();
     _disposeRecognizers();
     super.dispose();
+  }
+
+  /// Reveals a new [HighlightedCodeView.reveal] once the text is laid out.
+  void _scheduleReveal() {
+    final reveal = widget.reveal;
+    if (reveal == null || identical(reveal, _revealed)) return;
+    _revealed = reveal;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _reveal(reveal));
+  }
+
+  /// The text's paragraph below [object] (links wrap it in a mouse region, the selection area in more).
+  static RenderParagraph? _paragraphOf(RenderObject? object) {
+    if (object == null || object is RenderParagraph) return object as RenderParagraph?;
+    RenderParagraph? found;
+    object.visitChildren((child) => found ??= _paragraphOf(child));
+    return found;
+  }
+
+  void _reveal(CodeReveal reveal) {
+    if (!mounted || !identical(reveal, widget.reveal)) return;
+    final paragraph = _paragraphOf(_paragraphKey.currentContext?.findRenderObject());
+    if (paragraph == null || !paragraph.hasSize) return;
+    final start = reveal.start.clamp(0, widget.text.length);
+    final boxes = paragraph.getBoxesForSelection(
+      TextSelection(baseOffset: start, extentOffset: reveal.end.clamp(start, widget.text.length)),
+      boxHeightStyle: ui.BoxHeightStyle.max,
+    );
+    if (boxes.isEmpty) return;
+    final word = boxes.first.toRect();
+
+    // Vertically about a third from the top, then horizontally only as far as needed to show the range.
+    final vertical = _vertical;
+    if (vertical != null && vertical.hasClients) {
+      final position = vertical.position;
+      final offset = RenderAbstractViewport.of(paragraph).getOffsetToReveal(paragraph, 1 / 3, rect: word).offset;
+      vertical.jumpTo(offset.clamp(position.minScrollExtent, position.maxScrollExtent));
+    }
+    paragraph.showOnScreen(rect: word.inflate(Spacing.l));
+
+    setState(() => _highlight = (top: word.top, height: word.height));
+    _flash.forward(from: 0);
   }
 
   void _disposeRecognizers() {
@@ -188,33 +274,67 @@ final class _HighlightedCodeViewState extends State<HighlightedCodeView> {
     return CodeScrollView(
       horizontalKey: widget.horizontalKey,
       contentWidth: gutterWidth + Spacing.l + CodeScrollView.linesWidth(context, _lines, mono) + 2 * Spacing.l,
-      builder: (context, vertical) => SelectionArea(
-        child: SingleChildScrollView(
-          key: widget.scrollKey,
-          controller: vertical,
-          padding: const EdgeInsets.symmetric(vertical: Spacing.l, horizontal: Spacing.m),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SelectionContainer.disabled(
-                child: ExcludeSemantics(
-                  child: SizedBox(
-                    width: gutterWidth,
-                    child: Text(
-                      gutter,
-                      textAlign: TextAlign.right,
-                      strutStyle: strut,
-                      style: mono.copyWith(color: codeTheme.lineNumber),
+      builder: (context, vertical) {
+        _vertical = vertical;
+        final highlight = _highlight;
+        return SelectionArea(
+          child: SingleChildScrollView(
+            key: widget.scrollKey,
+            controller: vertical,
+            padding: const EdgeInsets.symmetric(vertical: Spacing.l, horizontal: Spacing.m),
+            child: Stack(
+              children: [
+                // Behind the line, across gutter and text.
+                if (highlight != null)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    top: highlight.top,
+                    height: highlight.height,
+                    child: FadeTransition(
+                      key: const Key('codeView.reveal'),
+                      opacity: _flashOpacity,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: codeTheme.revealHighlight,
+                          border: Border(
+                            left: BorderSide(
+                              color: codeTheme.revealHighlight.withValues(alpha: 1),
+                              width: Styling.revealHighlightBarWidth,
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SelectionContainer.disabled(
+                      child: ExcludeSemantics(
+                        child: SizedBox(
+                          width: gutterWidth,
+                          child: Text(
+                            gutter,
+                            textAlign: TextAlign.right,
+                            strutStyle: strut,
+                            style: mono.copyWith(color: codeTheme.lineNumber),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: Spacing.l),
+                    KeyedSubtree(
+                      key: _paragraphKey,
+                      child: Text.rich(_span!, key: widget.textKey, strutStyle: strut, softWrap: false),
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(width: Spacing.l),
-              Text.rich(_span!, key: widget.textKey, strutStyle: strut, softWrap: false),
-            ],
+              ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

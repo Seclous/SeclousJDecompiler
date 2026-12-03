@@ -29,8 +29,11 @@ void main() {
         'annotation': code.annotation,
         'lineNumber': code.lineNumber,
       };
-      for (final MapEntry(:key, :value) in colors.entries) {
+      // Also on a revealed (highlighted) line.
+      final highlighted = Color.alphaBlend(code.revealHighlight, surface);
+      for (final MapEntry(:key, :value) in {...colors, 'text': code.textStyle.color!}.entries) {
         expect(contrast(value, surface), greaterThanOrEqualTo(4.5), reason: key);
+        expect(contrast(value, highlighted), greaterThanOrEqualTo(4.5), reason: '$key on a revealed line');
       }
     });
   }

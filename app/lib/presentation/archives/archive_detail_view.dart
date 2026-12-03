@@ -35,6 +35,13 @@ final class ArchiveDetailView extends ConsumerStatefulWidget {
   final void Function(String sha256, String path) onOpenArchive;
   final ValueChanged<ArchivesRoute> onOpen;
 
+  /// Sub-tab to show (navigation history); `null` = the overview. A new value is applied unless it is the
+  /// one the view last reported through [onLocationChanged].
+  final ArchiveDetailLocation? location;
+
+  /// Reports the selected sub-tab (an update of the current location, not a navigation).
+  final ValueChanged<ArchiveDetailLocation>? onLocationChanged;
+
   const ArchiveDetailView({
     required this.route,
     required this.backLabel,
@@ -42,6 +49,8 @@ final class ArchiveDetailView extends ConsumerStatefulWidget {
     required this.onOpenPrefix,
     required this.onOpenArchive,
     required this.onOpen,
+    this.location,
+    this.onLocationChanged,
     super.key,
   });
 
@@ -52,10 +61,36 @@ final class ArchiveDetailView extends ConsumerStatefulWidget {
 final class _ArchiveDetailViewState extends ConsumerState<ArchiveDetailView> with SingleTickerProviderStateMixin {
   static const _tabKeys = ['overview', 'packages', 'classes', 'files', 'nested', 'dependencies', 'findings'];
 
-  late final _tabs = TabController(length: _tabKeys.length, vsync: this);
+  late final _tabs = TabController(length: _tabKeys.length, vsync: this, initialIndex: widget.location?.tab ?? 0);
+
+  /// Last location reported to or applied from the parent.
+  late ArchiveDetailLocation? _reported = widget.location;
 
   /// Package last opened from the overview card or the *Packages* tab, revealed in the *Classes* tree.
   EntryTreeReveal? _package;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabs.addListener(_reportTab);
+  }
+
+  @override
+  void didUpdateWidget(ArchiveDetailView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final location = widget.location;
+    if (identical(location, oldWidget.location) || (location != null && identical(location, _reported))) return;
+    // Back / forward within this view.
+    _reported = location;
+    _tabs.index = location?.tab ?? 0;
+  }
+
+  void _reportTab() {
+    if (_tabs.indexIsChanging || _tabs.index == (_reported?.tab ?? 0)) return;
+    final location = ArchiveDetailLocation(_tabs.index);
+    _reported = location;
+    widget.onLocationChanged?.call(location);
+  }
 
   @override
   void dispose() {

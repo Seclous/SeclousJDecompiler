@@ -19,6 +19,9 @@
 - UI: resizable side panes (Archives facets, class-view tree + info panel), widths remembered
 - Fix: Windows "Failed to update ui::AXTree … will not be in the tree" log spam (Flutter 3.50 `OverlayPortal` semantics bug; workaround `PopupOwner`/`AppTooltip`, arc42 §11 TD-1)
 - F6 Cross-reference index: incremental *Index* job (F6.1), *Usages* sub-tab in the class view (F6.2), archive *Dependencies* sub-tab (F6.3), unresolved references (F6.4). The top-level Dependencies tab (d5) was dropped by user decision
+- UI: navigation history — back / forward (top-bar buttons, Alt+←/→, mouse buttons 4/5) over tabs, archive drill-down, opened classes, followed code links and usages
+- UI: dependency graphs (default, Graph / List switch) in the archive *Dependencies* sub-tab and the class view *Usages*
+- UI: a *Usages* row (list or graph) opens the user class on its *Source* tab, scrolled to the first use of the class / member, line flashed amber (~1.6 s)
 - F5 Code viewer: highlighted source with line numbers (F5.1), *Bytecode* tab via `javap -c -p`, only with a JDK (F5.2), clickable type names and method/field names (open their usages) resolved through the xref index (F5.3)
 
 ## Open — MVP
@@ -73,3 +76,10 @@
 - [ ] The overview's decompilation card doesn't refresh when a background prefetch finishes (only after a batch / retry / reopen)
 - [ ] Decompile speed: 4 JVMs give ~1.8× end to end (JIT warm-up per JVM, CPU contention); further options: start the bridge early on workspace open, CDS archive for faster JVM start
 - [ ] TD-1: report the `OverlayPortal` semantics bug (dropped `traversalParentIdentifier` when popup owners share a node) to Flutter with a minimal repro; remove the `PopupOwner`/`AppTooltip` workaround once a fixed Flutter is pinned (arc42 §11)
+
+### Follow-ups from the navigation history
+
+- [ ] Scroll positions (source line, lists) are not restored on back / forward; a link doesn't scroll to the target declaration yet either
+- [ ] Mouse buttons 4 / 5 verified in widget tests only; check on a real mouse on Windows and Linux
+- [ ] UI guidelines §9 doesn't describe the back / forward buttons yet (doc change needs approval)
+- [ ] Jump to a use: only the **first** use per class is revealed (the index is class-level, no line numbers); a "next use" step or highlighting all uses could follow. UI guidelines §9 doesn't describe it yet (needs approval)
