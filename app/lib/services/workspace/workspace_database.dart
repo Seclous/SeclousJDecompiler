@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart';
+import 'package:seclous_jdecompiler/services/search/search_schema.dart';
 
 part 'workspace_database.g.dart';
 
@@ -304,7 +305,9 @@ final class WorkspaceDatabase extends _$WorkspaceDatabase {
   /// 6: cross-reference index (indexed archives, names, classes, references, archive dependencies, unresolved).
   /// 7: the index keeps references to a class's own members (no table change; a v6 index is dropped and rebuilt).
   /// 8: `xref_refs.use_count` (how often a class uses a member; a v6/v7 index is dropped and rebuilt).
-  static const currentSchemaVersion = 8;
+  /// 9: search index (`search_names`, `search_docs` + FTS5 trigram tables, see `SearchSchema`); filled by the
+  ///    *Index* job, so a v6–v8 index is dropped and rebuilt.
+  static const currentSchemaVersion = 9;
 
   /// Identifies the file as a workspace of this app (`PRAGMA application_id`, ASCII "SJDC").
   static const applicationId = 0x534A4443;
@@ -316,6 +319,9 @@ final class WorkspaceDatabase extends _$WorkspaceDatabase {
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) async {
       await m.createAll();
+      for (final statement in SearchSchema.statements) {
+        await customStatement(statement);
+      }
       await customStatement('PRAGMA application_id = $applicationId');
     },
     onUpgrade: (m, from, to) async {
@@ -352,10 +358,16 @@ final class WorkspaceDatabase extends _$WorkspaceDatabase {
         await m.createTable(xrefArchiveDeps);
         await m.createTable(xrefUnresolved);
       }
-      if (from >= 6 && from < 8) {
-        // v8 counts uses per reference (v6 also lacked a class's own members): the old index can't be completed
-        // in place, so drop it; the next *Index* run rebuilds it.
-        await m.addColumn(xrefRefs, xrefRefs.useCount);
+      if (from >= 6 && from < 8) await m.addColumn(xrefRefs, xrefRefs.useCount);
+      if (from < 9) {
+        for (final statement in SearchSchema.statements) {
+          await customStatement(statement);
+        }
+        await customStatement(SearchSchema.indexCachedSources);
+      }
+      if (from >= 6 && from < 9) {
+        // v8 counts uses per reference (v6 also lacked a class's own members), v9 adds the search index: the old
+        // index can't be completed in place, so drop it; the next *Index* run rebuilds it.
         for (final table in const [
           'xref_refs',
           'xref_classes',

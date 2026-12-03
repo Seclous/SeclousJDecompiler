@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,8 +8,10 @@ import 'package:seclous_jdecompiler/config/constants.dart';
 import 'package:seclous_jdecompiler/config/routes.dart';
 import 'package:seclous_jdecompiler/core/decompilation/state/decompilation_provider.dart';
 import 'package:seclous_jdecompiler/core/extraction/state/extraction_provider.dart';
+import 'package:seclous_jdecompiler/core/inspection/state/inspection_provider.dart';
 import 'package:seclous_jdecompiler/core/scan/domain/archive_summary_entity.dart';
 import 'package:seclous_jdecompiler/core/scan/state/scan_provider.dart';
+import 'package:seclous_jdecompiler/core/search/domain/search_entities.dart';
 import 'package:seclous_jdecompiler/core/workspace/domain/recent_workspace_entity.dart';
 import 'package:seclous_jdecompiler/core/workspace/domain/workspace_entity.dart';
 import 'package:seclous_jdecompiler/core/workspace/state/workspace_provider.dart';
@@ -26,6 +30,9 @@ import 'package:seclous_jdecompiler/presentation/dashboard/widgets/dashboard_sta
 import 'package:seclous_jdecompiler/presentation/dashboard/widgets/dashboard_top_bar.dart';
 import 'package:seclous_jdecompiler/presentation/dashboard/widgets/no_workspace_actions.dart';
 import 'package:seclous_jdecompiler/presentation/dashboard/widgets/workspace_overview.dart';
+import 'package:seclous_jdecompiler/presentation/search/find_in_files_dialog.dart';
+import 'package:seclous_jdecompiler/presentation/search/search_everywhere_dialog.dart';
+import 'package:seclous_jdecompiler/presentation/search/search_target.dart';
 import 'package:seclous_jdecompiler/presentation/workspace/create_workspace_dialog.dart';
 
 /// Main window frame (UI guidelines §9, `mockups/3-dashboard.html`): top bar with the workspace
@@ -48,6 +55,11 @@ final class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   static const _backShortcut = SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true);
   static const _forwardShortcut = SingleActivator(LogicalKeyboardKey.arrowRight, alt: true);
+  static const _goToFileShortcut = SingleActivator(LogicalKeyboardKey.keyN, control: true, shift: true);
+  static const _findInFilesShortcut = SingleActivator(LogicalKeyboardKey.keyF, control: true, shift: true);
+
+  /// Two Shift presses within this time open Search Everywhere (like JetBrains IDEs).
+  static const _doubleShiftInterval = Duration(milliseconds: 400);
 
   final _searchFocusNode = FocusNode(debugLabel: 'dashboard.search');
 
@@ -109,8 +121,137 @@ final class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   void _showArchives() => _navigate(tab: DashboardTab.archives, stack: const []);
 
+  // ----- search (F7) -----
+
+  /// A popup is open: shortcuts don't open another one.
+  var _searchOpen = false;
+
+  /// When the last lone Shift was released (double Shift).
+  DateTime? _lastShift;
+
+  /// Another key was pressed since the last Shift went down.
+  var _shiftDirty = false;
+
+  bool get _searchAvailable =>
+      ref.read(workspaceProvider).value != null && (ref.read(scanSummaryProvider).value?.isScanned ?? false);
+
+  bool _onKey(KeyEvent event) {
+    final shift = event.logicalKey == LogicalKeyboardKey.shiftLeft || event.logicalKey == LogicalKeyboardKey.shiftRight;
+    if (!shift) {
+      if (event is KeyDownEvent) {
+        _shiftDirty = true;
+        _lastShift = null;
+      }
+      return false;
+    }
+    if (event is KeyDownEvent) {
+      _shiftDirty = false;
+    } else if (event is KeyUpEvent && !_shiftDirty) {
+      final now = DateTime.now();
+      final last = _lastShift;
+      if (last != null && now.difference(last) <= _doubleShiftInterval) {
+        _lastShift = null;
+        if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) unawaited(_openSearchEverywhere());
+      } else {
+        _lastShift = now;
+      }
+    }
+    return false;
+  }
+
+  /// Search Everywhere on [tab] (Go to File = *Files*), then opens the picked hit.
+  Future<void> _openSearchEverywhere([NameSearchTab tab = NameSearchTab.all]) async {
+    if (_searchOpen || !_searchAvailable) return;
+    _searchOpen = true;
+    final target = await showSearchEverywhere(context, tab: tab);
+    _searchOpen = false;
+    if (target != null && mounted) await _openSearchTarget(target);
+  }
+
+  /// Find in Files, offering the archive / file shown now as scopes; [scope] preselects one.
+  Future<void> _openFindInFiles([SearchScope? scope]) async {
+    if (_searchOpen || !_searchAvailable) return;
+    _searchOpen = true;
+    final target = await showFindInFiles(context, where: _searchContext(), scope: scope);
+    _searchOpen = false;
+    if (target != null && mounted) await _openSearchTarget(target);
+  }
+
+  void _findInArchive(String sha256, String path) =>
+      unawaited(_openFindInFiles(ArchiveScope(sha256: sha256, path: path)));
+
+  /// The archive and file the Archives tab shows, if any.
+  SearchContext? _searchContext() {
+    final current = _history.current;
+    if (current.tab != DashboardTab.archives) return null;
+    return switch (current.stack.lastOrNull) {
+      final ArchiveDetailRoute r => (sha256: r.sha256, archivePath: r.path, entryName: null),
+      final ClassViewRoute r => (
+        sha256: r.sha256,
+        archivePath: r.path,
+        entryName: switch (current.view) {
+          ClassViewLocation(:final active?) => active.name,
+          _ => r.entry?.name ?? r.entryName,
+        },
+      ),
+      final EntryRoute r => (sha256: r.sha256, archivePath: r.path, entryName: r.entry.name),
+      null => null,
+    };
+  }
+
+  /// Opens a search hit in the Archives tab, below its archive's detail (back returns there, and further back to
+  /// where the search started).
+  Future<void> _openSearchTarget(SearchTarget target) async {
+    final detail = ArchiveDetailRoute(sha256: target.sha256, path: target.archivePath);
+    switch (target) {
+      case OpenArchiveTarget():
+        _navigate(tab: DashboardTab.archives, stack: [detail]);
+      case OpenFileTarget(isClass: true):
+        _navigate(
+          tab: DashboardTab.archives,
+          stack: [
+            detail,
+            ClassViewRoute(
+              sha256: target.sha256,
+              path: target.archivePath,
+              entryName: target.entryName,
+              find: target.find,
+              declarationOf: target.declaration,
+            ),
+          ],
+        );
+      case OpenFileTarget():
+        final provider = archiveContentProvider(target.sha256);
+        final subscription = ref.listenManual(provider, (_, _) {});
+        try {
+          final content = await ref.read(provider.future);
+          if (!mounted) return;
+          final entry = content.entries.where((e) => e.name == target.entryName && !e.isDirectory).firstOrNull;
+          _navigate(
+            tab: DashboardTab.archives,
+            stack: [
+              detail,
+              if (entry != null)
+                EntryRoute(sha256: target.sha256, path: target.archivePath, entry: entry, find: target.find),
+            ],
+          );
+        } on Object catch (e) {
+          if (mounted) showAppError(ScaffoldMessenger.of(context), context, e);
+        } finally {
+          subscription.close();
+        }
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    HardwareKeyboard.instance.addHandler(_onKey);
+  }
+
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onKey);
     _searchFocusNode.dispose();
     super.dispose();
   }
@@ -290,7 +431,9 @@ final class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       onPointerDown: _onPointerDown,
       child: CallbackShortcuts(
         bindings: {
-          const SingleActivator(LogicalKeyboardKey.keyF, control: true): _searchFocusNode.requestFocus,
+          const SingleActivator(LogicalKeyboardKey.keyF, control: true): _openSearchEverywhere,
+          _goToFileShortcut: () => _openSearchEverywhere(NameSearchTab.files),
+          _findInFilesShortcut: _openFindInFiles,
           const SingleActivator(LogicalKeyboardKey.comma, control: true): _openSettings,
           _newShortcut: _newWorkspace,
           _openShortcut: _openWorkspace,
@@ -311,8 +454,8 @@ final class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     workspaceName: workspace?.name,
                     workspaceMenuItems: _workspaceMenuItems(workspace, recent),
                     searchFocusNode: _searchFocusNode,
-                    // Search needs the index built by the scan feature.
-                    searchEnabled: false,
+                    searchEnabled: workspace != null && (summary?.isScanned ?? false),
+                    onSearch: _openSearchEverywhere,
                     searchUnavailableReason: workspace == null
                         ? l10n.dashboardSearchUnavailable
                         : l10n.dashboardSearchNotIndexed,
@@ -377,6 +520,7 @@ final class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                 onStackChanged: (stack) => _navigate(stack: stack),
                                 location: _history.current.view,
                                 onLocationChanged: _onViewLocationChanged,
+                                onFindInArchive: _findInArchive,
                               ),
                               (_, _) => EmptyStateView(
                                 icon: tab.icon,

@@ -58,6 +58,12 @@ final class IndexedArchiveIn {
   final String namesJson;
   final String classesJson;
   final String refsJson;
+
+  /// Search index rows (F7), see `SearchDataBuilder`: `[[kind, name, path, detail], …]`.
+  final String searchNamesJson;
+
+  /// Searchable texts (F7), see `SearchDataBuilder`: `[[entryName, kind, groupEntry, content], …]`.
+  final String searchDocsJson;
   final List<IndexFindingIn> findings;
 
   const IndexedArchiveIn({
@@ -68,6 +74,8 @@ final class IndexedArchiveIn {
     this.namesJson = '[]',
     this.classesJson = '[]',
     this.refsJson = '[]',
+    this.searchNamesJson = '[]',
+    this.searchDocsJson = '[]',
     this.findings = const [],
   });
 }

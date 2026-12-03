@@ -2,11 +2,15 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:seclous_jdecompiler/config/constants.dart';
 import 'package:seclous_jdecompiler/config/theme.dart';
 import 'package:seclous_jdecompiler/core/code_view/domain/code_token.dart';
+import 'package:seclous_jdecompiler/core/search/domain/text_matcher.dart';
+import 'package:seclous_jdecompiler/presentation/common/l10n/l10n_extension.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/code_scroll_view.dart';
+import 'package:seclous_jdecompiler/presentation/common/widgets/popup_owner.dart';
 
 /// A clickable range `[start, end)` of the code (F5.3). [onTap] gets the global tap position (for a menu).
 /// Type links are drawn in the type color; member links keep their color and get a dotted underline.
@@ -28,7 +32,18 @@ final class CodeReveal {
   CodeReveal(this.start, this.end);
 }
 
-/// Read-only code with syntax highlighting (F5.1), a line-number gutter and optional clickable ranges.
+/// Asks a [HighlightedCodeView] to open its find bar with [query] and go to the first match on or after [line]
+/// (1-based; the first match without it), or — without a query — to show [line]. Compared by identity like
+/// [CodeReveal]. Search results open files with it (F7).
+final class CodeFind {
+  final TextQuery? query;
+  final int? line;
+
+  CodeFind({this.query, this.line});
+}
+
+/// Read-only code with syntax highlighting (F5.1), a line-number gutter, optional clickable ranges and a find bar
+/// (F7.4: `Ctrl+F`, `F3` / `Shift+F3`, `Enter` / `Shift+Enter` in the field, `Esc` closes).
 ///
 /// Never wraps: long lines scroll horizontally ([CodeScrollView]). The text is selectable (the gutter is
 /// not); both use a forced strut so line numbers stay aligned even where a fallback font is taller.
@@ -55,8 +70,17 @@ final class HighlightedCodeView extends StatefulWidget {
   /// ([revealDuration]). Key of the highlight: `codeView.reveal`.
   final CodeReveal? reveal;
 
+  /// Opens the find bar with a query / goes to a line (see [CodeFind]).
+  final CodeFind? find;
+
+  /// `false` highlights the matches of [find] without showing the bar (a preview).
+  final bool showFindBar;
+
   /// How long a revealed line stays highlighted: fully for the first half, then fading out.
   static const revealDuration = Duration(milliseconds: 1600);
+
+  /// Matches highlighted by the find bar at most.
+  static const maxFindMatches = 10000;
 
   const HighlightedCodeView({
     required this.text,
@@ -66,12 +90,25 @@ final class HighlightedCodeView extends StatefulWidget {
     this.scrollKey,
     this.horizontalKey,
     this.reveal,
+    this.find,
+    this.showFindBar = true,
     super.key,
   });
 
   static final _lineBreak = RegExp(r'\r\n|\n|\r');
 
   static List<String> lines(String text) => text.split(_lineBreak);
+
+  /// Offset of the start of 1-based [line] in [text] (clamped to the text).
+  static int lineStart(String text, int line) {
+    var offset = 0;
+    for (var n = 1; n < line; n++) {
+      final next = text.indexOf('\n', offset);
+      if (next < 0) return offset;
+      offset = next + 1;
+    }
+    return offset;
+  }
 
   @override
   State<HighlightedCodeView> createState() => _HighlightedCodeViewState();
@@ -85,6 +122,7 @@ final class _HighlightedCodeViewState extends State<HighlightedCodeView> with Si
   late List<String> _lines = HighlightedCodeView.lines(widget.text);
 
   final _paragraphKey = GlobalKey();
+  final _stackKey = GlobalKey();
   ScrollController? _vertical;
 
   /// The last reveal handled (see [CodeReveal]).
@@ -101,9 +139,26 @@ final class _HighlightedCodeViewState extends State<HighlightedCodeView> with Si
     TweenSequenceItem(tween: Tween(begin: 1.0, end: 0.0).chain(CurveTween(curve: Curves.easeOut)), weight: 1),
   ]).animate(_flash);
 
+  // ----- find bar -----
+  var _findOpen = false;
+  final _findText = TextEditingController();
+  final _findFocus = FocusNode(debugLabel: 'codeView.find');
+
+  /// Focus of the code: a click takes it, so the find shortcuts (Ctrl+F, F3) reach this view.
+  final _codeFocus = FocusNode(debugLabel: 'codeView');
+  var _query = const TextQuery('');
+  List<(int, int)> _matches = const [];
+  var _current = -1;
+  String? _findError;
+  CodeFind? _findHandled;
+
+  /// Boxes of the current match in the stack's coordinates (outlined).
+  List<Rect> _currentBoxes = const [];
+
   @override
   void initState() {
     super.initState();
+    _handleFind();
     _scheduleReveal();
   }
 
@@ -113,13 +168,18 @@ final class _HighlightedCodeViewState extends State<HighlightedCodeView> with Si
     if (oldWidget.text != widget.text || oldWidget.tokens != widget.tokens || oldWidget.links != widget.links) {
       _lines = HighlightedCodeView.lines(widget.text);
       _span = null;
+      if (oldWidget.text != widget.text) _updateMatches(keepPosition: false);
     }
+    _handleFind();
     _scheduleReveal();
   }
 
   @override
   void dispose() {
     _flash.dispose();
+    _findText.dispose();
+    _findFocus.dispose();
+    _codeFocus.dispose();
     _disposeRecognizers();
     super.dispose();
   }
@@ -129,7 +189,34 @@ final class _HighlightedCodeViewState extends State<HighlightedCodeView> with Si
     final reveal = widget.reveal;
     if (reveal == null || identical(reveal, _revealed)) return;
     _revealed = reveal;
-    WidgetsBinding.instance.addPostFrameCallback((_) => _reveal(reveal));
+    WidgetsBinding.instance.addPostFrameCallback((_) => _reveal(reveal.start, reveal.end, reveal));
+  }
+
+  /// Handles a new [HighlightedCodeView.find]: opens the bar with its query, or shows its line.
+  void _handleFind() {
+    final find = widget.find;
+    if (find == null || identical(find, _findHandled)) return;
+    _findHandled = find;
+    final line = find.line;
+    final query = find.query;
+    if (query == null) {
+      if (line == null) return;
+      final start = HighlightedCodeView.lineStart(widget.text, line);
+      var end = widget.text.indexOf('\n', start);
+      if (end < 0) end = widget.text.length;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _reveal(start, end, null));
+      return;
+    }
+    _findOpen = true;
+    _query = query;
+    _findText.text = query.text;
+    _span = null;
+    _updateMatches(keepPosition: false);
+    if (_matches.isEmpty) return;
+    final from = line == null ? 0 : HighlightedCodeView.lineStart(widget.text, line);
+    final index = _matches.indexWhere((m) => m.$1 >= from);
+    _current = index < 0 ? 0 : index;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _goTo(_current));
   }
 
   /// The text's paragraph below [object] (links wrap it in a mouse region, the selection area in more).
@@ -140,19 +227,25 @@ final class _HighlightedCodeViewState extends State<HighlightedCodeView> with Si
     return found;
   }
 
-  void _reveal(CodeReveal reveal) {
-    if (!mounted || !identical(reveal, widget.reveal)) return;
-    final paragraph = _paragraphOf(_paragraphKey.currentContext?.findRenderObject());
-    if (paragraph == null || !paragraph.hasSize) return;
-    final start = reveal.start.clamp(0, widget.text.length);
-    final boxes = paragraph.getBoxesForSelection(
-      TextSelection(baseOffset: start, extentOffset: reveal.end.clamp(start, widget.text.length)),
+  /// Boxes of `[start, end)` in the paragraph's coordinates.
+  List<TextBox> _boxes(RenderParagraph paragraph, int start, int end) {
+    final s = start.clamp(0, widget.text.length);
+    return paragraph.getBoxesForSelection(
+      TextSelection(baseOffset: s, extentOffset: end.clamp(s, widget.text.length)),
       boxHeightStyle: ui.BoxHeightStyle.max,
     );
+  }
+
+  /// Scrolls `[start, end)` into view (vertically about a third from the top, horizontally only as far as needed) and
+  /// flashes its line. With a [reveal], only while it is still the widget's.
+  void _reveal(int start, int end, CodeReveal? reveal) {
+    if (!mounted || (reveal != null && !identical(reveal, widget.reveal))) return;
+    final paragraph = _paragraphOf(_paragraphKey.currentContext?.findRenderObject());
+    if (paragraph == null || !paragraph.hasSize) return;
+    final boxes = _boxes(paragraph, start, end);
     if (boxes.isEmpty) return;
     final word = boxes.first.toRect();
 
-    // Vertically about a third from the top, then horizontally only as far as needed to show the range.
     final vertical = _vertical;
     if (vertical != null && vertical.hasClients) {
       final position = vertical.position;
@@ -172,6 +265,90 @@ final class _HighlightedCodeViewState extends State<HighlightedCodeView> with Si
     _recognizers.clear();
   }
 
+  // ----- find -----
+
+  void _openFind() {
+    final wasOpen = _findOpen;
+    setState(() => _findOpen = true);
+    if (!wasOpen) _updateMatches(keepPosition: false);
+    _findFocus.requestFocus();
+    _findText.selection = TextSelection(baseOffset: 0, extentOffset: _findText.text.length);
+  }
+
+  void _closeFind() {
+    if (!_findOpen) return;
+    setState(() {
+      _findOpen = false;
+      _matches = const [];
+      _current = -1;
+      _currentBoxes = const [];
+      _span = null;
+    });
+  }
+
+  /// Recomputes the matches of the find bar's query; the current match stays the one at or after the old position.
+  void _updateMatches({bool keepPosition = true}) {
+    final previous = _current >= 0 && _current < _matches.length ? _matches[_current].$1 : 0;
+    var matches = const <(int, int)>[];
+    String? error;
+    if (_findOpen && _query.text.isNotEmpty) {
+      try {
+        matches = TextMatcher.compile(_query).matchRanges(widget.text);
+        if (matches.length > HighlightedCodeView.maxFindMatches) {
+          matches = matches.sublist(0, HighlightedCodeView.maxFindMatches);
+        }
+      } on FormatException catch (e) {
+        error = e.message;
+      }
+    }
+    _matches = matches;
+    _findError = error;
+    _span = null;
+    _currentBoxes = const [];
+    if (matches.isEmpty) {
+      _current = -1;
+    } else {
+      final index = keepPosition ? matches.indexWhere((m) => m.$1 >= previous) : 0;
+      _current = index < 0 ? 0 : index;
+    }
+  }
+
+  void _onQueryChanged(TextQuery query) {
+    setState(() {
+      _query = query;
+      _updateMatches();
+    });
+    if (_current >= 0) WidgetsBinding.instance.addPostFrameCallback((_) => _goTo(_current));
+  }
+
+  void _step(int delta) {
+    if (_matches.isEmpty) return;
+    if (!_findOpen) setState(() => _findOpen = true);
+    _goTo((_current + delta + _matches.length) % _matches.length);
+  }
+
+  /// Makes match [index] current: scrolled into view, its line flashed, outlined.
+  void _goTo(int index) {
+    if (!mounted || index < 0 || index >= _matches.length) return;
+    final (start, end) = _matches[index];
+    setState(() {
+      _current = index;
+      _span = null;
+    });
+    _reveal(start, end, null);
+    final paragraph = _paragraphOf(_paragraphKey.currentContext?.findRenderObject());
+    final stack = _stackKey.currentContext?.findRenderObject() as RenderBox?;
+    if (paragraph == null || stack == null || !paragraph.hasSize) return;
+    final transform = paragraph.getTransformTo(stack);
+    setState(
+      () => _currentBoxes = [
+        for (final b in _boxes(paragraph, start, end)) MatrixUtils.transformRect(transform, b.toRect()),
+      ],
+    );
+  }
+
+  // ----- painting -----
+
   Color? _colorOf(CodeTokenKind kind, CodeTheme theme) => switch (kind) {
     CodeTokenKind.keyword || CodeTokenKind.literal || CodeTokenKind.opcode => theme.keyword,
     CodeTokenKind.type => theme.typeName,
@@ -181,16 +358,18 @@ final class _HighlightedCodeViewState extends State<HighlightedCodeView> with Si
     CodeTokenKind.annotation => theme.annotation,
   };
 
-  /// Splits the text at every token and link boundary; each piece gets its token's color, link pieces the
-  /// link style and a tap recognizer.
+  /// Splits the text at every token, link and find-match boundary; each piece gets its token's color, link pieces
+  /// the link style and a tap recognizer, match pieces a background.
   TextSpan _build(CodeTheme theme) {
     _disposeRecognizers();
     final text = widget.text;
     final tokens = widget.tokens;
     final links = widget.links;
+    final matches = _matches;
     final children = <InlineSpan>[];
     var t = 0;
     var l = 0;
+    var m = 0;
     var i = 0;
     while (i < text.length) {
       while (t < tokens.length && tokens[t].end <= i) {
@@ -199,8 +378,12 @@ final class _HighlightedCodeViewState extends State<HighlightedCodeView> with Si
       while (l < links.length && links[l].end <= i) {
         l++;
       }
+      while (m < matches.length && matches[m].$2 <= i) {
+        m++;
+      }
       final token = t < tokens.length && tokens[t].start <= i ? tokens[t] : null;
       final link = l < links.length && links[l].start <= i ? links[l] : null;
+      final inMatch = m < matches.length && matches[m].$1 <= i;
 
       var end = text.length;
       if (token != null) {
@@ -213,9 +396,15 @@ final class _HighlightedCodeViewState extends State<HighlightedCodeView> with Si
       } else if (l < links.length && links[l].start < end) {
         end = links[l].start;
       }
+      if (inMatch) {
+        end = end < matches[m].$2 ? end : matches[m].$2;
+      } else if (m < matches.length && matches[m].$1 < end) {
+        end = matches[m].$1;
+      }
       if (end <= i) end = i + 1;
 
       final piece = text.substring(i, end);
+      final background = inMatch ? theme.revealHighlight : null;
       if (link != null) {
         final recognizer = TapGestureRecognizer()..onTapUp = (details) => link.onTap(details.globalPosition);
         _recognizers.add(recognizer);
@@ -227,22 +416,24 @@ final class _HighlightedCodeViewState extends State<HighlightedCodeView> with Si
             style: link.member
                 ? TextStyle(
                     color: token == null ? null : _colorOf(token.kind, theme),
+                    backgroundColor: background,
                     decoration: TextDecoration.underline,
                     decorationStyle: TextDecorationStyle.dotted,
                     decorationColor: theme.lineNumber,
                   )
                 : TextStyle(
                     color: theme.typeName,
+                    backgroundColor: background,
                     decoration: TextDecoration.underline,
                     decorationColor: theme.typeName.withValues(alpha: 0.5),
                   ),
           ),
         );
-      } else if (token != null) {
+      } else if (token != null || background != null) {
         children.add(
           TextSpan(
             text: piece,
-            style: TextStyle(color: _colorOf(token.kind, theme)),
+            style: TextStyle(color: token == null ? null : _colorOf(token.kind, theme), backgroundColor: background),
           ),
         );
       } else {
@@ -270,8 +461,9 @@ final class _HighlightedCodeViewState extends State<HighlightedCodeView> with Si
     final strut = StrutStyle.fromTextStyle(mono, forceStrutHeight: true);
     final gutter = [for (var n = 1; n <= _lines.length; n++) '$n'].join('\n');
     final gutterWidth = CodeScrollView.linesWidth(context, ['${_lines.length}'], mono);
+    final outline = codeTheme.revealHighlight.withValues(alpha: 1);
 
-    return CodeScrollView(
+    final code = CodeScrollView(
       horizontalKey: widget.horizontalKey,
       contentWidth: gutterWidth + Spacing.l + CodeScrollView.linesWidth(context, _lines, mono) + 2 * Spacing.l,
       builder: (context, vertical) {
@@ -283,6 +475,7 @@ final class _HighlightedCodeViewState extends State<HighlightedCodeView> with Si
             controller: vertical,
             padding: const EdgeInsets.symmetric(vertical: Spacing.l, horizontal: Spacing.m),
             child: Stack(
+              key: _stackKey,
               children: [
                 // Behind the line, across gutter and text.
                 if (highlight != null)
@@ -330,11 +523,210 @@ final class _HighlightedCodeViewState extends State<HighlightedCodeView> with Si
                     ),
                   ],
                 ),
+                // The current find match: outlined on top (the glyphs stay visible).
+                for (final (index, box) in _currentBoxes.indexed)
+                  Positioned.fromRect(
+                    key: index == 0 ? const Key('codeView.find.current') : null,
+                    rect: box.inflate(1),
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          border: Border.all(color: outline, width: 1.5),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
         );
       },
+    );
+
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyF, control: true): _openFind,
+        const SingleActivator(LogicalKeyboardKey.f3): () => _step(1),
+        const SingleActivator(LogicalKeyboardKey.f3, shift: true): () => _step(-1),
+        const SingleActivator(LogicalKeyboardKey.escape): _closeFind,
+      },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_findOpen && widget.showFindBar) ...[
+            _FindBar(
+              controller: _findText,
+              focusNode: _findFocus,
+              query: _query,
+              matchCount: _matches.length,
+              current: _current,
+              error: _findError,
+              onChanged: _onQueryChanged,
+              onStep: _step,
+              onClose: _closeFind,
+            ),
+            const Divider(height: 1),
+          ],
+          Expanded(
+            child: Listener(
+              onPointerDown: (_) {
+                if (!_codeFocus.hasFocus) _codeFocus.requestFocus();
+              },
+              child: Focus(focusNode: _codeFocus, child: code),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Find bar of a code view: query, match case · whole words · regex toggles, "3 / 12", previous / next, close.
+final class _FindBar extends StatelessWidget {
+  final TextEditingController controller;
+  final FocusNode focusNode;
+  final TextQuery query;
+  final int matchCount;
+  final int current;
+  final String? error;
+  final ValueChanged<TextQuery> onChanged;
+  final ValueChanged<int> onStep;
+  final VoidCallback onClose;
+
+  const _FindBar({
+    required this.controller,
+    required this.focusNode,
+    required this.query,
+    required this.matchCount,
+    required this.current,
+    required this.error,
+    required this.onChanged,
+    required this.onStep,
+    required this.onClose,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final status = error != null
+        ? l10n.searchInvalidRegex
+        : query.text.isEmpty
+        ? ''
+        : matchCount == 0
+        ? l10n.findNoMatches
+        : l10n.findPosition(current + 1, matchCount);
+
+    return Container(
+      key: const Key('codeView.find'),
+      color: theme.colorScheme.surfaceContainerHighest,
+      padding: const EdgeInsets.symmetric(horizontal: Spacing.s, vertical: Spacing.xs),
+      child: Row(
+        children: [
+          Expanded(
+            child: CallbackShortcuts(
+              bindings: {
+                const SingleActivator(LogicalKeyboardKey.enter): () => onStep(1),
+                const SingleActivator(LogicalKeyboardKey.enter, shift: true): () => onStep(-1),
+                const SingleActivator(LogicalKeyboardKey.escape): onClose,
+              },
+              child: SizedBox(
+                height: 30,
+                child: TextField(
+                  key: const Key('codeView.find.field'),
+                  controller: controller,
+                  focusNode: focusNode,
+                  autofocus: true,
+                  style: theme.textTheme.bodyMedium,
+                  decoration: InputDecoration(
+                    isDense: true,
+                    hintText: l10n.findHint,
+                    prefixIcon: const Icon(Icons.search, size: 16),
+                    prefixIconConstraints: const BoxConstraints(minWidth: 28),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: Spacing.s, vertical: Spacing.s),
+                    border: const OutlineInputBorder(),
+                  ),
+                  onChanged: (text) => onChanged(query.copyWith(text: text)),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: Spacing.xs),
+          SearchOptionToggles(query: query, onChanged: onChanged, keyPrefix: 'codeView.find'),
+          const SizedBox(width: Spacing.s),
+          ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 72),
+            child: Text(
+              status,
+              key: const Key('codeView.find.count'),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: error != null || (matchCount == 0 && query.text.isNotEmpty) ? theme.colorScheme.error : null,
+              ),
+            ),
+          ),
+          _iconButton('codeView.find.previous', l10n.findPrevious, Icons.keyboard_arrow_up, () => onStep(-1)),
+          _iconButton('codeView.find.next', l10n.findNext, Icons.keyboard_arrow_down, () => onStep(1)),
+          _iconButton('codeView.find.close', l10n.findClose, Icons.close, onClose),
+        ],
+      ),
+    );
+  }
+
+  Widget _iconButton(String key, String tooltip, IconData icon, VoidCallback onPressed) => PopupOwner(
+    child: IconButton(
+      key: Key(key),
+      tooltip: tooltip,
+      iconSize: 18,
+      visualDensity: VisualDensity.compact,
+      icon: Icon(icon),
+      onPressed: onPressed,
+    ),
+  );
+}
+
+/// Match case (`Aa`) · whole words (`W`) · regex (`.*`) toggles of a [TextQuery] (find bar, Find in Files); keys
+/// `<keyPrefix>.case` / `.words` / `.regex`.
+final class SearchOptionToggles extends StatelessWidget {
+  final TextQuery query;
+  final ValueChanged<TextQuery> onChanged;
+  final String keyPrefix;
+
+  const SearchOptionToggles({required this.query, required this.onChanged, required this.keyPrefix, super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    Widget toggle(String key, String label, String tooltip, bool value, TextQuery Function(bool) update) => PopupOwner(
+      child: AppTooltip(
+        message: tooltip,
+        child: Semantics(
+          toggled: value,
+          child: TextButton(
+            key: Key('$keyPrefix.$key'),
+            style: TextButton.styleFrom(
+              minimumSize: const Size(32, 30),
+              padding: const EdgeInsets.symmetric(horizontal: Spacing.xs),
+              visualDensity: VisualDensity.compact,
+              backgroundColor: value
+                  ? Theme.of(context).colorScheme.primary.withValues(alpha: Styling.selectedTabAlpha)
+                  : null,
+              foregroundColor: Theme.of(context).colorScheme.onSurface,
+              textStyle: Theme.of(context).extension<CodeTheme>()!.textStyle.copyWith(fontWeight: FontWeight.w600),
+            ),
+            onPressed: () => onChanged(update(!value)),
+            child: Text(label),
+          ),
+        ),
+      ),
+    );
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        toggle('case', 'Aa', l10n.searchMatchCase, query.matchCase, (v) => query.copyWith(matchCase: v)),
+        toggle('words', 'W', l10n.searchWholeWords, query.wholeWords, (v) => query.copyWith(wholeWords: v)),
+        toggle('regex', '.*', l10n.searchRegex, query.regex, (v) => query.copyWith(regex: v)),
+      ],
     );
   }
 }

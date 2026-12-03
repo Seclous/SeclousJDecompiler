@@ -361,6 +361,16 @@ final class _SourceCodeState extends State<_SourceCode> {
       _at = reveal.range;
       if (reveal.range case final at?) _codeReveal = CodeReveal(at.start, at.end);
     }
+    if (reveal.declaration case final member? when !identical(reveal, _usesFor) && widget.revealReady) {
+      _usesFor = reveal;
+      for (final l in _source.members) {
+        if (l.declaration && l.targets.any((t) => t.name == member.name && t.descriptor == member.descriptor)) {
+          _codeReveal = CodeReveal(l.start, l.end);
+          break;
+        }
+      }
+      return;
+    }
     final target = reveal.target;
     if (target == null || identical(reveal, _usesFor) || !widget.revealReady) return;
     _usesFor = reveal;
@@ -475,6 +485,7 @@ final class _SourceCodeState extends State<_SourceCode> {
       scrollKey: const Key('source.scroll'),
       horizontalKey: const Key('source.hscroll'),
       reveal: _codeReveal,
+      find: widget.reveal?.find,
     );
     final target = widget.reveal?.target;
     final uses = _uses;
@@ -590,9 +601,22 @@ final class SourceReveal {
   final XrefTarget? target;
   final CodeRange? range;
 
-  SourceReveal(XrefTarget this.target, {this.range});
+  /// The declaration of this member of the shown class (a search hit, F7.1).
+  final ({String name, String descriptor})? declaration;
 
-  SourceReveal.at(CodeRange this.range, {this.target});
+  /// Opens the find bar / goes to a line (a search hit, F7).
+  final CodeFind? find;
+
+  SourceReveal(XrefTarget this.target, {this.range}) : declaration = null, find = null;
+
+  SourceReveal.at(CodeRange this.range, {this.target}) : declaration = null, find = null;
+
+  SourceReveal.declaration(({String name, String descriptor}) this.declaration)
+    : target = null,
+      range = null,
+      find = null;
+
+  SourceReveal.find(CodeFind this.find) : target = null, range = null, declaration = null;
 }
 
 /// Error of the source view. Missing or too old Java gets the Java-home prompt (F4.1): pick a folder

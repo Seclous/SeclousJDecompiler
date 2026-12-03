@@ -2114,6 +2114,276 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show {count} more'**
   String unresolvedMore(int count);
+
+  /// Closes a dialog or panel.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get commonClose;
+
+  /// Search Everywhere tab: every kind of hit.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get searchTabAll;
+
+  /// Search Everywhere tab and section: classes.
+  ///
+  /// In en, this message translates to:
+  /// **'Classes'**
+  String get searchTabClasses;
+
+  /// Search Everywhere tab and section: fields and methods.
+  ///
+  /// In en, this message translates to:
+  /// **'Members'**
+  String get searchTabMembers;
+
+  /// Search Everywhere tab and section: files (Go to File).
+  ///
+  /// In en, this message translates to:
+  /// **'Files'**
+  String get searchTabFiles;
+
+  /// Search Everywhere tab and section: archives.
+  ///
+  /// In en, this message translates to:
+  /// **'Archives'**
+  String get searchTabArchives;
+
+  /// Hint of the Search Everywhere field.
+  ///
+  /// In en, this message translates to:
+  /// **'Type a class, member, file or archive name (* wildcard, StrUt = StringUtils, Foo:42)'**
+  String get searchEverywhereHint;
+
+  /// Hint of the Search Everywhere field on the Files tab (Go to File).
+  ///
+  /// In en, this message translates to:
+  /// **'Type a file name or path (* wildcard, config/*.xml, Foo.java:42)'**
+  String get searchGoToFileHint;
+
+  /// Search Everywhere without a query.
+  ///
+  /// In en, this message translates to:
+  /// **'Start typing to search the whole workspace.'**
+  String get searchEverywhereEmpty;
+
+  /// Keyboard help at the bottom of Search Everywhere.
+  ///
+  /// In en, this message translates to:
+  /// **'↑↓ select · Enter open · Tab next tab · Esc close · Ctrl+Shift+F find in files'**
+  String get searchEverywhereFooter;
+
+  /// A search found nothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing found.'**
+  String get searchNothingFound;
+
+  /// Search Everywhere while nothing is indexed.
+  ///
+  /// In en, this message translates to:
+  /// **'Classes, members and files are searchable once the workspace is indexed (Overview → Index). Archives can be found already.'**
+  String get searchNeedsIndex;
+
+  /// The regex option is on and the query is not a valid regular expression.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid regular expression'**
+  String get searchInvalidRegex;
+
+  /// Tooltip of the match-case toggle (Aa).
+  ///
+  /// In en, this message translates to:
+  /// **'Match case'**
+  String get searchMatchCase;
+
+  /// Tooltip of the whole-words toggle (W).
+  ///
+  /// In en, this message translates to:
+  /// **'Whole words'**
+  String get searchWholeWords;
+
+  /// Tooltip of the regex toggle (.*).
+  ///
+  /// In en, this message translates to:
+  /// **'Regular expression (otherwise * matches anything)'**
+  String get searchRegex;
+
+  /// Hint of the find bar of a code / text view.
+  ///
+  /// In en, this message translates to:
+  /// **'Find in this file'**
+  String get findHint;
+
+  /// Find bar: the query matches nothing.
+  ///
+  /// In en, this message translates to:
+  /// **'No matches'**
+  String get findNoMatches;
+
+  /// Find bar: which match is current.
+  ///
+  /// In en, this message translates to:
+  /// **'{index} / {count}'**
+  String findPosition(int index, int count);
+
+  /// Find bar: previous match.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous match (Shift+F3)'**
+  String get findPrevious;
+
+  /// Find bar: next match.
+  ///
+  /// In en, this message translates to:
+  /// **'Next match (F3)'**
+  String get findNext;
+
+  /// Find bar: close.
+  ///
+  /// In en, this message translates to:
+  /// **'Close (Esc)'**
+  String get findClose;
+
+  /// Title of the Find in Files dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Find in Files'**
+  String get findInFilesTitle;
+
+  /// Hint of the Find in Files query field.
+  ///
+  /// In en, this message translates to:
+  /// **'Text to find (* wildcard)'**
+  String get findInFilesHint;
+
+  /// Find in Files scope: the whole workspace.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get findInFilesScopeAll;
+
+  /// Find in Files scope: one archive.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive'**
+  String get findInFilesScopeArchive;
+
+  /// Find in Files scope: the open file.
+  ///
+  /// In en, this message translates to:
+  /// **'File'**
+  String get findInFilesScopeFile;
+
+  /// Tooltip of the disabled File scope.
+  ///
+  /// In en, this message translates to:
+  /// **'Open a class or file first'**
+  String get findInFilesScopeFileUnavailable;
+
+  /// Find in Files: also search the archives nested in the chosen one.
+  ///
+  /// In en, this message translates to:
+  /// **'Include nested archives'**
+  String get findInFilesIncludeNested;
+
+  /// Label of the file mask field.
+  ///
+  /// In en, this message translates to:
+  /// **'File mask'**
+  String get findInFilesMask;
+
+  /// Tooltip of the recent file masks menu.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent masks'**
+  String get findInFilesRecentMasks;
+
+  /// Find in Files before the first search.
+  ///
+  /// In en, this message translates to:
+  /// **'Type the text to find. Text files, decompiled sources and the constants of classes not decompiled yet are searched.'**
+  String get findInFilesStart;
+
+  /// Find in Files while a search runs and nothing was found yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Searching…'**
+  String get findInFilesSearching;
+
+  /// A class file searched by its string constants and member names (not decompiled).
+  ///
+  /// In en, this message translates to:
+  /// **'constants only'**
+  String get findInFilesConstantsOnly;
+
+  /// Matches in one file.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 match} other{{count} matches}}'**
+  String findInFilesMatchCount(int count);
+
+  /// Find in Files result summary.
+  ///
+  /// In en, this message translates to:
+  /// **'{matches, plural, =1{1 match} other{{matches} matches}} in {files, plural, =1{1 file} other{{files} files}}'**
+  String findInFilesSummary(int matches, int files);
+
+  /// Find in Files progress.
+  ///
+  /// In en, this message translates to:
+  /// **'Searching… {searched} / {total} files'**
+  String findInFilesProgress(int searched, int total);
+
+  /// Find in Files note for the File scope without an index.
+  ///
+  /// In en, this message translates to:
+  /// **'The archive is not indexed: the file was read directly'**
+  String get findInFilesReadDirectly;
+
+  /// Find in Files note: archives of the scope that aren't searched.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 archive is} other{{count} archives are}} not indexed yet (Overview → Index)'**
+  String findInFilesNotIndexed(int count);
+
+  /// Find in Files note: classes without a decompiled source.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 class file not decompiled was} other{{count} class files not decompiled were}} searched by constants and member names'**
+  String findInFilesConstantsNote(int count);
+
+  /// Find in Files note: the match limit was reached.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped after {count} matches'**
+  String findInFilesTruncated(String count);
+
+  /// Find in Files note: the search was cancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get findInFilesCancelled;
+
+  /// Keyboard help in the Find in Files status bar.
+  ///
+  /// In en, this message translates to:
+  /// **'↑↓ / F4 select · Enter open'**
+  String get findInFilesKeys;
+
+  /// Archive detail button: Find in Files scoped to this archive.
+  ///
+  /// In en, this message translates to:
+  /// **'Find in archive'**
+  String get archiveFindInArchive;
+
+  /// Tooltip of the Find in archive button.
+  ///
+  /// In en, this message translates to:
+  /// **'Search the text of this archive\'s files (Ctrl+Shift+F)'**
+  String get archiveFindInArchiveTooltip;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

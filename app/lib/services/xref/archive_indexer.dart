@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:seclous_jdecompiler/services/classfile/class_file_parser.dart';
 import 'package:seclous_jdecompiler/services/extraction/long_path.dart';
 import 'package:seclous_jdecompiler/services/inspection/archive_opener.dart';
+import 'package:seclous_jdecompiler/services/search/search_data_builder.dart';
 import 'package:seclous_jdecompiler/services/workspace/finding_kind_in.dart';
 import 'package:seclous_jdecompiler/services/xref/platform_packages.dart';
 import 'package:seclous_jdecompiler/services/xref/xref_in.dart';
@@ -156,6 +157,7 @@ final class ArchiveIndexer {
     final classes = <List<Object>>[];
     final refs = <List<int>>[];
     final findings = <IndexFindingIn>[];
+    final search = SearchDataBuilder(reader.entries.where((e) => !e.isDirectory).map((e) => e.name));
 
     int intern(String name) => nameIndexes.putIfAbsent(name, () {
       names.add([name, if (isPlatformClass(name)) 1 else 0]);
@@ -163,7 +165,19 @@ final class ArchiveIndexer {
     });
 
     for (final entry in reader.entries) {
-      if (!isIndexedClassEntry(entry.name) || entry.isDirectory) continue;
+      if (entry.isDirectory) continue;
+      search.addFile(entry.name);
+      if (!isIndexedClassEntry(entry.name)) {
+        if (entry.isEncrypted || !entry.isSupportedMethod || !SearchDataBuilder.mayBeText(entry.name)) continue;
+        if (entry.uncompressedSize > SearchDataBuilder.maxTextBytes) continue;
+        await _checkpoint();
+        try {
+          search.addText(entry.name, reader.readAll(entry));
+        } on ZipFormatException {
+          // Damaged entry: the scan reported it.
+        }
+        continue;
+      }
       if (entry.isEncrypted || !entry.isSupportedMethod || entry.uncompressedSize > maxClassBytes) continue;
       await _checkpoint();
 
@@ -183,6 +197,7 @@ final class ArchiveIndexer {
         continue;
       }
       if (parsed.accessFlags & _accModule != 0) continue;
+      search.addClass(entry.name, parsed);
 
       final classIndex = classes.length;
       classes.add([entry.name, intern(parsed.thisClass), parsed.accessFlags, parsed.major]);
@@ -211,6 +226,8 @@ final class ArchiveIndexer {
       namesJson: jsonEncode(names),
       classesJson: jsonEncode(classes),
       refsJson: jsonEncode(refs),
+      searchNamesJson: jsonEncode(search.names),
+      searchDocsJson: jsonEncode(search.docs),
       findings: findings,
     );
   }

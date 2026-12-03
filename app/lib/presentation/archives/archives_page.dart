@@ -23,11 +23,15 @@ final class ArchivesPage extends ConsumerWidget {
   /// Reports a new state of the top view: a navigation of its own when `navigation` is set.
   final void Function(ArchivesViewLocation location, {required bool navigation})? onLocationChanged;
 
+  /// Opens Find in Files scoped to an archive (archive detail).
+  final void Function(String sha256, String path)? onFindInArchive;
+
   const ArchivesPage({
     required this.stack,
     required this.onStackChanged,
     this.location,
     this.onLocationChanged,
+    this.onFindInArchive,
     super.key,
   });
 
@@ -77,6 +81,7 @@ final class ArchivesPage extends ConsumerWidget {
         onOpenPrefix: openPrefix,
         onOpenArchive: openArchive,
         onOpen: push,
+        onFindInArchive: onFindInArchive == null ? null : () => onFindInArchive!(route.sha256, route.path),
         location: switch (location) {
           final ArchiveDetailLocation l => l,
           _ => null,

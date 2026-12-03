@@ -59,7 +59,8 @@
 
 - Clickable elements show `SystemMouseCursors.click`; every icon-only button has a tooltip.
 - Full keyboard navigation (Tab/arrow keys); visible focus indicators.
-- Shortcuts follow platform conventions (`Ctrl+F` search, `Ctrl+W` close tab, `Ctrl+,` settings).
+- Shortcuts follow platform conventions (`Ctrl+F` search / find in the open file, `Ctrl+W` close tab, `Ctrl+,` settings);
+  search follows JetBrains IDEs (`Shift Shift` Search Everywhere, `Ctrl+Shift+N` Go to File, `Ctrl+Shift+F` Find in Files).
   Each shortcut is listed in the UI (tooltip or menu).
 - Right-click context menus for tree/list items (copy path, copy hash, open in file manager, …).
 - Destructive actions (delete a workspace) need confirmation; nothing ever touches input files.
@@ -74,7 +75,7 @@
 
 - **Dashboard first** (reference: `mockups/3-dashboard.html`).
 - **Top bar:** workspace switcher and top-level tabs *Overview · Archives · Classes · Findings* on the
-  left; global search (`Ctrl+F`) and settings on the right. On narrow windows the tabs collapse into a three-dots menu
+  left; global search (`Ctrl+F`, opens *Search Everywhere*) and settings on the right. On narrow windows the tabs collapse into a three-dots menu
   next to the selected tab.
 - **Overview (home):** page header with actions (*Add inputs*, *Export inventory*, *Decompile all*); stat cards
   (archives/unique, classes/decompiled, max nesting, findings, Java status); extraction, decompilation and index cards
@@ -95,10 +96,16 @@
     members (a member opens its *Usages*; one used exactly once opens that use directly). *Usages*: used by (class or picked member) and uses (archive · JDK · unresolved);
     rows open the class, in another archive on top of the drill-down stack; for a member they show how often the class uses it and expand
     into the individual uses (line + text), each opening the class at that use. While a use is open, *Source* shows a step bar (previous / next).
-  - **Classes:** workspace-wide search with scopes class names · members · source text · strings/constants,
-    filters (Java, access, archive) and a preview pane; keyboard: ↑↓ select, Enter open, Ctrl+Enter new tab.
+  - **Classes:** workspace-wide class browser with filters (Java, access, archive). Searching lives in the search
+    popups (below), not in this tab.
   - **Dependencies** (no top-level tab, by user decision): shown per archive in the archive detail's *Dependencies*
     sub-tab (depends on / used by with reference counts, unresolved references). Without an index it and the class
     view's *Usages* sub-tab offer *Build index*.
+  - **Search Everywhere / Go to File** (popup like JetBrains IDEs): query field, tabs All · Classes · Members · Files ·
+    Archives, live results (name + muted archive and path), ↑↓ select, Enter open, Ctrl+Enter new tab, Esc close.
+  - **Find in Files** (dialog): query with match case · whole words · regex toggles, scope (*All* · *Archive* +
+    "include nested" · *File*), file mask with recent masks; results grouped by archive → file with match counts,
+    preview pane with the highlighted line in context; Enter opens the file at the line (amber flash), F4 / Shift+F4
+    step through the matches; a note when classes were searched by constants only or nothing is indexed yet.
   - **Findings:** counts per type, filter by type/severity/path, detail panel with localized message, impact,
     expandable technical details and actions (open archive, copy path, show in file manager, retry decompile).

@@ -27,6 +27,9 @@ final class DashboardTopBar extends StatelessWidget {
 
   final FocusNode searchFocusNode;
   final bool searchEnabled;
+
+  /// Opens Search Everywhere (a click on the search field).
+  final VoidCallback? onSearch;
   final VoidCallback onSettingsPressed;
 
   /// Navigation history (Alt+← / Alt+→, mouse buttons 4 / 5); `null` disables the button.
@@ -42,6 +45,7 @@ final class DashboardTopBar extends StatelessWidget {
     required this.searchFocusNode,
     required this.searchEnabled,
     required this.onSettingsPressed,
+    this.onSearch,
     this.onBack,
     this.onForward,
     super.key,
@@ -132,6 +136,7 @@ final class DashboardTopBar extends StatelessWidget {
                           child: _SearchField(
                             focusNode: searchFocusNode,
                             enabled: searchEnabled,
+                            onOpen: onSearch,
                             unavailableReason: searchUnavailableReason,
                           ),
                         ),
@@ -255,8 +260,9 @@ final class _SearchField extends StatelessWidget {
   final FocusNode focusNode;
   final bool enabled;
   final String unavailableReason;
+  final VoidCallback? onOpen;
 
-  const _SearchField({required this.focusNode, required this.enabled, required this.unavailableReason});
+  const _SearchField({required this.focusNode, required this.enabled, required this.unavailableReason, this.onOpen});
 
   @override
   Widget build(BuildContext context) {
@@ -275,6 +281,10 @@ final class _SearchField extends StatelessWidget {
         focusNode: focusNode,
         enabled: enabled,
         style: theme.textTheme.bodyMedium,
+        // Opens Search Everywhere: typing happens in the popup.
+        readOnly: true,
+        onTap: onOpen,
+        mouseCursor: SystemMouseCursors.click,
         decoration: InputDecoration(
           isDense: true,
           filled: true,
