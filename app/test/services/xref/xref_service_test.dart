@@ -9,6 +9,7 @@ import 'package:seclous_jdecompiler/services/scan/scan_service.dart';
 import 'package:seclous_jdecompiler/services/workspace/workspace_store_service.dart';
 import 'package:seclous_jdecompiler/services/xref/xref_isolate_runner.dart';
 import 'package:seclous_jdecompiler/services/xref/xref_service.dart';
+import 'package:sqlite3/sqlite3.dart' as sqlite;
 
 import 'xref_fixtures.dart';
 
@@ -184,6 +185,23 @@ void main() {
     expect(await run, isFalse);
     final summary = await service.loadSummary();
     expect(summary.indexedArchiveCount, inInclusiveRange(1, 4));
+  });
+
+  test('a v6 index (without self references) is dropped on open and rebuilt by the next run', () async {
+    expect(await index(), isTrue);
+    final before = (await service.loadSummary()).refCount;
+    final dir = store.currentPath!;
+    await store.close();
+    sqlite.sqlite3.open(p.join(dir, WorkspaceStoreService.databaseFileName))
+      ..execute('PRAGMA user_version = 6')
+      ..close();
+
+    await store.open(dir);
+    final dropped = await service.loadSummary();
+    expect((dropped.indexedArchiveCount, dropped.refCount, dropped.dependencyCount), (0, 0, 0));
+    expect(await service.isIndexed(sha(fixtures.coreJar)), isFalse);
+    expect(await index(), isTrue);
+    expect((await service.loadSummary()).refCount, before);
   });
 
   test('fails without an open workspace', () async {

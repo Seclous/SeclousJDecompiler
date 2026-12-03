@@ -112,4 +112,44 @@ public class Invoice {
     expect(find(const XrefTarget.ofClass(r'com/acme/app/Outer$Rate')), '8:Rate');
     expect(find(const XrefTarget.ofClass('com/acme/Unknown')), isNull);
   });
+
+  test("a class's use of its own member is never its declaration", () {
+    const own = '''
+class Invoice {
+    private int helper(int x) { return x; }
+    private int count;
+
+    void run() {
+        count = helper(count);
+    }
+}
+''';
+    final ownTokens = JavaTokenizer.tokenize(own);
+    final declared = [member('Invoice', 'helper', '(I)I'), member('Invoice', 'count', 'I', method: false)];
+    String? findOwn(XrefTarget target, {required bool withLinks}) {
+      final range = UsageLocator.find(
+        own,
+        ownTokens,
+        target,
+        memberLinks: withLinks
+            ? MemberLinks.resolve(own, ownTokens, declared: declared, referenced: declared)
+            : MemberLinks.resolve(
+                own,
+                ownTokens,
+                declared: declared,
+                referenced: const [],
+              ).where((l) => l.declaration).toList(),
+        typeLinks: const [],
+      );
+      if (range == null) return null;
+      return '${'\n'.allMatches(own.substring(0, range.start)).length + 1}:${own.substring(range.start, range.end)}';
+    }
+
+    const helper = XrefTarget.ofMember('Invoice', kind: XrefMemberKind.method, name: 'helper', descriptor: '(I)I');
+    const count = XrefTarget.ofMember('Invoice', kind: XrefMemberKind.field, name: 'count', descriptor: 'I');
+    expect(findOwn(helper, withLinks: true), '6:helper');
+    // Unlinked uses (the plain-name fallback) skip the declarations too.
+    expect(findOwn(helper, withLinks: false), '6:helper');
+    expect(findOwn(count, withLinks: false), '6:count');
+  });
 }

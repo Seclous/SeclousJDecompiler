@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:seclous_jdecompiler/config/routes.dart';
 import 'package:seclous_jdecompiler/core/common/errors/app_exception.dart';
+import 'package:seclous_jdecompiler/core/decompilation/domain/decompiled_source_entity.dart';
 import 'package:seclous_jdecompiler/core/extraction/data/extraction_repo_impl.dart';
 import 'package:seclous_jdecompiler/core/extraction/domain/extraction_summary_entity.dart';
 import 'package:seclous_jdecompiler/core/inspection/data/inspection_repo_impl.dart';
@@ -948,6 +949,74 @@ void main() {
       await tapAndSettle(tester, find.byKey(const Key('archives.back')));
       expect(enabled(tester, 'dashboard.forward'), isFalse);
       expect(find.byKey(const Key('archive.classes.list')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('source: a jump to a declaration is a navigation; back returns to the use', (tester) async {
+      scanRepo.summary = ScanSummaryEntity(
+        lastScanAt: FakeScanRepo.scannedAt,
+        archiveCount: 4,
+        uniqueArchiveCount: 3,
+        classCount: 4,
+        largestArchives: const [
+          ArchiveSummaryEntity(
+            sha256: FakeInspectionRepo.coreSha,
+            kind: 'jar',
+            size: 3000,
+            classCount: 3,
+            path: FakeInspectionRepo.corePath,
+            locationCount: 2,
+          ),
+        ],
+      );
+      decompilationRepo.source = DecompiledSourceEntity(
+        entryName: 'com/acme/billing/InvoiceService.class',
+        engine: DecompilerEngine.vineflower,
+        source: [
+          'package com.acme.billing;',
+          'public class InvoiceService {',
+          '   private Invoice finalize(long id) {',
+          '      return null;',
+          '   }',
+          for (var i = 0; i < 300; i++) '   // filler $i',
+          '   void run() {',
+          '      this.finalize(1L);',
+          '   }',
+          '}',
+        ].join('\n'),
+        decompiledAt: DateTime.utc(2026, 12, 3),
+      );
+      await pumpDashboard(tester);
+      await openAcme(tester);
+      await tapAndSettle(tester, find.byKey(const Key('largestArchives.${FakeInspectionRepo.coreSha}')));
+      await tapAndSettle(tester, find.byKey(const Key('archive.tab.classes')));
+      await tapAndSettle(tester, find.byKey(const Key('archive.classes.p::com.acme.billing')));
+      await tapAndSettle(tester, find.byKey(const Key('archive.classes.e:3')));
+      await tapAndSettle(tester, find.byKey(const Key('classView.sub.source')));
+
+      ScrollController controller() =>
+          tester.widget<SingleChildScrollView>(find.byKey(const Key('source.scroll'))).controller!;
+      controller().jumpTo(controller().position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      final bottom = controller().offset;
+      expect(bottom, greaterThan(1000));
+
+      final call = (tester.widget<Text>(find.byKey(const Key('source.text'))).textSpan! as TextSpan).children!
+          .cast<TextSpan>()
+          .where((s) => s.text == 'finalize' && s.recognizer != null)
+          .last;
+      (call.recognizer! as TapGestureRecognizer).onTapUp!(TapUpDetails(kind: PointerDeviceKind.mouse));
+      await tester.pumpAndSettle();
+      expect(controller().offset, lessThan(100));
+      expect(enabled(tester, 'dashboard.back'), isTrue);
+
+      // Back: the use again (scrolled to and flashed); forward: the declaration.
+      controller().jumpTo(500); // wherever the user scrolled meanwhile
+      await mouseButton(tester, kBackMouseButton);
+      expect(controller().offset, greaterThan(bottom - 400));
+      expect(find.byKey(const Key('source.text')), findsOneWidget);
+      await mouseButton(tester, kForwardMouseButton);
+      expect(controller().offset, lessThan(100));
       expect(tester.takeException(), isNull);
     });
 

@@ -83,7 +83,8 @@ abstract final class ClassFileParser {
   /// field/method descriptors (declared members, member references, method types, invokedynamic), the
   /// owners and members of `Fieldref` / `Methodref` / `InterfaceMethodref` entries and the types of
   /// annotations (class, field, method and parameter level, including nested annotations, enum and
-  /// class values). References to the class itself are left out; array types count as their element type.
+  /// class values). The class itself is left out of [ClassReferencesIn.types], but references to its own
+  /// members are kept (uses of a private method inside its class, F6.2); array types count as their element type.
   ///
   /// Throws [ClassFileFormatException] if [bytes] are not a well-formed class file. Malformed annotation
   /// attributes are skipped.
@@ -162,7 +163,6 @@ abstract final class ClassFileParser {
       readAttributes();
 
       types.remove(thisClass);
-      members.removeWhere((m) => m.owner == thisClass);
       return ClassReferencesIn(major: major, accessFlags: access, thisClass: thisClass, types: types, members: members);
     } on RangeError {
       throw const ClassFileFormatException('Truncated class file');

@@ -299,7 +299,8 @@ final class WorkspaceDatabase extends _$WorkspaceDatabase {
   /// 4: inspection (archive GAV, multi-release and signed flags; filled by the next scan).
   /// 5: decompilation cache (decompiled classes + archives).
   /// 6: cross-reference index (indexed archives, names, classes, references, archive dependencies, unresolved).
-  static const currentSchemaVersion = 6;
+  /// 7: the index keeps references to a class's own members (no table change; a v6 index is dropped and rebuilt).
+  static const currentSchemaVersion = 7;
 
   /// Identifies the file as a workspace of this app (`PRAGMA application_id`, ASCII "SJDC").
   static const applicationId = 0x534A4443;
@@ -346,6 +347,20 @@ final class WorkspaceDatabase extends _$WorkspaceDatabase {
         await m.createTable(xrefRefs);
         await m.createTable(xrefArchiveDeps);
         await m.createTable(xrefUnresolved);
+      }
+      if (from >= 6 && from < 7) {
+        // A v6 index lacks references to a class's own members: drop it, the next *Index* run rebuilds it.
+        for (final table in const [
+          'xref_refs',
+          'xref_classes',
+          'xref_names',
+          'xref_archive_deps',
+          'xref_unresolved',
+          'indexed_archives',
+        ]) {
+          await customStatement('DELETE FROM $table');
+        }
+        await customStatement("DELETE FROM findings WHERE source = 'index'");
       }
       // Tables created by a migration step don't get their indexes from `createTable`; create every missing one
       // (also the v2/v3 ones that earlier migrations left out).

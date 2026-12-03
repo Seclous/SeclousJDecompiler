@@ -19,7 +19,7 @@ void main() {
         TestRef(TestRefKind.method, 'com/acme/Repo', 'load', '(Lcom/acme/Key;)Lcom/acme/Entity;'),
         TestRef(TestRefKind.field, 'com/acme/Config', 'NAME', 'Ljava/lang/String;'),
         TestRef(TestRefKind.interfaceMethod, 'java/util/List', 'size', '()I'),
-        // References to the class itself and to array "members" are left out.
+        // References to the class's own members are kept; array "members" are left out.
         TestRef(TestRefKind.method, 'com/acme/Service', 'helper', '()V'),
         TestRef(TestRefKind.method, '[I', 'clone', '()Ljava/lang/Object;'),
       ],
@@ -73,15 +73,21 @@ void main() {
         descriptor: 'Ljava/lang/String;',
       ),
       const MemberRefIn(kind: MemberRefKindIn.method, owner: 'java/util/List', name: 'size', descriptor: '()I'),
+      const MemberRefIn(kind: MemberRefKindIn.method, owner: 'com/acme/Service', name: 'helper', descriptor: '()V'),
+      // Every built class file references its own run() (a method handle in the pool).
+      const MemberRefIn(kind: MemberRefKindIn.method, owner: 'com/acme/Service', name: 'run', descriptor: '()V'),
     });
-    expect(refs.members.first.toString(), 'com/acme/Repo.load(Lcom/acme/Key;)Lcom/acme/Entity;');
+    expect(
+      refs.members.firstWhere((m) => m.owner == 'com/acme/Repo').toString(),
+      'com/acme/Repo.load(Lcom/acme/Key;)Lcom/acme/Entity;',
+    );
   });
 
   test('array class constants count as their element type', () {
     final bytes = buildClassFile(refs: const [TestRef(TestRefKind.method, '[Lcom/acme/Item;', 'clone', '()V')]);
     final refs = ClassFileParser.parseReferences(bytes);
     expect(refs.types, contains('com/acme/Item'));
-    expect(refs.members, isEmpty);
+    expect(refs.members.where((m) => m.owner.startsWith('[')), isEmpty); // only the builder's own run()
   });
 
   test('malformed annotations are skipped, the rest is kept', () {

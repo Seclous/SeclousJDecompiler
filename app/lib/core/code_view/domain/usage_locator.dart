@@ -45,12 +45,19 @@ abstract final class UsageLocator {
         m.kind == target.memberKind &&
         m.name == memberName &&
         m.descriptor == target.memberDescriptor;
-    final named = tokens.identifiers.where((id) => text.substring(id.start, id.end) == memberName);
+    // Declarations are not uses (the class may use its own member, F6.2).
+    final declarations = {
+      for (final l in memberLinks)
+        if (l.declaration) l.start,
+    };
+    final named = tokens.identifiers.where(
+      (id) => text.substring(id.start, id.end) == memberName && !declarations.contains(id.start),
+    );
     final calls = named.where((id) => _next(text, id.end) == '(' || _previous(text, id.start) == ':');
     final fields = named.where((id) => _next(text, id.end) != '(');
     return first([
           for (final l in memberLinks)
-            if (l.targets.any(matches)) (start: l.start, end: l.end),
+            if (!l.declaration && l.targets.any(matches)) (start: l.start, end: l.end),
         ]) ??
         (isMethod
             ? first(calls)
