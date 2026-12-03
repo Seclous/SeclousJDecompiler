@@ -16,6 +16,7 @@ import 'package:seclous_jdecompiler/presentation/common/errors/app_error_view.da
 import 'package:seclous_jdecompiler/presentation/common/format/formatters.dart';
 import 'package:seclous_jdecompiler/presentation/common/l10n/l10n_extension.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/hex_view.dart';
+import 'package:seclous_jdecompiler/presentation/common/widgets/popup_owner.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/resizable_pane.dart';
 
 enum _ClassTab { outline, source, hex }
@@ -291,25 +292,33 @@ final class _OpenTabs extends StatelessWidget {
                 ),
               ),
               if (visible != null)
-                MenuAnchor(
-                  menuChildren: [
-                    for (final entry in open)
-                      MenuItemButton(
-                        key: Key('classView.tabMenu.${entry.index}'),
-                        trailingIcon: entry == active ? const Icon(Icons.check, size: 18) : null,
-                        onPressed: () => onSelect(entry),
-                        child: Tooltip(message: entry.name, child: Text(entry.simpleClassName)),
+                PopupOwner(
+                  child: MenuAnchor(
+                    menuChildren: [
+                      for (final entry in open)
+                        // Tooltip around the item: inside it, the item would merge the popup owner away (TD-1).
+                        AppTooltip(
+                          message: entry.name,
+                          child: MenuItemButton(
+                            key: Key('classView.tabMenu.${entry.index}'),
+                            trailingIcon: entry == active ? const Icon(Icons.check, size: 18) : null,
+                            onPressed: () => onSelect(entry),
+                            child: Text(entry.simpleClassName),
+                          ),
+                        ),
+                      const Divider(height: 1),
+                      ..._closeActions(context, active, 'classView.tabMenu'),
+                    ],
+                    builder: (context, controller, child) => PopupOwner(
+                      child: IconButton(
+                        key: const Key('classView.tabsMenu'),
+                        tooltip: l10n.classViewTabsMenuTooltip(open.length),
+                        iconSize: 20,
+                        visualDensity: VisualDensity.compact,
+                        icon: const Icon(Icons.more_horiz),
+                        onPressed: () => controller.isOpen ? controller.close() : controller.open(),
                       ),
-                    const Divider(height: 1),
-                    ..._closeActions(context, active, 'classView.tabMenu'),
-                  ],
-                  builder: (context, controller, child) => IconButton(
-                    key: const Key('classView.tabsMenu'),
-                    tooltip: l10n.classViewTabsMenuTooltip(open.length),
-                    iconSize: 20,
-                    visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.more_horiz),
-                    onPressed: () => controller.isOpen ? controller.close() : controller.open(),
+                    ),
                   ),
                 ),
             ],
@@ -355,14 +364,16 @@ final class _OpenTabs extends StatelessWidget {
                 style: theme.textTheme.bodyMedium?.copyWith(fontWeight: selected ? FontWeight.w600 : FontWeight.normal),
               ),
               const SizedBox(width: Spacing.xs),
-              IconButton(
-                key: Key('classView.close.${entry.index}'),
-                tooltip: context.l10n.classViewCloseTab,
-                iconSize: 14,
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints.tightFor(width: _closeSize, height: _closeSize),
-                icon: const Icon(Icons.close),
-                onPressed: () => onClose(entry),
+              PopupOwner(
+                child: IconButton(
+                  key: Key('classView.close.${entry.index}'),
+                  tooltip: context.l10n.classViewCloseTab,
+                  iconSize: 14,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(width: _closeSize, height: _closeSize),
+                  icon: const Icon(Icons.close),
+                  onPressed: () => onClose(entry),
+                ),
               ),
             ],
           ),
@@ -387,12 +398,14 @@ final class _ContextMenuState extends State<_ContextMenu> {
   final _controller = MenuController();
 
   @override
-  Widget build(BuildContext context) => MenuAnchor(
-    controller: _controller,
-    menuChildren: widget.menuChildren,
-    child: GestureDetector(
-      onSecondaryTapDown: (details) => _controller.open(position: details.localPosition),
-      child: widget.child,
+  Widget build(BuildContext context) => PopupOwner(
+    child: MenuAnchor(
+      controller: _controller,
+      menuChildren: widget.menuChildren,
+      child: GestureDetector(
+        onSecondaryTapDown: (details) => _controller.open(position: details.localPosition),
+        child: widget.child,
+      ),
     ),
   );
 }
@@ -416,7 +429,7 @@ final class _SubTabs extends StatelessWidget {
         visualDensity: VisualDensity.compact,
         onSelected: value == null ? null : (_) => onSelect(value),
       );
-      return unavailable == null ? button : Tooltip(message: unavailable, child: button);
+      return unavailable == null ? button : AppTooltip(message: unavailable, child: button);
     }
 
     return Padding(
@@ -507,7 +520,7 @@ final class _ClassInfoPanel extends ConsumerWidget {
     final methods = info.methods.where((m) => !m.isSynthetic).toList();
     final fields = info.fields.where((f) => !f.isSynthetic).toList();
 
-    Widget member(MemberEntity m, {required bool isMethod}) => Tooltip(
+    Widget member(MemberEntity m, {required bool isMethod}) => AppTooltip(
       message: isMethod ? ClassOutline.method(m, info.simpleName) : ClassOutline.field(m),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 2),

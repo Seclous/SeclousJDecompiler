@@ -4,6 +4,7 @@ import 'package:seclous_jdecompiler/config/theme.dart';
 import 'package:seclous_jdecompiler/core/scan/domain/finding_entity.dart';
 import 'package:seclous_jdecompiler/presentation/common/errors/app_exception_message.dart';
 import 'package:seclous_jdecompiler/presentation/common/l10n/l10n_extension.dart';
+import 'package:seclous_jdecompiler/presentation/common/widgets/popup_owner.dart';
 
 /// A finding: severity (icon + label) and localized message; path and details in the tooltip, or
 /// below the message when [showPath] is set.
@@ -25,7 +26,7 @@ final class FindingRow extends StatelessWidget {
       color: theme.colorScheme.onSurfaceVariant,
     );
 
-    return Tooltip(
+    return AppTooltip(
       message: detail == null ? finding.path : '${finding.path}\n$detail',
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: Spacing.l, vertical: Spacing.s),

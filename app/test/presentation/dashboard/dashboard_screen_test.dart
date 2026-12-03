@@ -26,6 +26,7 @@ import '../../helpers/fake_inspection_repo.dart';
 import '../../helpers/fake_path_picker.dart';
 import '../../helpers/fake_scan_repo.dart';
 import '../../helpers/fake_workspace_repo.dart';
+import '../../helpers/overlay_semantics.dart';
 import '../../helpers/pump_app.dart';
 
 const _wsPath = '/analysis/acme-prod';
@@ -114,6 +115,7 @@ void main() {
         expect(find.text(de ? 'Übersicht' : 'Overview'), findsNWidgets(2)); // tab + page header
         expect(find.text(de ? 'Zuletzt verwendete Arbeitsbereiche' : 'Recent workspaces'), findsOneWidget);
         expect(isPageVisible(tester, DashboardTab.overview), isTrue);
+        await tester.expectOverlayPortalsOwnSemanticsNodes();
         expect(tester.takeException(), isNull);
       });
 
@@ -126,6 +128,7 @@ void main() {
         expect(find.text(_inputJar), findsOneWidget);
         expect(find.textContaining(de ? '2 Eingaben' : '2 inputs'), findsOneWidget);
         expect(find.text(de ? 'Eingaben hinzufügen' : 'Add inputs'), findsOneWidget);
+        await tester.expectOverlayPortalsOwnSemanticsNodes();
         expect(tester.takeException(), isNull);
       });
     }
@@ -134,6 +137,7 @@ void main() {
   testWidgets('a narrow window with an open workspace does not overflow', (tester) async {
     await pumpDashboard(tester, size: const Size(640, 480));
     await openAcme(tester);
+    await tester.expectOverlayPortalsOwnSemanticsNodes();
     expect(tester.takeException(), isNull);
   });
 
@@ -163,11 +167,13 @@ void main() {
       for (final tab in DashboardTab.values) {
         expect(find.byKey(Key('dashboard.tabMenu.${tab.name}')), findsOneWidget);
       }
+      await tester.expectOverlayPortalsOwnSemanticsNodes(); // menu open
       await tapAndSettle(tester, find.byKey(const Key('dashboard.tabMenu.findings')));
 
       expect(isPageVisible(tester, DashboardTab.findings), isTrue);
       expect(find.byKey(const Key('dashboard.tab.findings')), findsOneWidget);
       expect(find.byKey(const Key('dashboard.tab.overview')), findsNothing);
+      await tester.expectOverlayPortalsOwnSemanticsNodes();
       expect(tester.takeException(), isNull);
     });
   }
@@ -257,6 +263,7 @@ void main() {
     expect(find.byKey(const Key('workspaceMenu.new')), findsOneWidget);
     expect(find.byKey(const Key('workspaceMenu.open')), findsOneWidget);
     expect(find.byKey(const Key('workspaceMenu.recent./other')), findsOneWidget);
+    await tester.expectOverlayPortalsOwnSemanticsNodes(); // menu open
     // The open workspace is not offered as "recent".
     expect(find.byKey(const Key('workspaceMenu.recent.$_wsPath')), findsNothing);
 
@@ -376,6 +383,7 @@ void main() {
             findsOneWidget,
           );
           expect(find.text(_inputDir), findsOneWidget);
+          await tester.expectOverlayPortalsOwnSemanticsNodes();
           expect(tester.takeException(), isNull);
         });
       }
@@ -387,6 +395,7 @@ void main() {
       await openAcme(tester);
       await tester.drag(find.byKey(const Key('overview.scroll')), const Offset(0, -2000));
       await tester.pumpAndSettle();
+      await tester.expectOverlayPortalsOwnSemanticsNodes();
       expect(tester.takeException(), isNull);
     });
 
@@ -537,6 +546,7 @@ void main() {
           expect(find.text(FakeExtractionRepo.directory), findsOneWidget);
           expect(extractPressed(tester), isNull);
           expect(find.byTooltip(de ? 'Alle Archive sind entpackt.' : 'All archives are extracted.'), findsOneWidget);
+          await tester.expectOverlayPortalsOwnSemanticsNodes();
           expect(tester.takeException(), isNull);
         });
       }
@@ -616,6 +626,7 @@ void main() {
       await openAcme(tester);
       await tester.drag(find.byKey(const Key('overview.scroll')), const Offset(0, -2000));
       await tester.pumpAndSettle();
+      await tester.expectOverlayPortalsOwnSemanticsNodes();
       expect(tester.takeException(), isNull);
     });
   });
@@ -641,6 +652,7 @@ void main() {
             find.byTooltip(de ? 'Alle Archive sind dekompiliert.' : 'All archives are decompiled.'),
             findsOneWidget,
           );
+          await tester.expectOverlayPortalsOwnSemanticsNodes();
           expect(tester.takeException(), isNull);
         });
       }
@@ -718,6 +730,7 @@ void main() {
       await openAcme(tester);
       await tester.drag(find.byKey(const Key('overview.scroll')), const Offset(0, -3000));
       await tester.pumpAndSettle();
+      await tester.expectOverlayPortalsOwnSemanticsNodes();
       expect(tester.takeException(), isNull);
     });
   });

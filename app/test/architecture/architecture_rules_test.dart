@@ -70,4 +70,14 @@ void main() {
         .toList();
     expect(offenders, isEmpty);
   });
+
+  test('presentation uses AppTooltip, not Tooltip (OverlayPortal semantics workaround, arc42 TD-1)', () {
+    final pattern = RegExp(r'(?<![A-Za-z_])Tooltip\(');
+    final offenders = dartFiles('lib/presentation')
+        .where((f) => !rel(f).endsWith('common/widgets/popup_owner.dart'))
+        .where((f) => pattern.hasMatch(f.readAsStringSync()))
+        .map(rel)
+        .toList();
+    expect(offenders, isEmpty, reason: 'Use AppTooltip (popup_owner.dart) so each tooltip owns a semantics node.');
+  });
 }

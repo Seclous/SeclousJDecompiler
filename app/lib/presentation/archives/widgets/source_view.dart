@@ -14,6 +14,7 @@ import 'package:seclous_jdecompiler/presentation/common/errors/app_error_view.da
 import 'package:seclous_jdecompiler/presentation/common/l10n/l10n_extension.dart';
 import 'package:seclous_jdecompiler/presentation/common/pickers/path_picker.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/copy_button.dart';
+import 'package:seclous_jdecompiler/presentation/common/widgets/popup_owner.dart';
 
 /// *Source* sub-tab of the class view (F4.2): the decompiled source of the class (its top-level class for
 /// nested classes), decompiled on first open and cached. Plain monospace text until the code viewer (F5)
@@ -49,7 +50,7 @@ final class SourceView extends ConsumerWidget {
   }
 }
 
-final class _Result extends StatelessWidget {
+final class _Result extends StatefulWidget {
   final DecompiledSourceEntity source;
   final ArchiveEntryEntity entry;
   final VoidCallback onRetry;
@@ -57,7 +58,23 @@ final class _Result extends StatelessWidget {
   const _Result({required this.source, required this.entry, required this.onRetry});
 
   @override
+  State<_Result> createState() => _ResultState();
+}
+
+final class _ResultState extends State<_Result> {
+  /// Shared by the [Scrollbar] and the vertical scroll view: on desktop there is no implicit
+  /// `PrimaryScrollController`, so a controller-less `Scrollbar` throws on every mouse-wheel scroll.
+  final _vertical = ScrollController();
+
+  @override
+  void dispose() {
+    _vertical.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final _Result(:source, :entry, :onRetry) = widget;
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final mono = theme.extension<CodeTheme>()!.textStyle;
@@ -111,7 +128,7 @@ final class _Result extends StatelessWidget {
                 const SizedBox(width: Spacing.xs),
               ],
               Flexible(
-                child: Tooltip(
+                child: AppTooltip(
                   message: source.engine == DecompilerEngine.cfr ? source.error ?? '' : '',
                   child: Text(
                     [
@@ -129,13 +146,15 @@ final class _Result extends StatelessWidget {
               ),
               const Spacer(),
               CopyButton(value: text, tooltip: l10n.sourceCopy),
-              IconButton(
-                key: const Key('source.retry'),
-                tooltip: l10n.sourceRetry,
-                iconSize: 16,
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.refresh),
-                onPressed: onRetry,
+              PopupOwner(
+                child: IconButton(
+                  key: const Key('source.retry'),
+                  tooltip: l10n.sourceRetry,
+                  iconSize: 16,
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.refresh),
+                  onPressed: onRetry,
+                ),
               ),
             ],
           ),
@@ -143,7 +162,10 @@ final class _Result extends StatelessWidget {
         const Divider(height: 1),
         Expanded(
           child: Scrollbar(
+            controller: _vertical,
             child: SingleChildScrollView(
+              key: const Key('source.scroll'),
+              controller: _vertical,
               padding: const EdgeInsets.all(Spacing.l),
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,

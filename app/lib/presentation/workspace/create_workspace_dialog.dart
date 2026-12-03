@@ -7,6 +7,7 @@ import 'package:seclous_jdecompiler/core/workspace/state/workspace_provider.dart
 import 'package:seclous_jdecompiler/presentation/common/errors/app_error_view.dart';
 import 'package:seclous_jdecompiler/presentation/common/l10n/l10n_extension.dart';
 import 'package:seclous_jdecompiler/presentation/common/pickers/path_picker.dart';
+import 'package:seclous_jdecompiler/presentation/common/widgets/popup_owner.dart';
 
 /// Shows the "New workspace" dialog (F10.1: choose a directory, a name and inputs).
 ///
@@ -140,10 +141,12 @@ final class _CreateWorkspaceDialogState extends ConsumerState<CreateWorkspaceDia
                     Expanded(
                       child: Text(input, style: codeStyle, overflow: TextOverflow.ellipsis),
                     ),
-                    IconButton(
-                      tooltip: l10n.createWorkspaceRemoveInput,
-                      icon: const Icon(Icons.close, size: 16),
-                      onPressed: _busy ? null : () => setState(() => _inputs.remove(input)),
+                    PopupOwner(
+                      child: IconButton(
+                        tooltip: l10n.createWorkspaceRemoveInput,
+                        icon: const Icon(Icons.close, size: 16),
+                        onPressed: _busy ? null : () => setState(() => _inputs.remove(input)),
+                      ),
                     ),
                   ],
                 ),

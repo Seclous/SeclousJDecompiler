@@ -5,6 +5,7 @@ import 'package:seclous_jdecompiler/core/scan/domain/archive_summary_entity.dart
 import 'package:seclous_jdecompiler/core/scan/domain/java_version.dart';
 import 'package:seclous_jdecompiler/presentation/common/format/formatters.dart';
 import 'package:seclous_jdecompiler/presentation/common/l10n/l10n_extension.dart';
+import 'package:seclous_jdecompiler/presentation/common/widgets/popup_owner.dart';
 import 'package:seclous_jdecompiler/presentation/dashboard/widgets/overview_card.dart';
 
 /// The archives with the most classes (name, classes, Java range, size, locations). A row opens the
@@ -53,7 +54,7 @@ final class LargestArchivesCard extends StatelessWidget {
                     key: Key('largestArchives.${archive.sha256}'),
                     onTap: onOpen == null ? null : () => onOpen!(archive),
                     cells: [
-                      Tooltip(
+                      AppTooltip(
                         message: '${archive.path}\nSHA-256 ${archive.sha256}',
                         child: Row(
                           children: [

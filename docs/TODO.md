@@ -4,7 +4,7 @@
 > whenever a feature is started, finished or re-scoped. Source of truth for scope and IDs is
 > [`feature-list.md`](feature-list.md); this file only tracks what is still open.
 >
-> Last updated: 2026-12-02
+> Last updated: 2026-12-03
 
 ## Done
 
@@ -16,6 +16,7 @@
 - F4 Decompile (Java ≥ 17): Java detection + settings/prompt (F4.1), lazy cached decompile (F4.2), batch job per archive / workspace (F4.3), library context (F4.4), 30 s timeout → CFR → placeholder + finding (F4.5), long-lived JVM bridge (F4.6)
 - UI: Archives tab (d1), archive detail (d2, incl. *Decompile archive*), class view (d3: outline · source · hex; bytecode waits for F5.2)
 - UI: resizable side panes (Archives facets, class-view tree + info panel), widths remembered
+- Fix: Windows "Failed to update ui::AXTree … will not be in the tree" log spam (Flutter 3.50 `OverlayPortal` semantics bug; workaround `PopupOwner`/`AppTooltip`, arc42 §11 TD-1)
 
 ## Open — MVP
 
@@ -66,4 +67,4 @@
 - [ ] Bridge jar must be rebuilt (`tool/build_bridge.dart`) and committed after changes under `bridge/`; no CI check yet (B3)
 - [ ] The overview's decompilation card doesn't refresh when a background prefetch finishes (only after a batch / retry / reopen)
 - [ ] Decompile speed: 4 JVMs give ~1.8× end to end (JIT warm-up per JVM, CPU contention); further options: start the bridge early on workspace open, CDS archive for faster JVM start
-- [ ] Windows log spam "Failed to update ui::AXTree … will not be in the tree and is not the new root" after a decompile (user report); reported as consistent with one of the user's workspaces (one EAR, 17 archives, ~3.4k classes). Not reproduced (2026-12-02) with a copy of that workspace in the real debug app, driven through MSAA (which switches the engine's accessibility bridge on): open → scan → extract → decompile (2,120 classes), tab switching during the batch, archive detail, class list, class Source/Hex/Outline, *Decompile archive*; also creating the workspace (New workspace dialog with the native folder/file dialogs, user says the log starts right there). Needs the exact steps, window size/scale and which assistive/UIA client is running
+- [ ] TD-1: report the `OverlayPortal` semantics bug (dropped `traversalParentIdentifier` when popup owners share a node) to Flutter with a minimal repro; remove the `PopupOwner`/`AppTooltip` workaround once a fixed Flutter is pinned (arc42 §11)

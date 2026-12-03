@@ -18,6 +18,7 @@ import 'package:seclous_jdecompiler/presentation/common/widgets/archive_kind_bad
 import 'package:seclous_jdecompiler/presentation/common/widgets/copy_button.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/finding_row.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/middle_ellipsis_text.dart';
+import 'package:seclous_jdecompiler/presentation/common/widgets/popup_owner.dart';
 import 'package:seclous_jdecompiler/presentation/dashboard/widgets/overview_card.dart';
 import 'package:seclous_jdecompiler/presentation/dashboard/widgets/stat_card.dart';
 
@@ -442,7 +443,7 @@ final class _IdentityCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       for (final pom in content.pomProperties)
-                        Tooltip(
+                        AppTooltip(
                           message: pom.entryName,
                           child: Text(
                             pom.coordinates?.toString() ?? pom.entryName,
@@ -579,7 +580,7 @@ final class _FilesTab extends StatelessWidget {
               if (hasVerification)
                 switch (e.verified) {
                   true => Icon(Icons.check, size: 14, color: status.success, semanticLabel: l10n.archiveVerified),
-                  false => Tooltip(
+                  false => AppTooltip(
                     message: l10n.archiveChecksumMismatches(1),
                     child: Icon(Icons.warning_amber_outlined, size: 14, color: status.warning),
                   ),
@@ -710,6 +711,6 @@ final class _DecompileArchiveAction extends ConsumerWidget {
       icon: const Icon(Icons.code, size: 18),
       label: Text(l10n.decompileArchive),
     );
-    return busy ? Tooltip(message: l10n.decompileBusy, child: button) : button;
+    return busy ? AppTooltip(message: l10n.decompileBusy, child: button) : button;
   }
 }

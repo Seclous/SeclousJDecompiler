@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:seclous_jdecompiler/config/constants.dart';
 import 'package:seclous_jdecompiler/config/theme.dart';
 import 'package:seclous_jdecompiler/presentation/common/l10n/l10n_extension.dart';
+import 'package:seclous_jdecompiler/presentation/common/widgets/popup_owner.dart';
 import 'package:seclous_jdecompiler/presentation/dashboard/dashboard_tab.dart';
 
 /// Top bar of the main window: workspace switcher + top-level tabs on the left, global search + settings on the right.
@@ -57,21 +58,23 @@ final class DashboardTopBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          MenuAnchor(
-            menuChildren: workspaceMenuItems,
-            builder: (context, controller, child) => Tooltip(
-              message: l10n.dashboardWorkspaceSwitcherTooltip,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: Styling.workspaceSwitcherMaxWidth),
-                child: TextButton.icon(
-                  key: const Key('dashboard.workspaceSwitcher'),
-                  onPressed: () => controller.isOpen ? controller.close() : controller.open(),
-                  icon: const Icon(Icons.arrow_drop_down, size: 20),
-                  label: Text(workspaceName ?? l10n.dashboardWorkspaceNone, overflow: TextOverflow.ellipsis),
-                  style: TextButton.styleFrom(
-                    backgroundColor: theme.colorScheme.surfaceContainerHighest,
-                    foregroundColor: theme.colorScheme.onSurfaceVariant,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Styling.controlRadius)),
+          PopupOwner(
+            child: MenuAnchor(
+              menuChildren: workspaceMenuItems,
+              builder: (context, controller, child) => AppTooltip(
+                message: l10n.dashboardWorkspaceSwitcherTooltip,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: Styling.workspaceSwitcherMaxWidth),
+                  child: TextButton.icon(
+                    key: const Key('dashboard.workspaceSwitcher'),
+                    onPressed: () => controller.isOpen ? controller.close() : controller.open(),
+                    icon: const Icon(Icons.arrow_drop_down, size: 20),
+                    label: Text(workspaceName ?? l10n.dashboardWorkspaceNone, overflow: TextOverflow.ellipsis),
+                    style: TextButton.styleFrom(
+                      backgroundColor: theme.colorScheme.surfaceContainerHighest,
+                      foregroundColor: theme.colorScheme.onSurfaceVariant,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Styling.controlRadius)),
+                    ),
                   ),
                 ),
               ),
@@ -120,10 +123,12 @@ final class DashboardTopBar extends StatelessWidget {
             ),
           ),
           const SizedBox(width: Spacing.s),
-          IconButton(
-            tooltip: l10n.dashboardSettingsTooltip,
-            icon: const Icon(Icons.settings_outlined, size: 20),
-            onPressed: onSettingsPressed,
+          PopupOwner(
+            child: IconButton(
+              tooltip: l10n.dashboardSettingsTooltip,
+              icon: const Icon(Icons.settings_outlined, size: 20),
+              onPressed: onSettingsPressed,
+            ),
           ),
         ],
       ),
@@ -165,22 +170,26 @@ final class _CollapsedTabs extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        MenuAnchor(
-          menuChildren: [
-            for (final tab in DashboardTab.values)
-              MenuItemButton(
-                key: Key('dashboard.tabMenu.${tab.name}'),
-                leadingIcon: Icon(tab.icon, size: 18),
-                trailingIcon: tab == selectedTab ? const Icon(Icons.check, size: 18) : null,
-                onPressed: () => onTabSelected(tab),
-                child: Text(tab.label(l10n)),
+        PopupOwner(
+          child: MenuAnchor(
+            menuChildren: [
+              for (final tab in DashboardTab.values)
+                MenuItemButton(
+                  key: Key('dashboard.tabMenu.${tab.name}'),
+                  leadingIcon: Icon(tab.icon, size: 18),
+                  trailingIcon: tab == selectedTab ? const Icon(Icons.check, size: 18) : null,
+                  onPressed: () => onTabSelected(tab),
+                  child: Text(tab.label(l10n)),
+                ),
+            ],
+            builder: (context, controller, child) => PopupOwner(
+              child: IconButton(
+                key: const Key('dashboard.tabsMenu'),
+                tooltip: l10n.dashboardTabsMenuTooltip,
+                icon: const Icon(Icons.more_vert, size: 20),
+                onPressed: () => controller.isOpen ? controller.close() : controller.open(),
               ),
-          ],
-          builder: (context, controller, child) => IconButton(
-            key: const Key('dashboard.tabsMenu'),
-            tooltip: l10n.dashboardTabsMenuTooltip,
-            icon: const Icon(Icons.more_vert, size: 20),
-            onPressed: () => controller.isOpen ? controller.close() : controller.open(),
+            ),
           ),
         ),
         const SizedBox(width: Spacing.xs),
@@ -272,6 +281,6 @@ final class _SearchField extends StatelessWidget {
     );
 
     // UI guidelines §6: unavailable features are disabled with a tooltip that explains why.
-    return enabled ? field : Tooltip(message: unavailableReason, child: field);
+    return enabled ? field : AppTooltip(message: unavailableReason, child: field);
   }
 }

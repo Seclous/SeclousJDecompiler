@@ -24,6 +24,7 @@ import '../../helpers/fake_extraction_repo.dart';
 import '../../helpers/fake_inspection_repo.dart';
 import '../../helpers/fake_scan_repo.dart';
 import '../../helpers/fake_workspace_repo.dart';
+import '../../helpers/overlay_semantics.dart';
 import '../../helpers/pump_app.dart';
 
 /// Holds the drill-down stack like the dashboard does.
@@ -113,6 +114,7 @@ void main() {
           await pumpPage(tester, themeMode: themeMode, locale: locale);
           expect(find.byKey(const Key('archives.list')), findsOneWidget);
           expect(find.byKey(const Key('archives.row.1')), findsOneWidget);
+          await tester.expectOverlayPortalsOwnSemanticsNodes();
           expect(tester.takeException(), isNull);
         });
 
@@ -121,6 +123,7 @@ void main() {
           expect(find.byKey(const Key('archive.gav')), findsOneWidget);
           expect(find.byKey(const Key('archive.stat.classes')), findsOneWidget);
           expect(find.byKey(const Key('archive.manifest')), findsOneWidget);
+          await tester.expectOverlayPortalsOwnSemanticsNodes();
           expect(tester.takeException(), isNull);
         });
 
@@ -140,6 +143,7 @@ void main() {
           );
           expect(find.byKey(const Key('classView.outline')), findsOneWidget);
           expect(find.byKey(const Key('classView.info')), findsOneWidget);
+          await tester.expectOverlayPortalsOwnSemanticsNodes();
           expect(tester.takeException(), isNull);
         });
 
@@ -158,6 +162,7 @@ void main() {
             locale: locale,
           );
           expect(find.byKey(const Key('entry.textView')), findsOneWidget);
+          await tester.expectOverlayPortalsOwnSemanticsNodes();
           expect(tester.takeException(), isNull);
         });
       });
@@ -211,6 +216,7 @@ void main() {
     await pumpPage(tester, size: const Size(700, 800));
     expect(find.byKey(const Key('archives.facet.kind.jar')), findsNothing);
     await tap(tester, find.byKey(const Key('archives.mode.flat')));
+    await tester.expectOverlayPortalsOwnSemanticsNodes();
     expect(tester.takeException(), isNull);
   });
 
@@ -296,6 +302,7 @@ void main() {
     await tap(tester, find.byKey(const Key('classView.tree.e:4')));
     await tap(tester, find.byKey(const Key('classView.tree.e:5')));
     expect(find.byKey(const Key('classView.tabsMenu')), findsOneWidget);
+    await tester.expectOverlayPortalsOwnSemanticsNodes();
     expect(tester.takeException(), isNull); // no RenderFlex overflow
     // The active tab stays visible, at least one other one is hidden.
     expect(find.byKey(const Key('classView.tab.5')), findsOneWidget);
@@ -310,6 +317,7 @@ void main() {
     for (final i in [3, 4, 5]) {
       expect(find.byKey(Key('classView.tabMenu.$i')), findsOneWidget);
     }
+    await tester.expectOverlayPortalsOwnSemanticsNodes(); // menu open
     final hidden = find.byKey(const Key('classView.tab.3')).evaluate().isEmpty ? 3 : 4;
     await tap(tester, find.byKey(Key('classView.tabMenu.$hidden')));
     expect(find.byKey(Key('classView.tab.$hidden')), findsOneWidget);
@@ -347,6 +355,7 @@ void main() {
     await tester.tap(find.byKey(const Key('classView.tab.3')), buttons: kSecondaryButton);
     await tester.pumpAndSettle();
     expect(tester.widget<MenuItemButton>(find.byKey(const Key('classView.tabContext.closeLeft.3'))).onPressed, isNull);
+    await tester.expectOverlayPortalsOwnSemanticsNodes(); // context menu open
     await tester.tapAt(Offset.zero);
     await tester.pumpAndSettle();
 
@@ -382,6 +391,7 @@ void main() {
     expect(find.byKey(const Key('classView.tree.list')), findsNothing);
     expect(find.byKey(const Key('classView.info')), findsNothing);
     expect(find.byKey(const Key('classView.outline')), findsOneWidget);
+    await tester.expectOverlayPortalsOwnSemanticsNodes();
     expect(tester.takeException(), isNull);
   });
 

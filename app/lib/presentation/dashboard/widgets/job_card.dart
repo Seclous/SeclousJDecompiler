@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:seclous_jdecompiler/config/constants.dart';
 import 'package:seclous_jdecompiler/config/theme.dart';
 import 'package:seclous_jdecompiler/presentation/common/l10n/l10n_extension.dart';
+import 'package:seclous_jdecompiler/presentation/common/widgets/popup_owner.dart';
 import 'package:seclous_jdecompiler/presentation/dashboard/widgets/overview_card.dart';
 
 /// A running background job (UI guidelines §6 "Long job"): progress bar, status line (refreshed every
@@ -81,7 +82,7 @@ final class _JobCardState extends State<JobCard> {
           Text(status, style: theme.textTheme.bodySmall),
           if (widget.currentPath case final path? when !widget.cancelling) ...[
             const SizedBox(height: Spacing.xs),
-            Tooltip(
+            AppTooltip(
               message: path,
               child: Text(
                 path,
