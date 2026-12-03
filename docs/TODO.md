@@ -58,7 +58,7 @@
 ### Follow-ups from F5
 
 - [ ] Very large sources (≳ 20k lines) are laid out as one paragraph (tokenizing + link resolution measured ~80 ms each for 20k lines; layout not measured on the real engine) — virtualize by line if it shows
-- [ ] Links cover classes and members of scanned archives only (JDK classes/methods aren't clickable unless a `.jmod` is an input); member uses are matched by name against what the class references (no receiver type inference: same-named members on several classes give a menu); inherited methods called unqualified aren't linked (self references aren't indexed); declarations of nested classes' members aren't linked
+- [ ] Links cover classes and members of scanned archives only (JDK classes/methods aren't clickable unless a `.jmod` is an input); member uses are matched by name against what the class references (no receiver type inference: same-named members on several classes give a menu); inherited methods called unqualified aren't linked (self references aren't indexed); declarations of nested classes' members aren't linked. Uses of the class's own members jump to their declaration (not a navigation-history entry yet); unqualified uses of own fields (`count++`) aren't linked (locals / parameters may shadow them)
 - [ ] Clicking a nested class opens its own tab, which shows the same (top-level) source; no scroll to the declaration yet
 - [ ] Outline and entry text views are not highlighted (Outline could reuse the Java tokenizer)
 

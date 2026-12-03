@@ -539,6 +539,57 @@ void main() {
     expect(route.usagesOf, (name: 'save', descriptor: '()V', isMethod: true));
   });
 
+  testWidgets('class view: a call to a method of the class itself jumps to its declaration', (tester) async {
+    xref.indexedArchives = {FakeInspectionRepo.coreSha};
+    decompilation.source = DecompiledSourceEntity(
+      entryName: 'com/acme/billing/InvoiceService.class',
+      engine: DecompilerEngine.vineflower,
+      source: [
+        'package com.acme.billing;',
+        '',
+        'public class InvoiceService {',
+        '   private Invoice finalize(long id) {',
+        '      return null;',
+        '   }',
+        for (var i = 0; i < 300; i++) '   // filler $i',
+        '   void run() {',
+        '      this.finalize(1L);',
+        '   }',
+        '}',
+      ].join('\n'),
+      decompiledAt: DateTime.utc(2026, 12, 3),
+    );
+    await pumpPage(
+      tester,
+      stack: const [ClassViewRoute(sha256: FakeInspectionRepo.coreSha, path: FakeInspectionRepo.corePath)],
+    );
+    await tap(tester, find.byKey(const Key('classView.tree.e:3')));
+    await tap(tester, find.byKey(const Key('classView.sub.source')));
+    final scroll = find.byKey(const Key('source.scroll'));
+    final controller = tester.widget<SingleChildScrollView>(scroll).controller!;
+    controller.jumpTo(controller.position.maxScrollExtent);
+    await tester.pumpAndSettle();
+
+    final links = (tester.widget<Text>(find.byKey(const Key('source.text'))).textSpan! as TextSpan).children!
+        .cast<TextSpan>()
+        .where((s) => s.text == 'finalize' && s.recognizer != null)
+        .toList();
+    expect(links, hasLength(2)); // declaration + call
+    (links.last.recognizer! as TapGestureRecognizer).onTapUp!(TapUpDetails(kind: PointerDeviceKind.mouse));
+    await tester.pump();
+    await tester.pump();
+    // Still the Source tab, scrolled up to the declaration, its line flashed.
+    expect(find.byKey(const Key('usages.target')), findsNothing);
+    expect(find.byKey(const Key('codeView.reveal')), findsOneWidget);
+    expect(controller.offset, lessThan(100));
+    await tester.pumpAndSettle();
+
+    // The declaration itself still opens the usages.
+    (links.first.recognizer! as TapGestureRecognizer).onTapUp!(TapUpDetails(kind: PointerDeviceKind.mouse));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('usages.target')), findsOneWidget);
+  });
+
   testWidgets('class view: tabs that do not fit collapse into a three-dots menu', (tester) async {
     await pumpPage(
       tester,
