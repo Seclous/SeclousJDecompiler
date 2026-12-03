@@ -8,6 +8,7 @@ import 'package:seclous_jdecompiler/core/common/errors/app_exception.dart';
 import 'package:seclous_jdecompiler/core/decompilation/state/decompilation_provider.dart';
 import 'package:seclous_jdecompiler/core/extraction/data/extraction_repo_impl.dart';
 import 'package:seclous_jdecompiler/core/inspection/data/inspection_repo_impl.dart';
+import 'package:seclous_jdecompiler/core/inspection/domain/archive_content_entity.dart';
 import 'package:seclous_jdecompiler/core/scan/data/scan_repo_impl.dart';
 import 'package:seclous_jdecompiler/core/workspace/data/workspace_repo_impl.dart';
 import 'package:seclous_jdecompiler/core/workspace/domain/workspace_entity.dart';
@@ -257,6 +258,74 @@ void main() {
     await tap(tester, find.byKey(const Key('archive.classes.p::com.acme.billing')));
     await tap(tester, find.byKey(const Key('archive.classes.e:3')));
     expect(find.byType(ClassView), findsOneWidget);
+  });
+
+  testWidgets('detail: a package on the overview card opens it in the Classes tab', (tester) async {
+    await pumpPage(tester, stack: const [_core]);
+    expect(find.byKey(const Key('archive.packages.showAll')), findsNothing); // only one package
+
+    await tap(tester, find.byKey(const Key('archive.packages.card.com.acme.billing')));
+    // Classes tab with the package expanded: its classes are listed without another tap.
+    expect(find.byKey(const Key('archive.classes.list')), findsOneWidget);
+    expect(find.byKey(const Key('archive.classes.e:3')), findsOneWidget);
+    await tap(tester, find.byKey(const Key('archive.classes.e:3')));
+    expect(find.byType(ClassView), findsOneWidget);
+  });
+
+  testWidgets('detail: Packages tab lists all packages, filters, sorts and opens one', (tester) async {
+    final original = FakeInspectionRepo.contents[FakeInspectionRepo.coreSha]!;
+    addTearDown(() => FakeInspectionRepo.contents[FakeInspectionRepo.coreSha] = original);
+    // 20 packages: pkg.pNN with NN + 1 classes, so pkg.p19 is the largest; plus the default package.
+    var index = 0;
+    FakeInspectionRepo.contents[FakeInspectionRepo.coreSha] = ArchiveContentEntity(
+      entries: [
+        for (var p = 0; p < 20; p++)
+          for (var c = 0; c <= p; c++)
+            ArchiveEntryEntity(index: index++, name: 'pkg/p${'$p'.padLeft(2, '0')}/C$c.class', size: 10),
+        ArchiveEntryEntity(index: index++, name: 'Root.class', size: 10),
+      ],
+    );
+    await pumpPage(tester, stack: const [_core]);
+
+    // The overview card shows the top 12 and links to the tab.
+    expect(find.byKey(const Key('archive.packages.card.pkg.p19')), findsOneWidget);
+    expect(find.byKey(const Key('archive.packages.card.pkg.p00')), findsNothing);
+    expect(find.text('Packages (21)'), findsOneWidget);
+    await tap(tester, find.byKey(const Key('archive.packages.showAll')));
+    expect(find.byKey(const Key('archive.packages.list')), findsOneWidget);
+
+    double topOf(String name) => tester.getTopLeft(find.byKey(Key('archive.packages.row.$name'))).dy;
+    // Default: by class count, descending.
+    expect(topOf('pkg.p19'), lessThan(topOf('pkg.p18')));
+
+    await tap(tester, find.byKey(const Key('archive.packages.sort.name')));
+    expect(topOf(''), lessThan(topOf('pkg.p00'))); // default package sorts first
+    expect(find.text('(default package)'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('archive.packages.filter')), 'P0'); // case-insensitive
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('archive.packages.row.pkg.p05')), findsOneWidget);
+    expect(find.byKey(const Key('archive.packages.row.pkg.p15')), findsNothing);
+    expect(find.byKey(const Key('archive.packages.row.')), findsNothing);
+
+    await tester.enterText(find.byKey(const Key('archive.packages.filter')), 'nope');
+    await tester.pumpAndSettle();
+    expect(find.text('Nothing matches the filter.'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('archive.packages.filter')), 'p05');
+    await tester.pumpAndSettle();
+    await tap(tester, find.byKey(const Key('archive.packages.row.pkg.p05')));
+    // Classes tab: the package is expanded and its classes are visible.
+    expect(find.byKey(const Key('archive.classes.p::pkg.p05')), findsOneWidget);
+    expect(find.text('C5'), findsOneWidget);
+    await tester.expectOverlayPortalsOwnSemanticsNodes();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('detail: an archive without classes has an empty Packages tab', (tester) async {
+    await pumpPage(tester, stack: const [_ear]);
+    await tap(tester, find.byKey(const Key('archive.tab.packages')));
+    expect(find.text('No classes.'), findsWidgets);
   });
 
   testWidgets('class view: tabs, info panel and hex', (tester) async {

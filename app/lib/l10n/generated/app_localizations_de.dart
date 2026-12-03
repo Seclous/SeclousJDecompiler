@@ -784,6 +784,19 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String archiveTabPackages(int count) {
+    return 'Pakete ($count)';
+  }
+
+  @override
+  String archiveShowAllPackages(int count) {
+    return 'Alle $count anzeigen';
+  }
+
+  @override
+  String get archiveColumnPackage => 'Paket';
+
+  @override
   String archiveMorePackages(int count) {
     return '+$count weitere';
   }

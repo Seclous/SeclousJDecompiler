@@ -85,7 +85,8 @@
   - **Archives:** nested/flat table of all archives; facets (type, Java version, findings/duplicates/mapped, input);
     columns GAV, classes, Java range, size, SHA-256, locations, decompiled %, findings; multi-select → decompile.
   - **Archive detail:** header with GAV and actions (load mapping, open in file manager, decompile); stat cards;
-    sub-tabs Overview · Classes · Files · Nested archives · Dependencies · Findings; overview shows packages,
+    sub-tabs Overview · Packages · Classes · Files · Nested archives · Dependencies · Findings (a package, on the
+    overview card or in *Packages*, opens it in *Classes*); overview shows packages,
     manifest, identity (SHA-256, pom.properties, multi-release, signed, mapping), locations, depends on / used by.
   - **Class view** (in-page, not a separate window): class tree of the archive; open classes as tabs with
     Source · Bytecode · Hex, decompiler used + "re-decompile with CFR"; side panel with class info, members, uses, used by.

@@ -23,8 +23,9 @@ import 'package:seclous_jdecompiler/presentation/dashboard/widgets/overview_card
 import 'package:seclous_jdecompiler/presentation/dashboard/widgets/stat_card.dart';
 
 /// Archive detail (`mockups/d2-archive-detail.html`, F3.1): header with GAV and tags, stat cards and
-/// the sub-tabs Overview · Classes · Files · Nested archives · Findings.
-final class ArchiveDetailView extends ConsumerWidget {
+/// the sub-tabs Overview · Packages · Classes · Files · Nested archives · Findings. A package (overview
+/// card or *Packages* tab) opens the *Classes* tab with that package expanded and scrolled into view.
+final class ArchiveDetailView extends ConsumerStatefulWidget {
   final ArchiveDetailRoute route;
   final String backLabel;
   final VoidCallback onBack;
@@ -43,16 +44,44 @@ final class ArchiveDetailView extends ConsumerWidget {
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ArchiveDetailView> createState() => _ArchiveDetailViewState();
+}
+
+final class _ArchiveDetailViewState extends ConsumerState<ArchiveDetailView> with SingleTickerProviderStateMixin {
+  static const _tabKeys = ['overview', 'packages', 'classes', 'files', 'nested', 'findings'];
+
+  late final _tabs = TabController(length: _tabKeys.length, vsync: this);
+
+  /// Package last opened from the overview card or the *Packages* tab, revealed in the *Classes* tree.
+  EntryTreeReveal? _package;
+
+  @override
+  void dispose() {
+    _tabs.dispose();
+    super.dispose();
+  }
+
+  void _showTab(String key) => _tabs.animateTo(_tabKeys.indexOf(key));
+
+  void _openPackage(String name) {
+    setState(() => _package = EntryTreeReveal(EntryTree.packageKey(name)));
+    _showTab('classes');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final route = widget.route;
+    final onOpen = widget.onOpen;
+    final onOpenArchive = widget.onOpenArchive;
     final l10n = context.l10n;
     final detailState = ref.watch(archiveDetailProvider(route.sha256));
     final contentState = ref.watch(archiveContentProvider(route.sha256));
     final detail = detailState.value;
 
     final header = <Widget>[
-      BackLink(label: backLabel, onPressed: onBack),
+      BackLink(label: widget.backLabel, onPressed: widget.onBack),
       const SizedBox(height: Spacing.xs),
-      ArchivePathBreadcrumb(path: route.path, onOpenPrefix: onOpenPrefix),
+      ArchivePathBreadcrumb(path: route.path, onOpenPrefix: widget.onOpenPrefix),
     ];
 
     if (detail == null) {
@@ -97,66 +126,75 @@ final class ArchiveDetailView extends ConsumerWidget {
       }
     }
 
-    final tabs = [
-      (l10n.archiveTabOverview, 'overview'),
-      (l10n.archiveTabClasses(detail.classCount), 'classes'),
-      (l10n.archiveTabFiles(detail.entryCount), 'files'),
-      (l10n.archiveTabNested(detail.nested.length), 'nested'),
-      (l10n.archiveTabFindings(detail.findings.length), 'findings'),
-    ];
+    final labels = {
+      'overview': l10n.archiveTabOverview,
+      'packages': content == null ? l10n.archivePackagesTitle : l10n.archiveTabPackages(content.packages.length),
+      'classes': l10n.archiveTabClasses(detail.classCount),
+      'files': l10n.archiveTabFiles(detail.entryCount),
+      'nested': l10n.archiveTabNested(detail.nested.length),
+      'findings': l10n.archiveTabFindings(detail.findings.length),
+    };
 
-    return DefaultTabController(
-      length: tabs.length,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ...header,
-          const SizedBox(height: Spacing.s),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: _Header(route: route, detail: detail, content: content),
-              ),
-              if (detail.classCount > 0) ...[
-                const SizedBox(width: Spacing.s),
-                _DecompileArchiveAction(sha256: route.sha256),
-              ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ...header,
+        const SizedBox(height: Spacing.s),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: _Header(route: route, detail: detail, content: content),
+            ),
+            if (detail.classCount > 0) ...[
+              const SizedBox(width: Spacing.s),
+              _DecompileArchiveAction(sha256: route.sha256),
             ],
-          ),
-          const SizedBox(height: Spacing.m),
-          _Stats(detail: detail, content: content),
-          const SizedBox(height: Spacing.m),
-          TabBar(
-            isScrollable: true,
-            tabAlignment: TabAlignment.start,
-            tabs: [for (final (label, key) in tabs) Tab(key: Key('archive.tab.$key'), text: label, height: 36)],
-          ),
-          const Divider(height: 1),
-          const SizedBox(height: Spacing.m),
-          Expanded(
-            child: TabBarView(
-              children: [
-                withContent((c) => _OverviewTab(detail: detail, content: c)),
-                withContent(
-                  (c) => Card(
-                    margin: EdgeInsets.zero,
-                    clipBehavior: Clip.antiAlias,
-                    child: EntryTreeView(
-                      keyPrefix: 'archive.classes',
-                      tree: EntryTree.classes(c.entries),
-                      onOpen: openEntry,
-                    ),
+          ],
+        ),
+        const SizedBox(height: Spacing.m),
+        _Stats(detail: detail, content: content),
+        const SizedBox(height: Spacing.m),
+        TabBar(
+          controller: _tabs,
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
+          tabs: [for (final key in _tabKeys) Tab(key: Key('archive.tab.$key'), text: labels[key], height: 36)],
+        ),
+        const Divider(height: 1),
+        const SizedBox(height: Spacing.m),
+        Expanded(
+          child: TabBarView(
+            controller: _tabs,
+            children: [
+              withContent(
+                (c) => _OverviewTab(
+                  detail: detail,
+                  content: c,
+                  onOpenPackage: _openPackage,
+                  onShowAllPackages: () => _showTab('packages'),
+                ),
+              ),
+              withContent((c) => _PackagesTab(content: c, onOpen: _openPackage)),
+              withContent(
+                (c) => Card(
+                  margin: EdgeInsets.zero,
+                  clipBehavior: Clip.antiAlias,
+                  child: EntryTreeView(
+                    keyPrefix: 'archive.classes',
+                    tree: EntryTree.classes(c.entries),
+                    onOpen: openEntry,
+                    reveal: _package,
                   ),
                 ),
-                withContent((c) => _FilesTab(content: c, onOpen: openEntry)),
-                _NestedTab(nested: detail.nested, onOpen: (n) => onOpenArchive(n.sha256, n.path)),
-                _FindingsTab(detail: detail),
-              ],
-            ),
+              ),
+              withContent((c) => _FilesTab(content: c, onOpen: openEntry)),
+              _NestedTab(nested: detail.nested, onOpen: (n) => onOpenArchive(n.sha256, n.path)),
+              _FindingsTab(detail: detail),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -269,12 +307,22 @@ final class _Stats extends StatelessWidget {
 final class _OverviewTab extends StatelessWidget {
   final ArchiveDetailEntity detail;
   final ArchiveContentEntity content;
+  final ValueChanged<String> onOpenPackage;
+  final VoidCallback onShowAllPackages;
 
-  const _OverviewTab({required this.detail, required this.content});
+  const _OverviewTab({
+    required this.detail,
+    required this.content,
+    required this.onOpenPackage,
+    required this.onShowAllPackages,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final left = [_PackagesCard(content: content), _ManifestCard(content: content)];
+    final left = [
+      _PackagesCard(content: content, onOpen: onOpenPackage, onShowAll: onShowAllPackages),
+      _ManifestCard(content: content),
+    ];
     final right = [
       _IdentityCard(detail: detail, content: content),
       _LocationsCard(detail: detail),
@@ -310,12 +358,66 @@ final class _OverviewTab extends StatelessWidget {
   }
 }
 
+/// Top packages by class count; a row opens the package in the *Classes* tab, *Show all* the
+/// *Packages* tab.
 final class _PackagesCard extends StatelessWidget {
   final ArchiveContentEntity content;
+  final ValueChanged<String> onOpen;
+  final VoidCallback onShowAll;
 
-  const _PackagesCard({required this.content});
+  const _PackagesCard({required this.content, required this.onOpen, required this.onShowAll});
 
   static const _shown = 12;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final packages = content.packages;
+    final max = packages.isEmpty ? 1 : packages.first.$2;
+
+    return OverviewCard(
+      title: l10n.archivePackagesTitle,
+      trailing: packages.length > _shown
+          ? TextButton(
+              key: const Key('archive.packages.showAll'),
+              onPressed: onShowAll,
+              child: Text(l10n.archiveShowAllPackages(packages.length)),
+            )
+          : null,
+      child: packages.isEmpty
+          ? OverviewEmptyText(l10n.archiveNoPackages)
+          : Column(
+              children: [
+                for (final (name, count) in packages.take(_shown))
+                  _PackageRow(
+                    key: Key('archive.packages.card.$name'),
+                    name: name,
+                    count: count,
+                    max: max,
+                    onTap: () => onOpen(name),
+                  ),
+                if (packages.length > _shown)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      l10n.archiveMorePackages(packages.length - _shown),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+              ],
+            ),
+    );
+  }
+}
+
+/// One package: name, a bar relative to [max] and the class count; tap opens it.
+final class _PackageRow extends StatelessWidget {
+  final String name;
+  final int count;
+  final int max;
+  final VoidCallback onTap;
+
+  const _PackageRow({required this.name, required this.count, required this.max, required this.onTap, super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -323,62 +425,167 @@ final class _PackagesCard extends StatelessWidget {
     final theme = Theme.of(context);
     final status = theme.extension<StatusTheme>()!;
     final mono = theme.extension<CodeTheme>()!.textStyle.copyWith(fontSize: 12);
-    final packages = content.packages;
-    final max = packages.isEmpty ? 1 : packages.first.$2;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(4),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 3, horizontal: Spacing.xs),
+        child: Row(
+          children: [
+            Icon(Icons.inventory_outlined, size: 14, color: theme.colorScheme.onSurfaceVariant),
+            const SizedBox(width: Spacing.xs),
+            Expanded(
+              child: Text(
+                name.isEmpty ? l10n.classViewDefaultPackage : name,
+                style: mono,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            SizedBox(
+              width: 80,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: FractionallySizedBox(
+                  widthFactor: max == 0 ? 0 : count / max,
+                  child: Container(
+                    height: 6,
+                    decoration: BoxDecoration(color: status.chartBar, borderRadius: BorderRadius.circular(3)),
+                  ),
+                ),
+              ),
+            ),
+            SizedBox(
+              width: 90,
+              child: Text(l10n.archiveClassCount(count), style: theme.textTheme.bodySmall, textAlign: TextAlign.right),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
-    return OverviewCard(
-      title: l10n.archivePackagesTitle,
-      child: packages.isEmpty
-          ? OverviewEmptyText(l10n.archiveNoPackages)
-          : Column(
+enum _PackageSort { name, classes }
+
+/// All packages of the archive (multi-release copies excluded, like the overview card): filterable,
+/// sortable by name or class count, virtualized. A row opens the package in the *Classes* tab.
+final class _PackagesTab extends StatefulWidget {
+  final ArchiveContentEntity content;
+  final ValueChanged<String> onOpen;
+
+  const _PackagesTab({required this.content, required this.onOpen});
+
+  @override
+  State<_PackagesTab> createState() => _PackagesTabState();
+}
+
+final class _PackagesTabState extends State<_PackagesTab> {
+  final _filter = TextEditingController();
+  late final _packages = widget.content.packages;
+  var _sort = _PackageSort.classes;
+
+  @override
+  void dispose() {
+    _filter.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodySmall;
+    if (_packages.isEmpty) return Center(child: Text(l10n.archiveNoPackages, style: muted));
+
+    final max = _packages.first.$2; // sorted by class count
+    final needle = _filter.text.trim().toLowerCase();
+    final rows = [
+      for (final p in _packages)
+        if (needle.isEmpty || p.$1.toLowerCase().contains(needle)) p,
+    ];
+    if (_sort == _PackageSort.name) rows.sort((a, b) => a.$1.compareTo(b.$1));
+
+    Widget header(_PackageSort sort, String label, {TextAlign align = TextAlign.left}) {
+      final active = _sort == sort;
+      return InkWell(
+        key: Key('archive.packages.sort.${sort.name}'),
+        onTap: active ? null : () => setState(() => _sort = sort),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: Spacing.xs),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                label,
+                style: muted?.copyWith(fontWeight: FontWeight.w600),
+                textAlign: align,
+              ),
+              if (active)
+                Icon(
+                  sort == _PackageSort.name ? Icons.arrow_upward : Icons.arrow_downward,
+                  size: 12,
+                  color: muted?.color,
+                ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(Spacing.s),
+            child: TextField(
+              key: const Key('archive.packages.filter'),
+              controller: _filter,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                isDense: true,
+                prefixIcon: const Icon(Icons.filter_list, size: 18),
+                hintText: l10n.commonFilterHint,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Spacing.s + Spacing.xs),
+            child: Row(
               children: [
-                for (final (name, count) in packages.take(_shown))
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 3),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            name.isEmpty ? l10n.classViewDefaultPackage : name,
-                            style: mono,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        SizedBox(
-                          width: 80,
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: FractionallySizedBox(
-                              widthFactor: count / max,
-                              child: Container(
-                                height: 6,
-                                decoration: BoxDecoration(
-                                  color: status.chartBar,
-                                  borderRadius: BorderRadius.circular(3),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        SizedBox(
-                          width: 90,
-                          child: Text(
-                            l10n.archiveClassCount(count),
-                            style: theme.textTheme.bodySmall,
-                            textAlign: TextAlign.right,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                if (packages.length > _shown)
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(l10n.archiveMorePackages(packages.length - _shown), style: theme.textTheme.bodySmall),
-                  ),
+                header(_PackageSort.name, l10n.archiveColumnPackage),
+                const Spacer(),
+                header(_PackageSort.classes, l10n.overviewStatClasses, align: TextAlign.right),
               ],
             ),
+          ),
+          const Divider(height: 1),
+          Expanded(
+            child: rows.isEmpty
+                ? Center(child: Text(l10n.commonNothingFound, style: muted))
+                : ListView.builder(
+                    key: const Key('archive.packages.list'),
+                    padding: const EdgeInsets.symmetric(horizontal: Spacing.s),
+                    itemCount: rows.length,
+                    itemExtent: 28,
+                    itemBuilder: (context, index) {
+                      final (name, count) = rows[index];
+                      return _PackageRow(
+                        key: Key('archive.packages.row.$name'),
+                        name: name,
+                        count: count,
+                        max: max,
+                        onTap: () => widget.onOpen(name),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
     );
   }
 }

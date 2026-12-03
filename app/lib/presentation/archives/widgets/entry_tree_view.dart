@@ -23,6 +23,9 @@ final class EntryTreeView extends StatefulWidget {
   /// Expand every folder initially (small trees such as the class list of one package).
   final bool expandAll;
 
+  /// Folder to reveal when the tree is shown or the request changes.
+  final EntryTreeReveal? reveal;
+
   const EntryTreeView({
     required this.tree,
     required this.onOpen,
@@ -32,6 +35,7 @@ final class EntryTreeView extends StatefulWidget {
     this.trailingWidth = 88,
     this.selected,
     this.expandAll = false,
+    this.reveal,
     super.key,
   });
 
@@ -39,10 +43,20 @@ final class EntryTreeView extends StatefulWidget {
   State<EntryTreeView> createState() => _EntryTreeViewState();
 }
 
+/// A request to show one folder of an [EntryTreeView]: expanded, highlighted and scrolled to the top.
+/// Compared by identity, so a new request for the same folder reveals it again.
+final class EntryTreeReveal {
+  /// [EntryTreeNode.key] of the folder (`p::com.acme` for a package of [EntryTree.classes]).
+  final String key;
+
+  EntryTreeReveal(this.key);
+}
+
 final class _EntryTreeViewState extends State<EntryTreeView> {
   static const _rowHeight = 28.0;
 
   final _filter = TextEditingController();
+  final _scroll = ScrollController();
   late final Set<String> _expanded = widget.expandAll ? _allFolders(widget.tree.roots) : {};
 
   static Set<String> _allFolders(List<EntryTreeNode> nodes) => {
@@ -51,8 +65,35 @@ final class _EntryTreeViewState extends State<EntryTreeView> {
   };
 
   @override
+  void initState() {
+    super.initState();
+    _reveal();
+  }
+
+  @override
+  void didUpdateWidget(EntryTreeView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(widget.reveal, oldWidget.reveal)) _reveal();
+  }
+
+  /// Clears the filter, expands the requested folder and scrolls it to the top after the next layout.
+  void _reveal() {
+    final key = widget.reveal?.key;
+    if (key == null) return;
+    _filter.clear();
+    _expanded.add(key);
+    final index = widget.tree.rows(expanded: _expanded).indexWhere((r) => r.node.key == key);
+    if (index < 0) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      _scroll.jumpTo((index * _rowHeight).clamp(0.0, _scroll.position.maxScrollExtent));
+    });
+  }
+
+  @override
   void dispose() {
     _filter.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -106,13 +147,16 @@ final class _EntryTreeViewState extends State<EntryTreeView> {
               ? Center(child: Text(l10n.commonNothingFound, style: muted))
               : ListView.builder(
                   key: Key('${widget.keyPrefix}.list'),
+                  controller: _scroll,
                   itemCount: rows.length,
                   itemExtent: _rowHeight,
                   itemBuilder: (context, index) {
                     final row = rows[index];
                     final node = row.node;
                     final entry = node.entry;
-                    final isSelected = !node.isFolder && entry != null && entry == widget.selected;
+                    final isSelected = node.isFolder
+                        ? node.key == widget.reveal?.key
+                        : entry != null && entry == widget.selected;
                     final label = node.isFolder && node.label.isEmpty ? l10n.classViewDefaultPackage : node.label;
                     final release = node.release;
 
