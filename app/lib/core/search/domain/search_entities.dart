@@ -253,3 +253,26 @@ final class NameCandidateEntity {
 
 /// Coverage of a search scope by the index.
 typedef SearchCoverage = ({int archiveCount, int indexedCount});
+
+/// Filters of Search Everywhere (every tab): a [mask] over file names (members by their class file, archives by
+/// their file name) and an [archive] to search in (`null` = every archive).
+final class NameSearchFilter {
+  final String mask;
+  final ArchiveScope? archive;
+
+  const NameSearchFilter({this.mask = '', this.archive});
+
+  static const none = NameSearchFilter();
+
+  bool get isEmpty => mask.trim().isEmpty && archive == null;
+
+  NameSearchFilter copyWith({String? mask, ArchiveScope? Function()? archive}) =>
+      NameSearchFilter(mask: mask ?? this.mask, archive: archive == null ? this.archive : archive());
+
+  @override
+  bool operator ==(Object other) =>
+      other is NameSearchFilter && other.mask.trim() == mask.trim() && other.archive == archive;
+
+  @override
+  int get hashCode => Object.hash(mask.trim(), archive);
+}

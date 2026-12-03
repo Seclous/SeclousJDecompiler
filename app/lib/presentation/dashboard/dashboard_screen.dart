@@ -30,7 +30,6 @@ import 'package:seclous_jdecompiler/presentation/dashboard/widgets/dashboard_sta
 import 'package:seclous_jdecompiler/presentation/dashboard/widgets/dashboard_top_bar.dart';
 import 'package:seclous_jdecompiler/presentation/dashboard/widgets/no_workspace_actions.dart';
 import 'package:seclous_jdecompiler/presentation/dashboard/widgets/workspace_overview.dart';
-import 'package:seclous_jdecompiler/presentation/search/find_in_files_dialog.dart';
 import 'package:seclous_jdecompiler/presentation/search/search_everywhere_dialog.dart';
 import 'package:seclous_jdecompiler/presentation/search/search_target.dart';
 import 'package:seclous_jdecompiler/presentation/workspace/create_workspace_dialog.dart';
@@ -55,8 +54,6 @@ final class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   static const _backShortcut = SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true);
   static const _forwardShortcut = SingleActivator(LogicalKeyboardKey.arrowRight, alt: true);
-  static const _goToFileShortcut = SingleActivator(LogicalKeyboardKey.keyN, control: true, shift: true);
-  static const _findInFilesShortcut = SingleActivator(LogicalKeyboardKey.keyF, control: true, shift: true);
 
   /// Two Shift presses within this time open Search Everywhere (like JetBrains IDEs).
   static const _doubleShiftInterval = Duration(milliseconds: 400);
@@ -135,7 +132,24 @@ final class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   bool get _searchAvailable =>
       ref.read(workspaceProvider).value != null && (ref.read(scanSummaryProvider).value?.isScanned ?? false);
 
+  /// Ctrl+Shift+F (Search Everywhere, *All*) and Ctrl+Shift+N (*Files*) work wherever the focus is — also in a code
+  /// view or a text field — so they're handled before the focus system; a double Shift opens Search Everywhere too.
   bool _onKey(KeyEvent event) {
+    if (event is KeyDownEvent && mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
+      final keyboard = HardwareKeyboard.instance;
+      final tab = switch (event.logicalKey) {
+        _ when !keyboard.isControlPressed || !keyboard.isShiftPressed || keyboard.isAltPressed => null,
+        LogicalKeyboardKey.keyF => NameSearchTab.all,
+        LogicalKeyboardKey.keyN => NameSearchTab.files,
+        _ => null,
+      };
+      if (tab != null) {
+        _shiftDirty = true;
+        _lastShift = null;
+        unawaited(_openSearchEverywhere(tab));
+        return true;
+      }
+    }
     final shift = event.logicalKey == LogicalKeyboardKey.shiftLeft || event.logicalKey == LogicalKeyboardKey.shiftRight;
     if (!shift) {
       if (event is KeyDownEvent) {
@@ -159,45 +173,17 @@ final class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     return false;
   }
 
-  /// Search Everywhere on [tab] (Go to File = *Files*), then opens the picked hit.
-  Future<void> _openSearchEverywhere([NameSearchTab tab = NameSearchTab.all]) async {
+  /// Search Everywhere on [tab] (Go to File = *Files*), optionally limited to [archive], then opens the picked hit.
+  Future<void> _openSearchEverywhere([NameSearchTab tab = NameSearchTab.all, ArchiveScope? archive]) async {
     if (_searchOpen || !_searchAvailable) return;
     _searchOpen = true;
-    final target = await showSearchEverywhere(context, tab: tab);
-    _searchOpen = false;
-    if (target != null && mounted) await _openSearchTarget(target);
-  }
-
-  /// Find in Files, offering the archive / file shown now as scopes; [scope] preselects one.
-  Future<void> _openFindInFiles([SearchScope? scope]) async {
-    if (_searchOpen || !_searchAvailable) return;
-    _searchOpen = true;
-    final target = await showFindInFiles(context, where: _searchContext(), scope: scope);
+    final target = await showSearchEverywhere(context, tab: tab, archive: archive);
     _searchOpen = false;
     if (target != null && mounted) await _openSearchTarget(target);
   }
 
   void _findInArchive(String sha256, String path) =>
-      unawaited(_openFindInFiles(ArchiveScope(sha256: sha256, path: path)));
-
-  /// The archive and file the Archives tab shows, if any.
-  SearchContext? _searchContext() {
-    final current = _history.current;
-    if (current.tab != DashboardTab.archives) return null;
-    return switch (current.stack.lastOrNull) {
-      final ArchiveDetailRoute r => (sha256: r.sha256, archivePath: r.path, entryName: null),
-      final ClassViewRoute r => (
-        sha256: r.sha256,
-        archivePath: r.path,
-        entryName: switch (current.view) {
-          ClassViewLocation(:final active?) => active.name,
-          _ => r.entry?.name ?? r.entryName,
-        },
-      ),
-      final EntryRoute r => (sha256: r.sha256, archivePath: r.path, entryName: r.entry.name),
-      null => null,
-    };
-  }
+      unawaited(_openSearchEverywhere(NameSearchTab.all, ArchiveScope(sha256: sha256, path: path)));
 
   /// Opens a search hit in the Archives tab, below its archive's detail (back returns there, and further back to
   /// where the search started).
@@ -431,9 +417,6 @@ final class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       onPointerDown: _onPointerDown,
       child: CallbackShortcuts(
         bindings: {
-          const SingleActivator(LogicalKeyboardKey.keyF, control: true): _openSearchEverywhere,
-          _goToFileShortcut: () => _openSearchEverywhere(NameSearchTab.files),
-          _findInFilesShortcut: _openFindInFiles,
           const SingleActivator(LogicalKeyboardKey.comma, control: true): _openSettings,
           _newShortcut: _newWorkspace,
           _openShortcut: _openWorkspace,

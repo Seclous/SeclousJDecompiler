@@ -23,7 +23,7 @@
 - UI: dependency graphs (default, Graph / List switch) in the archive *Dependencies* sub-tab and the class view *Usages*
 - UI: a *Usages* row (list or graph) opens the user class on its *Source* tab, scrolled to the first use of the class / member, line flashed amber (~1.6 s)
 - F5 Code viewer: highlighted source with line numbers (F5.1), *Bytecode* tab via `javap -c -p`, only with a JDK (F5.2), clickable type names and method/field names (open their usages) resolved through the xref index (F5.3)
-- F7 Search: Search Everywhere / Go to File (Shift Shift, Ctrl+Shift+N, top-bar search, Ctrl+F outside code; F7.1), Find in Files (Ctrl+Shift+F; whole workspace / archive / single file, `*` wildcard, file masks, match case / words / regex, preview; F7.2), class files searched by their decompiled source or, until decompiled, by their string constants + member names (F7.3), find bar in code and text views (Ctrl+F, F3 / Shift+F3; F7.4). FTS5 trigram index (DB schema v9) filled by *Index* + decompilation
+- F7 Search: Search Everywhere / Go to File (Ctrl+Shift+F = *All*, Ctrl+Shift+N = *Files*, both global even inside code views and text fields; Shift Shift, top-bar search; F7.1) with a file-mask and archive filter (± nested) on every tab, kept for the session; class files searched by their decompiled source or, until decompiled, by their string constants + member names (F7.3, index only), find bar in code and text views (Ctrl+F, F3 / Shift+F3; F7.4). FTS5 trigram index (DB schema v9) filled by *Index* + decompilation. Find in Files dialog removed 2026-12-03 (text-search backend `SearchTextUseCase` + doc index kept, unused in the UI)
 
 ## Open — MVP
 
@@ -76,12 +76,10 @@
 ### Follow-ups from F7
 
 - [ ] Measure the trigram index (size, Index run time, name search ≤ 200 ms) at 5k archives / 1M classes (arc42 R8)
-- [ ] Recent file masks are kept for the session only (not persisted)
+- [ ] Search Everywhere filters (mask, archive) are kept for the session only (not persisted)
 - [ ] Path globs in masks: `*` stays within one folder, no `**`
-- [ ] Constants-only hits (class not decompiled) open the class source with the query in the find bar, not at a line (constant lines don't map to source lines)
-- [ ] The preview needs the search index; a file read directly (single-file scope of an unindexed archive) shows its matching lines only
-- [ ] Archives not indexed yet are skipped by Find in Files (the status bar says how many); only the *File* scope reads a file directly
-- [ ] Search Everywhere has no *Text* tab and no history of recent queries
+- [ ] Search Everywhere has no *Text* tab (full-text search has no UI since the Find in Files dialog was removed) and no history of recent queries
+- [ ] Masks filter archives by their file name too: a mask like `*.java` hides archive hits on *All*
 
 ### Follow-ups from the navigation history
 

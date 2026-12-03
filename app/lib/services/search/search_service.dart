@@ -60,12 +60,16 @@ final class SearchService {
     required String prefix,
     required List<int> kinds,
     bool inPath = false,
+    Set<String>? archives,
     int limit = 5000,
   }) async {
     if (kinds.isEmpty) return const [];
     final match = ftsQuery(fragments, column: inPath ? 'path' : 'name');
     final kindList = kinds.join(',');
-    final where = 'n.kind IN ($kindList) AND n.archive_sha256 IN (SELECT sha256 FROM archives)';
+    final where = archives == null
+        ? 'n.kind IN ($kindList) AND n.archive_sha256 IN (SELECT sha256 FROM archives)'
+        : 'n.kind IN ($kindList) AND n.archive_sha256 IN (SELECT value FROM json_each(?3))';
+    final scope = [if (archives != null) Variable.withString(jsonEncode(archives.toList()))];
     final rows = match != null
         ? await _database()
               .customSelect(
@@ -74,7 +78,7 @@ final class SearchService {
                 FROM search_names_fts f JOIN search_names n ON n.id = f.rowid
                 WHERE search_names_fts MATCH ?1 AND $where LIMIT ?2
               ''',
-                variables: [Variable.withString(match), Variable.withInt(limit)],
+                variables: [Variable.withString(match), Variable.withInt(limit), ...scope],
               )
               .get()
         : await _database()
@@ -83,7 +87,7 @@ final class SearchService {
                 SELECT n.archive_sha256, n.kind, n.name, n.path, n.detail FROM search_names n
                 WHERE n.name LIKE ?1 ESCAPE '\\' AND $where LIMIT ?2
               ''',
-                variables: [Variable.withString('${_escapeLike(prefix)}%'), Variable.withInt(limit)],
+                variables: [Variable.withString('${_escapeLike(prefix)}%'), Variable.withInt(limit), ...scope],
               )
               .get();
     return [

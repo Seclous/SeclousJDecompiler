@@ -185,7 +185,7 @@ abstract class AppLocalizations {
   /// Keyboard shortcut shown in the global search field.
   ///
   /// In en, this message translates to:
-  /// **'Ctrl+F'**
+  /// **'Ctrl+Shift+F'**
   String get dashboardSearchShortcut;
 
   /// Tooltip of the disabled global search field.
@@ -2172,7 +2172,7 @@ abstract class AppLocalizations {
   /// Keyboard help at the bottom of Search Everywhere.
   ///
   /// In en, this message translates to:
-  /// **'↑↓ select · Enter open · Tab next tab · Esc close · Ctrl+Shift+F find in files'**
+  /// **'↑↓ select · Enter open · Tab next tab · Esc close · Ctrl+Shift+F all · Ctrl+Shift+N files'**
   String get searchEverywhereFooter;
 
   /// A search found nothing.
@@ -2247,143 +2247,59 @@ abstract class AppLocalizations {
   /// **'Close (Esc)'**
   String get findClose;
 
-  /// Title of the Find in Files dialog.
+  /// Archive detail button: Search Everywhere limited to this archive.
   ///
   /// In en, this message translates to:
-  /// **'Find in Files'**
-  String get findInFilesTitle;
-
-  /// Hint of the Find in Files query field.
-  ///
-  /// In en, this message translates to:
-  /// **'Text to find (* wildcard)'**
-  String get findInFilesHint;
-
-  /// Find in Files scope: the whole workspace.
-  ///
-  /// In en, this message translates to:
-  /// **'All'**
-  String get findInFilesScopeAll;
-
-  /// Find in Files scope: one archive.
-  ///
-  /// In en, this message translates to:
-  /// **'Archive'**
-  String get findInFilesScopeArchive;
-
-  /// Find in Files scope: the open file.
-  ///
-  /// In en, this message translates to:
-  /// **'File'**
-  String get findInFilesScopeFile;
-
-  /// Tooltip of the disabled File scope.
-  ///
-  /// In en, this message translates to:
-  /// **'Open a class or file first'**
-  String get findInFilesScopeFileUnavailable;
-
-  /// Find in Files: also search the archives nested in the chosen one.
-  ///
-  /// In en, this message translates to:
-  /// **'Include nested archives'**
-  String get findInFilesIncludeNested;
-
-  /// Label of the file mask field.
-  ///
-  /// In en, this message translates to:
-  /// **'File mask'**
-  String get findInFilesMask;
-
-  /// Tooltip of the recent file masks menu.
-  ///
-  /// In en, this message translates to:
-  /// **'Recent masks'**
-  String get findInFilesRecentMasks;
-
-  /// Find in Files before the first search.
-  ///
-  /// In en, this message translates to:
-  /// **'Type the text to find. Text files, decompiled sources and the constants of classes not decompiled yet are searched.'**
-  String get findInFilesStart;
-
-  /// Find in Files while a search runs and nothing was found yet.
-  ///
-  /// In en, this message translates to:
-  /// **'Searching…'**
-  String get findInFilesSearching;
-
-  /// A class file searched by its string constants and member names (not decompiled).
-  ///
-  /// In en, this message translates to:
-  /// **'constants only'**
-  String get findInFilesConstantsOnly;
-
-  /// Matches in one file.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 match} other{{count} matches}}'**
-  String findInFilesMatchCount(int count);
-
-  /// Find in Files result summary.
-  ///
-  /// In en, this message translates to:
-  /// **'{matches, plural, =1{1 match} other{{matches} matches}} in {files, plural, =1{1 file} other{{files} files}}'**
-  String findInFilesSummary(int matches, int files);
-
-  /// Find in Files progress.
-  ///
-  /// In en, this message translates to:
-  /// **'Searching… {searched} / {total} files'**
-  String findInFilesProgress(int searched, int total);
-
-  /// Find in Files note for the File scope without an index.
-  ///
-  /// In en, this message translates to:
-  /// **'The archive is not indexed: the file was read directly'**
-  String get findInFilesReadDirectly;
-
-  /// Find in Files note: archives of the scope that aren't searched.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 archive is} other{{count} archives are}} not indexed yet (Overview → Index)'**
-  String findInFilesNotIndexed(int count);
-
-  /// Find in Files note: classes without a decompiled source.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 class file not decompiled was} other{{count} class files not decompiled were}} searched by constants and member names'**
-  String findInFilesConstantsNote(int count);
-
-  /// Find in Files note: the match limit was reached.
-  ///
-  /// In en, this message translates to:
-  /// **'Stopped after {count} matches'**
-  String findInFilesTruncated(String count);
-
-  /// Find in Files note: the search was cancelled.
-  ///
-  /// In en, this message translates to:
-  /// **'Cancelled'**
-  String get findInFilesCancelled;
-
-  /// Keyboard help in the Find in Files status bar.
-  ///
-  /// In en, this message translates to:
-  /// **'↑↓ / F4 select · Enter open'**
-  String get findInFilesKeys;
-
-  /// Archive detail button: Find in Files scoped to this archive.
-  ///
-  /// In en, this message translates to:
-  /// **'Find in archive'**
+  /// **'Search in archive'**
   String get archiveFindInArchive;
 
   /// Tooltip of the Find in archive button.
   ///
   /// In en, this message translates to:
-  /// **'Search the text of this archive\'s files (Ctrl+Shift+F)'**
+  /// **'Search the classes, members and files of this archive'**
   String get archiveFindInArchiveTooltip;
+
+  /// Search Everywhere: label of the file mask filter.
+  ///
+  /// In en, this message translates to:
+  /// **'File mask'**
+  String get searchFilterMask;
+
+  /// Search Everywhere: hint of the file mask filter.
+  ///
+  /// In en, this message translates to:
+  /// **'*.java, *.xml, !*Test*'**
+  String get searchFilterMaskHint;
+
+  /// Search Everywhere: hint of the search field of the archive picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Type to find an archive by name or path'**
+  String get searchFilterArchiveHint;
+
+  /// Search Everywhere: archive filter entry that searches every archive.
+  ///
+  /// In en, this message translates to:
+  /// **'All archives'**
+  String get searchFilterAllArchives;
+
+  /// Search Everywhere: label of the archive filter.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive'**
+  String get searchFilterArchive;
+
+  /// Search Everywhere: also search the archives nested in the chosen one.
+  ///
+  /// In en, this message translates to:
+  /// **'Include nested archives'**
+  String get searchFilterNested;
+
+  /// Search Everywhere: button that resets the mask and archive filters.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear filters'**
+  String get searchFilterClear;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
