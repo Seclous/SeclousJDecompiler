@@ -9,6 +9,7 @@ import 'package:seclous_jdecompiler/core/inspection/domain/entry_tree.dart';
 import 'package:seclous_jdecompiler/core/inspection/state/inspection_provider.dart';
 import 'package:seclous_jdecompiler/core/scan/state/scan_provider.dart';
 import 'package:seclous_jdecompiler/presentation/archives/archives_route.dart';
+import 'package:seclous_jdecompiler/presentation/archives/widgets/archive_dependencies_tab.dart';
 import 'package:seclous_jdecompiler/presentation/archives/widgets/archive_nav.dart';
 import 'package:seclous_jdecompiler/presentation/archives/widgets/entry_tree_view.dart';
 import 'package:seclous_jdecompiler/presentation/common/errors/app_error_view.dart';
@@ -23,8 +24,9 @@ import 'package:seclous_jdecompiler/presentation/dashboard/widgets/overview_card
 import 'package:seclous_jdecompiler/presentation/dashboard/widgets/stat_card.dart';
 
 /// Archive detail (`mockups/d2-archive-detail.html`, F3.1): header with GAV and tags, stat cards and
-/// the sub-tabs Overview · Packages · Classes · Files · Nested archives · Findings. A package (overview
-/// card or *Packages* tab) opens the *Classes* tab with that package expanded and scrolled into view.
+/// the sub-tabs Overview · Packages · Classes · Files · Nested archives · Dependencies (F6.3) · Findings.
+/// A package (overview card or *Packages* tab) opens the *Classes* tab with that package expanded and
+/// scrolled into view.
 final class ArchiveDetailView extends ConsumerStatefulWidget {
   final ArchiveDetailRoute route;
   final String backLabel;
@@ -48,7 +50,7 @@ final class ArchiveDetailView extends ConsumerStatefulWidget {
 }
 
 final class _ArchiveDetailViewState extends ConsumerState<ArchiveDetailView> with SingleTickerProviderStateMixin {
-  static const _tabKeys = ['overview', 'packages', 'classes', 'files', 'nested', 'findings'];
+  static const _tabKeys = ['overview', 'packages', 'classes', 'files', 'nested', 'dependencies', 'findings'];
 
   late final _tabs = TabController(length: _tabKeys.length, vsync: this);
 
@@ -132,6 +134,7 @@ final class _ArchiveDetailViewState extends ConsumerState<ArchiveDetailView> wit
       'classes': l10n.archiveTabClasses(detail.classCount),
       'files': l10n.archiveTabFiles(detail.entryCount),
       'nested': l10n.archiveTabNested(detail.nested.length),
+      'dependencies': l10n.archiveTabDependencies,
       'findings': l10n.archiveTabFindings(detail.findings.length),
     };
 
@@ -190,6 +193,7 @@ final class _ArchiveDetailViewState extends ConsumerState<ArchiveDetailView> wit
               ),
               withContent((c) => _FilesTab(content: c, onOpen: openEntry)),
               _NestedTab(nested: detail.nested, onOpen: (n) => onOpenArchive(n.sha256, n.path)),
+              ArchiveDependenciesTab(sha256: route.sha256, onOpenArchive: onOpenArchive),
               _FindingsTab(detail: detail),
             ],
           ),

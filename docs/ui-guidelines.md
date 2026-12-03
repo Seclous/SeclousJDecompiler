@@ -73,11 +73,12 @@
 ## 9. Main window
 
 - **Dashboard first** (reference: `mockups/3-dashboard.html`).
-- **Top bar:** workspace switcher and top-level tabs *Overview · Archives · Classes · Dependencies · Findings* on the
+- **Top bar:** workspace switcher and top-level tabs *Overview · Archives · Classes · Findings* on the
   left; global search (`Ctrl+F`) and settings on the right. On narrow windows the tabs collapse into a three-dots menu
   next to the selected tab.
 - **Overview (home):** page header with actions (*Add inputs*, *Export inventory*, *Decompile all*); stat cards
-  (archives/unique, classes/decompiled, max nesting, findings, Java status); classes by Java version; largest archives;
+  (archives/unique, classes/decompiled, max nesting, findings, Java status); extraction, decompilation and index cards
+  (*Index* builds the cross-reference index); classes by Java version; largest archives;
   latest findings; running jobs with progress and cancel; inputs.
 - Each card links into its detail tab ("Show all →"); clicking a row drills into the archive or class.
 - **Status bar:** workspace path.
@@ -89,10 +90,13 @@
     overview card or in *Packages*, opens it in *Classes*); overview shows packages,
     manifest, identity (SHA-256, pom.properties, multi-release, signed, mapping), locations, depends on / used by.
   - **Class view** (in-page, not a separate window): class tree of the archive; open classes as tabs with
-    Source · Bytecode · Hex, decompiler used + "re-decompile with CFR"; side panel with class info, members, uses, used by.
+    Outline · Source · Usages · Bytecode · Hex, decompiler used + "re-decompile with CFR"; side panel with class info and
+    members (a member opens its *Usages*). *Usages*: used by (class or picked member) and uses (archive · JDK · unresolved);
+    rows open the class, in another archive on top of the drill-down stack.
   - **Classes:** workspace-wide search with scopes class names · members · source text · strings/constants,
     filters (Java, access, archive) and a preview pane; keyboard: ↑↓ select, Enter open, Ctrl+Enter new tab.
-  - **Dependencies:** archive graph centred on one archive (used by ← → depends on, edge width = reference count),
-    alternative matrix/table views, reference details, unresolved references.
+  - **Dependencies** (no top-level tab, by user decision): shown per archive in the archive detail's *Dependencies*
+    sub-tab (depends on / used by with reference counts, unresolved references). Without an index it and the class
+    view's *Usages* sub-tab offer *Build index*.
   - **Findings:** counts per type, filter by type/severity/path, detail panel with localized message, impact,
     expandable technical details and actions (open archive, copy path, show in file manager, retry decompile).

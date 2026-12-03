@@ -182,6 +182,89 @@ class DecompiledArchives extends Table {
   Set<Column<Object>> get primaryKey => {sha256};
 }
 
+/// An archive whose classes are in the cross-reference index (F6.1). Keyed by SHA-256 like
+/// [ExtractedArchives], so it survives rescans.
+@DataClassName('IndexedArchiveRow')
+class IndexedArchives extends Table {
+  TextColumn get sha256 => text()();
+  IntColumn get classCount => integer()();
+
+  /// Stored references (distinct per class and target).
+  IntColumn get refCount => integer()();
+  DateTimeColumn get indexedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {sha256};
+}
+
+/// Interned strings of the index: class names (internal form), member names and descriptors.
+@DataClassName('XrefNameRow')
+class XrefNames extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text().unique()();
+
+  /// A class of the Java platform (JDK package), never reported as unresolved.
+  BoolColumn get platform => boolean().withDefault(const Constant(false))();
+}
+
+/// A class defined in an indexed archive (multi-release copies and `module-info` excluded).
+@DataClassName('XrefClassRow')
+@TableIndex(name: 'xref_classes_archive', columns: {#archiveSha256, #entryName})
+@TableIndex(name: 'xref_classes_name', columns: {#nameId, #archiveSha256})
+class XrefClasses extends Table {
+  IntColumn get id => integer()();
+  TextColumn get archiveSha256 => text().references(IndexedArchives, #sha256, onDelete: KeyAction.cascade)();
+  TextColumn get entryName => text()();
+
+  /// [XrefNames] id of the internal class name.
+  IntColumn get nameId => integer()();
+  IntColumn get accessFlags => integer()();
+  IntColumn get major => integer()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+/// A reference from a class to a class (`kind` 0), field (1) or method (2) of another class, once per
+/// class and target. Name ids point into [XrefNames]; [nameId] / [descriptorId] are 0 for class references.
+@DataClassName('XrefRefRow')
+@TableIndex(name: 'xref_refs_target', columns: {#ownerId, #kind, #nameId, #descriptorId})
+@TableIndex(name: 'xref_refs_class', columns: {#classId})
+class XrefRefs extends Table {
+  IntColumn get classId => integer().references(XrefClasses, #id, onDelete: KeyAction.cascade)();
+  IntColumn get kind => integer()();
+  IntColumn get ownerId => integer()();
+  IntColumn get nameId => integer()();
+  IntColumn get descriptorId => integer()();
+}
+
+/// Archive → archive dependencies derived from the references (F6.3), recomputed after every index run.
+@DataClassName('XrefArchiveDepRow')
+@TableIndex(name: 'xref_archive_deps_to', columns: {#toSha256})
+class XrefArchiveDeps extends Table {
+  TextColumn get fromSha256 => text()();
+  TextColumn get toSha256 => text()();
+
+  /// References from [fromSha256] to classes defined in [toSha256], and how many distinct classes.
+  IntColumn get refCount => integer()();
+  IntColumn get classCount => integer()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {fromSha256, toSha256};
+}
+
+/// Classes referenced by an archive but defined in no indexed archive and not part of the JDK (F6.4);
+/// recomputed after every index run.
+@DataClassName('XrefUnresolvedRow')
+class XrefUnresolved extends Table {
+  TextColumn get archiveSha256 => text()();
+  IntColumn get nameId => integer()();
+  IntColumn get refCount => integer()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {archiveSha256, nameId};
+}
+
 /// The SQLite database inside a workspace (`<workspace>/workspace.db`, arc42 §5.3).
 ///
 /// Later features (extraction, xref, …) add their tables here and bump [schemaVersion]
@@ -199,6 +282,12 @@ class DecompiledArchives extends Table {
     ExtractedEntries,
     DecompiledClasses,
     DecompiledArchives,
+    IndexedArchives,
+    XrefNames,
+    XrefClasses,
+    XrefRefs,
+    XrefArchiveDeps,
+    XrefUnresolved,
   ],
 )
 final class WorkspaceDatabase extends _$WorkspaceDatabase {
@@ -209,7 +298,8 @@ final class WorkspaceDatabase extends _$WorkspaceDatabase {
   /// 3: extraction (extracted archives + entries, `findings.archive_sha256`).
   /// 4: inspection (archive GAV, multi-release and signed flags; filled by the next scan).
   /// 5: decompilation cache (decompiled classes + archives).
-  static const currentSchemaVersion = 5;
+  /// 6: cross-reference index (indexed archives, names, classes, references, archive dependencies, unresolved).
+  static const currentSchemaVersion = 6;
 
   /// Identifies the file as a workspace of this app (`PRAGMA application_id`, ASCII "SJDC").
   static const applicationId = 0x534A4443;
@@ -248,6 +338,21 @@ final class WorkspaceDatabase extends _$WorkspaceDatabase {
       if (from < 5) {
         await m.createTable(decompiledClasses);
         await m.createTable(decompiledArchives);
+      }
+      if (from < 6) {
+        await m.createTable(indexedArchives);
+        await m.createTable(xrefNames);
+        await m.createTable(xrefClasses);
+        await m.createTable(xrefRefs);
+        await m.createTable(xrefArchiveDeps);
+        await m.createTable(xrefUnresolved);
+      }
+      // Tables created by a migration step don't get their indexes from `createTable`; create every missing one
+      // (also the v2/v3 ones that earlier migrations left out).
+      for (final index in allSchemaEntities.whereType<Index>()) {
+        final create =
+            index.createStatementsByDialect[SqlDialect.sqlite] ?? index.createStatementsByDialect.values.first;
+        await customStatement(create.replaceFirst('CREATE INDEX ', 'CREATE INDEX IF NOT EXISTS '));
       }
     },
     beforeOpen: (details) async {

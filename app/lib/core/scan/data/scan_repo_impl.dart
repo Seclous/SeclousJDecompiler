@@ -79,6 +79,7 @@ final class ScanRepoImpl implements ScanRepo {
       FindingKindIn.writeFailed => EntryWriteFailed(entryPath: path),
       FindingKindIn.decompilerFailed => DecompilerFailed(className: path),
       FindingKindIn.decompilerTimeout => DecompilerTimeout(className: path, timeout: DecompilationLimits.timeout),
+      FindingKindIn.classFileCorrupt => ClassFileCorrupt(entryPath: path),
       null => const Unexpected(),
     };
   }

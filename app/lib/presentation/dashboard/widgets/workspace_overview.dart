@@ -10,6 +10,8 @@ import 'package:seclous_jdecompiler/core/scan/domain/scan_summary_entity.dart';
 import 'package:seclous_jdecompiler/core/scan/domain/scan_usecases.dart';
 import 'package:seclous_jdecompiler/core/scan/state/scan_provider.dart';
 import 'package:seclous_jdecompiler/core/workspace/domain/workspace_entity.dart';
+import 'package:seclous_jdecompiler/core/xref/domain/xref_summary_entity.dart';
+import 'package:seclous_jdecompiler/core/xref/state/xref_provider.dart';
 import 'package:seclous_jdecompiler/presentation/common/errors/app_error_view.dart';
 import 'package:seclous_jdecompiler/presentation/common/format/formatters.dart';
 import 'package:seclous_jdecompiler/presentation/common/l10n/l10n_extension.dart';
@@ -22,6 +24,7 @@ import 'package:seclous_jdecompiler/presentation/dashboard/widgets/latest_findin
 import 'package:seclous_jdecompiler/presentation/dashboard/widgets/overview_card.dart';
 import 'package:seclous_jdecompiler/presentation/dashboard/widgets/scan_job_card.dart';
 import 'package:seclous_jdecompiler/presentation/dashboard/widgets/stat_card.dart';
+import 'package:seclous_jdecompiler/presentation/dashboard/widgets/xref_cards.dart';
 
 /// Overview tab of an open workspace (UI guidelines §9, `mockups/3-dashboard.html`): header with
 /// *Add inputs*, *Scan* and *Extract*, the running job, stat cards, the extraction state, classes by Java
@@ -42,6 +45,10 @@ final class WorkspaceOverview extends StatelessWidget {
   /// Stored decompilation state (`null` while loading or on error).
   final DecompilationSummaryEntity? decompilation;
   final DecompileJobState decompileJob;
+
+  /// Stored index state (`null` while loading or on error).
+  final XrefSummaryEntity? xref;
+  final XrefJobState xrefJob;
   final VoidCallback onAddFiles;
   final VoidCallback onAddFolder;
   final VoidCallback onScan;
@@ -50,6 +57,8 @@ final class WorkspaceOverview extends StatelessWidget {
   final VoidCallback onCancelExtract;
   final VoidCallback onDecompile;
   final VoidCallback onCancelDecompile;
+  final VoidCallback onIndex;
+  final VoidCallback onCancelIndex;
   final VoidCallback onRetrySummary;
 
   /// Opens an archive in the Archives tab / shows the tab (`null` hides the links).
@@ -73,11 +82,17 @@ final class WorkspaceOverview extends StatelessWidget {
     required this.onDecompile,
     required this.onCancelDecompile,
     required this.onRetrySummary,
+    this.xref,
+    this.xrefJob = const XrefJobState(),
+    this.onIndex = _noop,
+    this.onCancelIndex = _noop,
     this.summaryError,
     this.onOpenArchive,
     this.onShowAllArchives,
     super.key,
   });
+
+  static void _noop() {}
 
   /// Widths at which the overview switches to more columns.
   static const _wideLayout = 900.0;
@@ -97,11 +112,14 @@ final class WorkspaceOverview extends StatelessWidget {
           extractionJob: extractionJob,
           decompilation: decompilation,
           decompileJob: decompileJob,
+          xref: xref,
+          xrefJob: xrefJob,
           onAddFiles: onAddFiles,
           onAddFolder: onAddFolder,
           onScan: onScan,
           onExtract: onExtract,
           onDecompile: onDecompile,
+          onIndex: onIndex,
         ),
         const SizedBox(height: Spacing.l),
         Expanded(
@@ -138,6 +156,15 @@ final class WorkspaceOverview extends StatelessWidget {
                     ),
                     const SizedBox(height: Spacing.l),
                   ],
+                  if (xrefJob.isActive) ...[
+                    XrefJobCard(
+                      progress: xrefJob.progress,
+                      startedAt: xrefJob.startedAt ?? DateTime.now(),
+                      cancelling: xrefJob.status == XrefJobStatus.cancelling,
+                      onCancel: onCancelIndex,
+                    ),
+                    const SizedBox(height: Spacing.l),
+                  ],
                   if (summaryError != null)
                     Card(
                       margin: EdgeInsets.zero,
@@ -152,6 +179,10 @@ final class WorkspaceOverview extends StatelessWidget {
                     ],
                     if (decompilation case final decompilation? when !decompileJob.isActive) ...[
                       DecompilationStatusCard(summary: decompilation),
+                      const SizedBox(height: Spacing.l),
+                    ],
+                    if (xref case final xref? when !xrefJob.isActive) ...[
+                      XrefStatusCard(summary: xref),
                       const SizedBox(height: Spacing.l),
                     ],
                     _Pair(
@@ -194,11 +225,14 @@ final class _Header extends StatelessWidget {
   final ExtractionJobState extractionJob;
   final DecompilationSummaryEntity? decompilation;
   final DecompileJobState decompileJob;
+  final XrefSummaryEntity? xref;
+  final XrefJobState xrefJob;
   final VoidCallback onAddFiles;
   final VoidCallback onAddFolder;
   final VoidCallback onScan;
   final VoidCallback onExtract;
   final VoidCallback onDecompile;
+  final VoidCallback onIndex;
 
   const _Header({
     required this.workspace,
@@ -208,11 +242,14 @@ final class _Header extends StatelessWidget {
     required this.extractionJob,
     required this.decompilation,
     required this.decompileJob,
+    required this.xref,
+    required this.xrefJob,
     required this.onAddFiles,
     required this.onAddFolder,
     required this.onScan,
     required this.onExtract,
     required this.onDecompile,
+    required this.onIndex,
   });
 
   @override
@@ -225,7 +262,17 @@ final class _Header extends StatelessWidget {
         : l10n.workspaceSummary(workspace.inputs.length, Formatters.dateTime(workspace.createdAt, locale));
     final hasInputs = workspace.inputs.isNotEmpty;
     // The scan replaces the inventory that extraction and decompilation read.
-    final busy = job.isActive || extractionJob.isActive || decompileJob.isActive;
+    final busy = job.isActive || extractionJob.isActive || decompileJob.isActive || xrefJob.isActive;
+    final canIndex = lastScanAt != null && (xref?.hasPending ?? false);
+    final indexUnavailable = job.isActive || xrefJob.isActive
+        ? l10n.xrefBusy
+        : canIndex
+        ? null
+        : lastScanAt == null
+        ? l10n.xrefNotScanned
+        : xref == null
+        ? null
+        : l10n.xrefAllDone;
     final scanButton = FilledButton.icon(
       key: const Key('scan.start'),
       onPressed: hasInputs && !busy ? onScan : null,
@@ -253,8 +300,17 @@ final class _Header extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        // Narrow windows: the secondary actions shrink to icons (label in the tooltip).
-        final compact = constraints.maxWidth < _compactWidth;
+        // Narrow windows / long labels: the secondary actions shrink to icons (label in the tooltip).
+        final compact =
+            constraints.maxWidth <
+            _labeledWidth(context, [
+              l10n.dashboardTabOverview,
+              l10n.workspaceAddInputs,
+              l10n.extractStart,
+              l10n.decompileStart,
+              l10n.xrefStart,
+              lastScanAt == null ? l10n.scanStart : l10n.scanRescan,
+            ]);
 
         Widget secondary({
           required Key key,
@@ -267,7 +323,10 @@ final class _Header extends StatelessWidget {
               ? OutlinedButton(
                   key: key,
                   onPressed: onPressed,
-                  style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: Spacing.s)),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: Spacing.s),
+                    minimumSize: const Size(40, 40),
+                  ),
                   child: Icon(icon, size: 18, semanticLabel: label),
                 )
               : OutlinedButton.icon(key: key, onPressed: onPressed, icon: Icon(icon, size: 18), label: Text(label));
@@ -299,13 +358,49 @@ final class _Header extends StatelessWidget {
             onPressed: canDecompile && !job.isActive && !decompileJob.isActive ? onDecompile : null,
             unavailable: decompileUnavailable,
           ),
+          indexButton: secondary(
+            key: const Key('xref.start'),
+            icon: Icons.hub_outlined,
+            label: l10n.xrefStart,
+            onPressed: canIndex && !job.isActive && !xrefJob.isActive ? onIndex : null,
+            unavailable: indexUnavailable,
+          ),
           scanButton: hasInputs ? scanButton : AppTooltip(message: l10n.scanNoInputs, child: scanButton),
         );
       },
     );
   }
 
-  static const _compactWidth = 760.0;
+  /// Minimum width of the subtitle before the actions collapse to icons.
+  static const _subtitleMinWidth = 160.0;
+
+  /// Upper bound of the width the header needs with labeled buttons: the title (first label), the minimum
+  /// subtitle and one button per remaining label (M3 icon button: 16 + 18 icon + 8 gap + label + 24).
+  static double _labeledWidth(BuildContext context, List<String> labels) {
+    final theme = Theme.of(context);
+    final textScaler = MediaQuery.textScalerOf(context);
+    final textDirection = Directionality.of(context);
+    double measure(String text, TextStyle? style) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: style),
+        textDirection: textDirection,
+        textScaler: textScaler,
+        maxLines: 1,
+      )..layout();
+      final width = painter.width;
+      painter.dispose();
+      return width;
+    }
+
+    var width =
+        measure(labels.first, theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600)) +
+        Spacing.m +
+        _subtitleMinWidth;
+    for (final label in labels.skip(1)) {
+      width += Spacing.s + 16 + 18 + 8 + 24 + measure(label, theme.textTheme.labelLarge);
+    }
+    return width;
+  }
 
   Widget _row(
     BuildContext context, {
@@ -313,6 +408,7 @@ final class _Header extends StatelessWidget {
     required Widget Function(MenuController controller) addInputs,
     required Widget extractButton,
     required Widget decompileButton,
+    required Widget indexButton,
     required Widget scanButton,
   }) {
     final l10n = context.l10n;
@@ -346,6 +442,8 @@ final class _Header extends StatelessWidget {
         extractButton,
         const SizedBox(width: Spacing.s),
         decompileButton,
+        const SizedBox(width: Spacing.s),
+        indexButton,
         const SizedBox(width: Spacing.s),
         scanButton,
       ],

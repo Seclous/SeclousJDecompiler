@@ -44,7 +44,7 @@ lib/
 | `scan` | Walk inputs, detect archives by magic bytes, recurse into nesting, SHA-256 dedup, nesting-depth limit, zip-slip rejection | filesystem, zip, isolates |
 | `extraction` | Write entries byte-identically, CRC32 check, reversible name escaping + mapping | zip, filesystem, sqlite |
 | `inspection` | Manifest, `pom.properties`, multi-release info, hashes; class header/version/flags | class-file parser |
-| `xref` | Constant-pool index: class → referenced classes/members; used-by; archive dependency graph | class-file parser, sqlite |
+| `xref` | Constant-pool index (explicit, incremental job per SHA-256): class → referenced classes/members (incl. descriptor and annotation types); used-by; archive dependency graph and unresolved classes (derived by SQL after each run; JDK classes resolved by a built-in platform-package list). Unparsable classes become `ClassFileCorrupt` findings | class-file parser, zip, sqlite, isolates |
 | `decompilation` | Lazy + batch decompile, context libraries, cache, fallback, timeouts | java process (bridge), filesystem |
 | `bytecode` | `javap` disassembly if available | java process |
 | `java_runtime` | Detect/validate Java (version ≥ 17, `javap` presence), persist the user-chosen path | process, filesystem |
@@ -58,9 +58,9 @@ lib/
 
 ```
 <workspace>/
-├── workspace.db                 SQLite: inputs, archives, entries, name mapping, classes, refs, findings, FTS
+├── workspace.db                 SQLite: inputs, archives, entries, name mapping, classes, refs (`xref_*`, `indexed_archives`), findings, FTS
 ├── workspace.lock               exclusive OS lock while the workspace is open (one app instance per workspace)
-├── tmp/                         temporary files (`tmp/scan`, `tmp/inspect`: nested archives > 64 MB read during a scan or inspection), removed afterwards
+├── tmp/                         temporary files (`tmp/scan`, `tmp/inspect`, `tmp/index`: nested archives > 64 MB read during a scan, inspection or index run), removed afterwards
 ├── extracted/<sha256>/…         one folder per unique archive, named by its SHA-256 (archive ids change on rescans), mirroring entry paths (escaped)
 ├── (decompiled sources)         stored in workspace.db (`decompiled_classes`, `decompiled_archives`), not as files: avoids up to 1M small files (AV/disk, R2); a `decompiled/` folder is only for a later export
 ├── exports/

@@ -12,6 +12,7 @@ import 'package:seclous_jdecompiler/presentation/archives/archives_route.dart';
 import 'package:seclous_jdecompiler/presentation/archives/widgets/archive_nav.dart';
 import 'package:seclous_jdecompiler/presentation/archives/widgets/entry_tree_view.dart';
 import 'package:seclous_jdecompiler/presentation/archives/widgets/source_view.dart';
+import 'package:seclous_jdecompiler/presentation/archives/widgets/usages_view.dart';
 import 'package:seclous_jdecompiler/presentation/common/errors/app_error_view.dart';
 import 'package:seclous_jdecompiler/presentation/common/format/formatters.dart';
 import 'package:seclous_jdecompiler/presentation/common/l10n/l10n_extension.dart';
@@ -19,22 +20,26 @@ import 'package:seclous_jdecompiler/presentation/common/widgets/hex_view.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/popup_owner.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/resizable_pane.dart';
 
-enum _ClassTab { outline, source, hex }
+enum _ClassTab { outline, source, usages, hex }
 
 /// Class view inside the Archives tab (`mockups/d3-class-view.html`, F3.2): the archive's classes as
-/// a package tree, opened classes as tabs (outline · source (F4) · hex; bytecode comes with the code
-/// viewer), and a side panel with class info and members.
+/// a package tree, opened classes as tabs (outline · source (F4) · usages (F6) · hex; bytecode comes with
+/// the code viewer), and a side panel with class info and members (a member opens its usages).
 final class ClassView extends ConsumerStatefulWidget {
   final ClassViewRoute route;
   final String backLabel;
   final VoidCallback onBack;
   final VoidCallback? Function(String prefix) onOpenPrefix;
 
+  /// Opens a class of another archive (usages); classes of this archive open as tabs here.
+  final OpenClassCallback? onOpenClass;
+
   const ClassView({
     required this.route,
     required this.backLabel,
     required this.onBack,
     required this.onOpenPrefix,
+    this.onOpenClass,
     super.key,
   });
 
@@ -50,9 +55,47 @@ final class _ClassViewState extends ConsumerState<ClassView> {
   late ArchiveEntryEntity? _active = widget.route.entry;
   var _tab = _ClassTab.outline;
 
+  /// Member whose usages the *Usages* tab shows (`null` = the class); reset when another class is shown.
+  UsageMember? _usageMember;
+
+  /// Entry name to open once the archive's entries are known ([ClassViewRoute.entryName]).
+  late String? _pendingEntryName = widget.route.entry == null ? widget.route.entryName : null;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_pendingEntryName != null) {
+      ref.listenManual(archiveContentProvider(widget.route.sha256), (_, next) {
+        final content = next.value;
+        final name = _pendingEntryName;
+        if (content == null || name == null) return;
+        _pendingEntryName = null;
+        final entry = content.entries.where((e) => e.name == name).firstOrNull;
+        if (entry != null) _openClass(entry);
+      }, fireImmediately: true);
+    }
+  }
+
   void _openClass(ArchiveEntryEntity entry) => setState(() {
     if (!_open.contains(entry)) _open.add(entry);
+    if (_active != entry) _usageMember = null;
     _active = entry;
+  });
+
+  /// Opens [entryName] of archive [sha256]: as a tab when it is in this archive, otherwise via the parent.
+  void _openOtherClass(String sha256, String path, String entryName) {
+    if (sha256 == widget.route.sha256) {
+      final content = ref.read(archiveContentProvider(sha256)).value;
+      final entry = content?.entries.where((e) => e.name == entryName).firstOrNull;
+      if (entry != null) _openClass(entry);
+      return;
+    }
+    widget.onOpenClass?.call(sha256, path, entryName);
+  }
+
+  void _showUsages(UsageMember member) => setState(() {
+    _usageMember = member;
+    _tab = _ClassTab.usages;
   });
 
   void _close(ArchiveEntryEntity entry) => setState(() {
@@ -136,6 +179,9 @@ final class _ClassViewState extends ConsumerState<ClassView> {
                                     sha256: sha256,
                                     entry: active,
                                     tab: _tab,
+                                    usageMember: _usageMember,
+                                    onSelectUsageMember: (member) => setState(() => _usageMember = member),
+                                    onOpenClass: _openOtherClass,
                                   ),
                                 ),
                               ],
@@ -151,7 +197,7 @@ final class _ClassViewState extends ConsumerState<ClassView> {
                       maxWidth: constraints.maxWidth * 0.4,
                       child: _Panel(
                         title: l10n.classViewInfo,
-                        child: _ClassInfoPanel(sha256: sha256, entry: active),
+                        child: _ClassInfoPanel(sha256: sha256, entry: active, onShowUsages: _showUsages),
                       ),
                     ),
                 ],
@@ -440,6 +486,7 @@ final class _SubTabs extends StatelessWidget {
           chip(l10n.classViewOutline, value: _ClassTab.outline),
           chip(l10n.classViewSource, value: _ClassTab.source),
           chip(l10n.classViewBytecode, unavailable: l10n.classViewNeedsDecompiler),
+          chip(l10n.classViewUsages, value: _ClassTab.usages),
           chip(l10n.classViewHex, value: _ClassTab.hex),
         ],
       ),
@@ -451,8 +498,19 @@ final class _ClassBody extends ConsumerWidget {
   final String sha256;
   final ArchiveEntryEntity entry;
   final _ClassTab tab;
+  final UsageMember? usageMember;
+  final ValueChanged<UsageMember?> onSelectUsageMember;
+  final OpenClassCallback onOpenClass;
 
-  const _ClassBody({required this.sha256, required this.entry, required this.tab, super.key});
+  const _ClassBody({
+    required this.sha256,
+    required this.entry,
+    required this.tab,
+    required this.usageMember,
+    required this.onSelectUsageMember,
+    required this.onOpenClass,
+    super.key,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -460,6 +518,14 @@ final class _ClassBody extends ConsumerWidget {
     switch (tab) {
       case _ClassTab.source:
         return SourceView(sha256: sha256, entry: entry);
+      case _ClassTab.usages:
+        return UsagesView(
+          sha256: sha256,
+          entry: entry,
+          member: usageMember,
+          onSelectMember: onSelectUsageMember,
+          onOpenClass: onOpenClass,
+        );
       case _ClassTab.hex:
         final state = ref.watch(entryContentProvider(key));
         return state.when(
@@ -488,8 +554,9 @@ final class _ClassBody extends ConsumerWidget {
 final class _ClassInfoPanel extends ConsumerWidget {
   final String sha256;
   final ArchiveEntryEntity entry;
+  final ValueChanged<UsageMember> onShowUsages;
 
-  const _ClassInfoPanel({required this.sha256, required this.entry});
+  const _ClassInfoPanel({required this.sha256, required this.entry, required this.onShowUsages});
 
   static String kindLabel(ClassKind kind, AppLocalizations l10n) => switch (kind) {
     ClassKind.classType => l10n.classKindClass,
@@ -522,25 +589,33 @@ final class _ClassInfoPanel extends ConsumerWidget {
 
     Widget member(MemberEntity m, {required bool isMethod}) => AppTooltip(
       message: isMethod ? ClassOutline.method(m, info.simpleName) : ClassOutline.field(m),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 14,
-              child: Text(m.visibility, style: mono.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-            ),
-            Icon(isMethod ? Icons.functions : Icons.label_outline, size: 14, color: theme.colorScheme.onSurfaceVariant),
-            const SizedBox(width: Spacing.xs),
-            Expanded(
-              child: Text(
-                ClassOutline.memberLabel(m, isMethod: isMethod, simpleClassName: info.simpleName),
-                style: m.isStatic ? mono.copyWith(fontStyle: FontStyle.italic) : mono,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+      child: InkWell(
+        key: Key('classView.member.${m.name}${m.descriptor}'),
+        onTap: () => onShowUsages((member: m, isMethod: isMethod)),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 14,
+                child: Text(m.visibility, style: mono.copyWith(color: theme.colorScheme.onSurfaceVariant)),
               ),
-            ),
-          ],
+              Icon(
+                isMethod ? Icons.functions : Icons.label_outline,
+                size: 14,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: Spacing.xs),
+              Expanded(
+                child: Text(
+                  ClassOutline.memberLabel(m, isMethod: isMethod, simpleClassName: info.simpleName),
+                  style: m.isStatic ? mono.copyWith(fontStyle: FontStyle.italic) : mono,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

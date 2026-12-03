@@ -13,6 +13,8 @@ import 'package:seclous_jdecompiler/core/scan/data/scan_repo_impl.dart';
 import 'package:seclous_jdecompiler/core/workspace/data/workspace_repo_impl.dart';
 import 'package:seclous_jdecompiler/core/workspace/domain/workspace_entity.dart';
 import 'package:seclous_jdecompiler/core/workspace/state/workspace_provider.dart';
+import 'package:seclous_jdecompiler/core/xref/domain/dependency_graph.dart';
+import 'package:seclous_jdecompiler/presentation/archives/archive_detail_view.dart';
 import 'package:seclous_jdecompiler/presentation/archives/archives_page.dart';
 import 'package:seclous_jdecompiler/presentation/archives/archives_route.dart';
 import 'package:seclous_jdecompiler/presentation/archives/class_view.dart';
@@ -25,6 +27,7 @@ import '../../helpers/fake_extraction_repo.dart';
 import '../../helpers/fake_inspection_repo.dart';
 import '../../helpers/fake_scan_repo.dart';
 import '../../helpers/fake_workspace_repo.dart';
+import '../../helpers/fake_xref_repo.dart';
 import '../../helpers/overlay_semantics.dart';
 import '../../helpers/pump_app.dart';
 
@@ -56,10 +59,12 @@ const _ear = ArchiveDetailRoute(sha256: FakeInspectionRepo.earSha, path: FakeIns
 void main() {
   late FakeInspectionRepo repo;
   late FakeDecompilationRepo decompilation;
+  late FakeXrefRepo xref;
 
   setUp(() {
     repo = FakeInspectionRepo();
     decompilation = FakeDecompilationRepo();
+    xref = FakeXrefRepo();
   });
 
   Future<void> pumpPage(
@@ -76,7 +81,7 @@ void main() {
     await tester.pumpScreen(
       _Host(stack),
       overrides: [
-        ...await defaultTestOverrides(const {}, null, decompilation),
+        ...await defaultTestOverrides(const {}, null, decompilation, xref),
         inspectionRepoProvider.overrideWithValue(repo),
         scanRepoProvider.overrideWithValue(FakeScanRepo(summary: FakeScanRepo.scannedSummary())),
         extractionRepoProvider.overrideWithValue(FakeExtractionRepo()),
@@ -541,6 +546,119 @@ void main() {
       await pumpPage(tester, stack: const [_core]);
       await tap(tester, find.byKey(const Key('archive.decompile')));
       expect(find.byType(SnackBar), findsOneWidget);
+    });
+  });
+
+  group('cross-references (F6)', () {
+    const classRoute = ClassViewRoute(
+      sha256: FakeInspectionRepo.coreSha,
+      path: FakeInspectionRepo.corePath,
+      entryName: 'com/acme/billing/InvoiceService.class',
+    );
+
+    /// core (this archive) → util, web → core.
+    FakeXrefRepo indexedCore() => FakeXrefRepo(
+      summary: FakeXrefRepo.doneSummary,
+      graph: DependencyGraph(
+        nodes: const [
+          ArchiveNodeEntity(
+            sha256: FakeInspectionRepo.coreSha,
+            path: FakeInspectionRepo.corePath,
+            kind: 'jar',
+            classCount: 3,
+            unresolvedCount: 2,
+          ),
+          FakeXrefRepo.util,
+          FakeXrefRepo.web,
+        ],
+        edges: const [
+          DependencyEdgeEntity(fromSha256: FakeInspectionRepo.coreSha, toSha256: 'util', refCount: 4, classCount: 1),
+          DependencyEdgeEntity(fromSha256: 'web', toSha256: FakeInspectionRepo.coreSha, refCount: 9, classCount: 2),
+        ],
+      ),
+      indexedArchives: {FakeInspectionRepo.coreSha},
+    );
+
+    testWidgets('a class route with an entry name opens that class', (tester) async {
+      await pumpPage(tester, stack: const [classRoute]);
+      expect(find.byKey(const Key('classView.tab.3')), findsOneWidget);
+      expect(find.byKey(const Key('classView.outline')), findsOneWidget);
+    });
+
+    testWidgets('Usages without an index offers to build one', (tester) async {
+      await pumpPage(tester, stack: const [classRoute]);
+      await tap(tester, find.byKey(const Key('classView.sub.usages')));
+      expect(find.byKey(const Key('usages.notIndexed')), findsOneWidget);
+
+      await tap(tester, find.byKey(const Key('xref.build')));
+      expect(xref.calls, contains('index'));
+    });
+
+    testWidgets('Usages lists users and used classes; a member in the info panel narrows it', (tester) async {
+      xref = indexedCore();
+      await pumpPage(tester, stack: const [classRoute]);
+      await tap(tester, find.byKey(const Key('classView.sub.usages')));
+
+      expect(find.byKey(const Key('usages.usedBy.0')), findsOneWidget);
+      expect(find.byKey(const Key('usages.usedBy.1')), findsOneWidget);
+      expect(find.byKey(const Key('usages.uses.3')), findsOneWidget);
+      expect(find.textContaining('Controller', findRichText: true), findsOneWidget);
+      expect(xref.calls, contains('usedBy com/acme/billing/InvoiceService '));
+      await tester.expectOverlayPortalsOwnSemanticsNodes();
+
+      await tap(tester, find.byKey(const Key('classView.sub.outline')));
+      await tap(tester, find.byKey(const Key(r'classView.member.finalize(J)Lcom/acme/billing/Invoice;')));
+      expect(find.byKey(const Key('usages.uses')), findsNothing);
+      expect(find.textContaining('Plugin', findRichText: true), findsOneWidget);
+      expect(xref.calls, contains('usedBy com/acme/billing/InvoiceService finalize'));
+
+      // Back to the class itself via the picker.
+      await tap(tester, find.byKey(const Key('usages.target')));
+      await tap(tester, find.byKey(const Key('usages.target.0')).last);
+      expect(find.byKey(const Key('usages.uses')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a usage in another archive opens that class on top of the stack', (tester) async {
+      xref = indexedCore();
+      await pumpPage(tester, stack: const [classRoute]);
+      await tap(tester, find.byKey(const Key('classView.sub.usages')));
+      await tap(tester, find.byKey(const Key('usages.usedBy.0')));
+      // The back link names the class we came from.
+      expect(find.textContaining('InvoiceService.class'), findsWidgets);
+      expect(find.byKey(const Key('classView.tab.3')), findsNothing);
+    });
+
+    testWidgets('a narrow Usages view stacks both lists', (tester) async {
+      xref = indexedCore();
+      await pumpPage(tester, stack: const [classRoute], size: const Size(700, 700));
+      await tap(tester, find.byKey(const Key('classView.sub.usages')));
+      expect(find.byKey(const Key('usages.usedBy')), findsOneWidget);
+      expect(find.byKey(const Key('usages.uses')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('archive Dependencies tab: both directions, unresolved classes, open an archive', (tester) async {
+      xref = indexedCore();
+      await pumpPage(tester, stack: const [_core]);
+      await tap(tester, find.byKey(const Key('archive.tab.dependencies')));
+
+      expect(find.byKey(const Key('archive.dependencies.dependsOn.util')), findsOneWidget);
+      expect(find.byKey(const Key('archive.dependencies.usedBy.web')), findsOneWidget);
+      expect(find.byKey(const Key('unresolved')), findsOneWidget);
+      expect(find.byKey(const Key('unresolved.javax/servlet/Servlet')), findsOneWidget);
+      await tester.expectOverlayPortalsOwnSemanticsNodes();
+
+      await tap(tester, find.byKey(const Key('archive.dependencies.dependsOn.util')));
+      expect(find.byWidgetPredicate((w) => w is ArchiveDetailView && w.route.sha256 == 'util'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('archive Dependencies tab without an index offers to build one', (tester) async {
+      await pumpPage(tester, stack: const [_core]);
+      await tap(tester, find.byKey(const Key('archive.tab.dependencies')));
+      expect(find.byKey(const Key('archive.dependencies.notIndexed')), findsOneWidget);
+      expect(find.byKey(const Key('xref.build')), findsOneWidget);
     });
   });
 }

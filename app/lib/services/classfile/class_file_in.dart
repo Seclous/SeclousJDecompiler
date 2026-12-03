@@ -77,3 +77,53 @@ final class ClassFileFormatException implements Exception {
   @override
   String toString() => 'ClassFileFormatException: $message';
 }
+
+enum MemberRefKindIn { field, method }
+
+/// A `Fieldref` / `Methodref` / `InterfaceMethodref` constant: [owner] as written in the class file
+/// (not resolved to the declaring super class).
+final class MemberRefIn {
+  final MemberRefKindIn kind;
+  final String owner;
+  final String name;
+  final String descriptor;
+
+  const MemberRefIn({required this.kind, required this.owner, required this.name, required this.descriptor});
+
+  @override
+  bool operator ==(Object other) =>
+      other is MemberRefIn &&
+      other.kind == kind &&
+      other.owner == owner &&
+      other.name == name &&
+      other.descriptor == descriptor;
+
+  @override
+  int get hashCode => Object.hash(kind, owner, name, descriptor);
+
+  @override
+  String toString() => '$owner.$name$descriptor';
+}
+
+/// What a class file references (F6.1), see `ClassFileParser.parseReferences`.
+final class ClassReferencesIn {
+  final int major;
+  final int accessFlags;
+
+  /// Internal name of the class (`com/acme/Foo`).
+  final String thisClass;
+
+  /// Referenced classes (internal names, arrays as their element type), without [thisClass].
+  final Set<String> types;
+
+  /// Referenced fields and methods of other classes.
+  final Set<MemberRefIn> members;
+
+  const ClassReferencesIn({
+    required this.major,
+    required this.accessFlags,
+    required this.thisClass,
+    required this.types,
+    required this.members,
+  });
+}

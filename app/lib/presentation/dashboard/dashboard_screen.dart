@@ -10,6 +10,7 @@ import 'package:seclous_jdecompiler/core/scan/state/scan_provider.dart';
 import 'package:seclous_jdecompiler/core/workspace/domain/recent_workspace_entity.dart';
 import 'package:seclous_jdecompiler/core/workspace/domain/workspace_entity.dart';
 import 'package:seclous_jdecompiler/core/workspace/state/workspace_provider.dart';
+import 'package:seclous_jdecompiler/core/xref/state/xref_provider.dart';
 import 'package:seclous_jdecompiler/presentation/archives/archives_page.dart';
 import 'package:seclous_jdecompiler/presentation/archives/archives_route.dart';
 import 'package:seclous_jdecompiler/presentation/common/errors/app_error_view.dart';
@@ -147,10 +148,26 @@ final class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   void _cancelDecompile() => ref.read(decompileJobProvider.notifier).cancel();
 
+  /// Builds the cross-reference index and reports an error or cancellation as a SnackBar once it ends.
+  Future<void> _index() async {
+    await ref.read(xrefJobProvider.notifier).start();
+    if (!mounted) return;
+    final job = ref.read(xrefJobProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    if (job.error != null) {
+      showAppError(messenger, context, job.error!);
+    } else if (job.cancelled) {
+      messenger.showSnackBar(SnackBar(content: Text(context.l10n.xrefCancelled)));
+    }
+  }
+
+  void _cancelIndex() => ref.read(xrefJobProvider.notifier).cancel();
+
   void _retrySummary() => ref
     ..invalidate(scanSummaryProvider)
     ..invalidate(extractionSummaryProvider)
-    ..invalidate(decompilationSummaryProvider);
+    ..invalidate(decompilationSummaryProvider)
+    ..invalidate(xrefSummaryProvider);
 
   List<Widget> _workspaceMenuItems(WorkspaceEntity? workspace, List<RecentWorkspaceEntity> recent) {
     final l10n = context.l10n;
@@ -210,6 +227,8 @@ final class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final extractionJob = ref.watch(extractionJobProvider);
     final decompilationState = ref.watch(decompilationSummaryProvider);
     final decompileJob = ref.watch(decompileJobProvider);
+    final xrefState = ref.watch(xrefSummaryProvider);
+    final xrefJob = ref.watch(xrefJobProvider);
     // Routes point at archives of the current inventory; a switch or rescan invalidates them.
     ref
       ..listen(workspaceProvider.select((s) => s.value?.path), (_, _) => setState(() => _archivesStack = const []))
@@ -281,6 +300,10 @@ final class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                               extractionJob: extractionJob,
                               decompilation: decompilationState.value,
                               decompileJob: decompileJob,
+                              xref: xrefState.value,
+                              xrefJob: xrefJob,
+                              onIndex: _index,
+                              onCancelIndex: _cancelIndex,
                               onAddFiles: _addFiles,
                               onAddFolder: _addFolder,
                               onScan: _scan,

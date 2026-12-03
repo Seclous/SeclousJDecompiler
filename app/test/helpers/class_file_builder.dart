@@ -25,6 +25,39 @@ final class TestMember {
   });
 }
 
+enum TestRefKind { field, method, interfaceMethod }
+
+/// A `Fieldref` / `Methodref` / `InterfaceMethodref` constant for [buildClassFile].
+final class TestRef {
+  final TestRefKind kind;
+  final String owner;
+  final String name;
+  final String descriptor;
+
+  const TestRef(this.kind, this.owner, this.name, this.descriptor);
+}
+
+/// A class-level annotation for [buildClassFile]: type descriptor plus optional element values
+/// (enum constant, class literal, nested annotation, array of them).
+final class TestAnnotation {
+  final String type;
+  final String? enumType;
+  final String? classLiteral;
+  final TestAnnotation? nested;
+
+  const TestAnnotation(this.type, {this.enumType, this.classLiteral, this.nested});
+
+  List<int> _encode(_Pool pool) {
+    final pairs = <List<int>>[
+      if (enumType != null) [..._u2(pool.utf8('e')), 0x65, ..._u2(pool.utf8(enumType!)), ..._u2(pool.utf8('A'))],
+      if (classLiteral != null) [..._u2(pool.utf8('c')), 0x63, ..._u2(pool.utf8(classLiteral!))],
+      if (nested != null) [..._u2(pool.utf8('n')), 0x5B, ..._u2(1), 0x40, ...nested!._encode(pool)],
+      [..._u2(pool.utf8('v')), 0x73, ..._u2(pool.utf8('text'))],
+    ];
+    return [..._u2(pool.utf8(type)), ..._u2(pairs.length), for (final p in pairs) ...p];
+  }
+}
+
 /// Writes a class file (JVMS §4) independently of the parser under test.
 ///
 /// The constant pool also gets a `long`, a `double`, a string, a method ref, a method handle and an
@@ -40,6 +73,8 @@ Uint8List buildClassFile({
   List<TestMember> methods = const [],
   String? sourceFile,
   String? signature,
+  List<TestRef> refs = const [],
+  List<TestAnnotation> annotations = const [],
 }) {
   final pool = _Pool();
   final thisIndex = pool.classRef(name);
@@ -51,6 +86,16 @@ Uint8List buildClassFile({
     ..string('hello')
     ..methodHandle(pool.methodRef(name, 'run', '()V'))
     ..invokeDynamic(pool.nameAndType('apply', '()Ljava/lang/Runnable;'));
+  for (final r in refs) {
+    switch (r.kind) {
+      case TestRefKind.field:
+        pool.fieldRef(r.owner, r.name, r.descriptor);
+      case TestRefKind.method:
+        pool.methodRef(r.owner, r.name, r.descriptor);
+      case TestRefKind.interfaceMethod:
+        pool.interfaceMethodRef(r.owner, r.name, r.descriptor);
+    }
+  }
 
   List<int> member(TestMember m) {
     final attributes = <List<int>>[];
@@ -88,6 +133,11 @@ Uint8List buildClassFile({
   final classAttributes = <List<int>>[
     if (sourceFile != null) _attribute(pool.utf8('SourceFile'), _u2(pool.utf8(sourceFile))),
     if (signature != null) _attribute(pool.utf8('Signature'), _u2(pool.utf8(signature))),
+    if (annotations.isNotEmpty)
+      _attribute(pool.utf8('RuntimeVisibleAnnotations'), [
+        ..._u2(annotations.length),
+        for (final a in annotations) ...a._encode(pool),
+      ]),
   ];
 
   return Uint8List.fromList([
@@ -145,6 +195,12 @@ final class _Pool {
   int classRef(String name) => _add([7, ..._u2(utf8(name))]);
 
   int nameAndType(String name, String descriptor) => _add([12, ..._u2(utf8(name)), ..._u2(utf8(descriptor))]);
+
+  int fieldRef(String owner, String name, String descriptor) =>
+      _add([9, ..._u2(classRef(owner)), ..._u2(nameAndType(name, descriptor))]);
+
+  int interfaceMethodRef(String owner, String name, String descriptor) =>
+      _add([11, ..._u2(classRef(owner)), ..._u2(nameAndType(name, descriptor))]);
 
   int methodRef(String owner, String name, String descriptor) =>
       _add([10, ..._u2(classRef(owner)), ..._u2(nameAndType(name, descriptor))]);

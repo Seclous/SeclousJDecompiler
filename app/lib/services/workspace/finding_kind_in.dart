@@ -34,4 +34,7 @@ enum FindingKindIn {
 
   /// Decompilation: Vineflower and the CFR fallback both timed out on a class.
   decompilerTimeout,
+
+  /// Index: a class file could not be parsed.
+  classFileCorrupt,
 }
