@@ -1057,6 +1057,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get classViewBytecode => 'Bytecode';
 
   @override
+  String get classViewCodeShortcuts => 'Suchen: Strg+F · Gehe zu Zeile: Strg+G';
+
+  @override
   String get classViewHex => 'Hex';
 
   @override
@@ -1505,6 +1508,17 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get findClose => 'Schließen (Esc)';
+
+  @override
+  String goToLineHint(int count) {
+    return 'Gehe zu Zeile (1–$count)';
+  }
+
+  @override
+  String get goToLineInvalid => 'Zeilennummer eingeben';
+
+  @override
+  String get goToLineGo => 'Los';
 
   @override
   String get archiveFindInArchive => 'Im Archiv suchen';

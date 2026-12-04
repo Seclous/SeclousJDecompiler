@@ -54,6 +54,9 @@ final class SourceView extends ConsumerWidget {
   /// Shows another use of the revealed target (the step bar); without it, it is revealed right here.
   final StepUseCallback? onStepUse;
 
+  /// Goes to a line (`Ctrl+G`) as a navigation; without it, the line is revealed right here.
+  final GoToLineCallback? onGoToLine;
+
   const SourceView({
     required this.sha256,
     required this.entry,
@@ -63,6 +66,7 @@ final class SourceView extends ConsumerWidget {
     this.onFollowLink,
     this.onGoToDeclaration,
     this.onStepUse,
+    this.onGoToLine,
     super.key,
   });
 
@@ -85,6 +89,7 @@ final class SourceView extends ConsumerWidget {
         onFollowLink: onFollowLink,
         onGoToDeclaration: onGoToDeclaration,
         onStepUse: onStepUse,
+        onGoToLine: onGoToLine,
       ),
       AsyncError(:final error) when !state.isLoading => _JavaOrError(error: error, onRetry: retry),
       _ => Center(
@@ -113,6 +118,7 @@ final class _Result extends ConsumerWidget {
   final ValueChanged<CodeRange>? onFollowLink;
   final ValueChanged<CodeRange>? onGoToDeclaration;
   final StepUseCallback? onStepUse;
+  final GoToLineCallback? onGoToLine;
 
   const _Result({
     required this.sha256,
@@ -125,6 +131,7 @@ final class _Result extends ConsumerWidget {
     required this.onFollowLink,
     required this.onGoToDeclaration,
     required this.onStepUse,
+    required this.onGoToLine,
   });
 
   @override
@@ -242,6 +249,7 @@ final class _Result extends ConsumerWidget {
             onFollowLink: onFollowLink,
             onGoToDeclaration: onGoToDeclaration,
             onStepUse: onStepUse,
+            onGoToLine: onGoToLine,
             reveal: reveal,
             // Links are what the use is looked up in; without them only plain names are found. Declarations come
             // from the class file: without them a use could be placed on the declaration itself.
@@ -285,6 +293,7 @@ final class _SourceCode extends StatefulWidget {
   final ValueChanged<CodeRange>? onFollowLink;
   final ValueChanged<CodeRange>? onGoToDeclaration;
   final StepUseCallback? onStepUse;
+  final GoToLineCallback? onGoToLine;
   final SourceReveal? reveal;
 
   /// The link targets are loaded: [reveal] can be looked up.
@@ -303,6 +312,7 @@ final class _SourceCode extends StatefulWidget {
     this.onFollowLink,
     this.onGoToDeclaration,
     this.onStepUse,
+    this.onGoToLine,
     this.reveal,
   });
 
@@ -486,6 +496,7 @@ final class _SourceCodeState extends State<_SourceCode> {
       horizontalKey: const Key('source.hscroll'),
       reveal: _codeReveal,
       find: widget.reveal?.find,
+      onGoToLine: widget.onGoToLine,
     );
     final target = widget.reveal?.target;
     final uses = _uses;
