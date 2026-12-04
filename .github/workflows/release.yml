@@ -1,0 +1,70 @@
+# Every pushed tag: lint → test → build (ci.yml), then a GitHub release with the
+# Windows portable .zip and the Linux .tar.gz.
+# A tag like v1.2.3 (or 1.2.3) also sets the app version; a "-" suffix (v1.2.3-rc.1) marks a pre-release.
+name: Release
+
+on:
+  push:
+    tags: ['*']
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    outputs:
+      build-name: ${{ steps.version.outputs.build-name }}
+      artifact-version: ${{ steps.version.outputs.artifact-version }}
+    steps:
+      - id: version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          # x.y.z from the tag (v-prefix optional); other tags keep the pubspec version.
+          if [[ "$TAG" =~ ^v?([0-9]+\.[0-9]+\.[0-9]+) ]]; then
+            echo "build-name=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+          fi
+          # Tag in file names, characters that are awkward in file names replaced.
+          echo "artifact-version=$(printf '%s' "$TAG" | tr -c 'A-Za-z0-9._-' '_')" >> "$GITHUB_OUTPUT"
+
+  ci:
+    name: CI
+    needs: version
+    uses: ./.github/workflows/ci.yml
+    with:
+      build-name: ${{ needs.version.outputs.build-name }}
+      build-number: ${{ github.run_number }}
+      artifact-version: ${{ needs.version.outputs.artifact-version }}
+
+  release:
+    name: Publish release
+    needs: [version, ci]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download builds
+        uses: actions/download-artifact@v5
+        with:
+          pattern: java-decompiler-*
+          path: dist
+          merge-multiple: true
+
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          ls -l dist
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            # Re-run of the workflow: replace the assets.
+            gh release upload "$TAG" dist/* --clobber
+          else
+            flags=()
+            [[ "$TAG" == *-* ]] && flags+=(--prerelease)
+            gh release create "$TAG" dist/* --title "$TAG" --verify-tag --generate-notes "${flags[@]}"
+          fi
