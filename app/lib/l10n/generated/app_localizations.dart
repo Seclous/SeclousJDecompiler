@@ -1653,6 +1653,12 @@ abstract class AppLocalizations {
   /// **'Copy path'**
   String get archiveCopyPath;
 
+  /// First breadcrumb segment of the archive drill-down views: opens the archives list.
+  ///
+  /// In en, this message translates to:
+  /// **'All archives'**
+  String get archiveBreadcrumbRoot;
+
   /// Empty value.
   ///
   /// In en, this message translates to:

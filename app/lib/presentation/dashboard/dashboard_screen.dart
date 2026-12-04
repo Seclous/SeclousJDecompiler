@@ -448,7 +448,10 @@ final class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 children: [
                   DashboardTopBar(
                     selectedTab: _selectedTab,
-                    onTabSelected: (tab) => _navigate(tab: tab),
+                    // Clicking Archives while it is shown goes back to the archives list.
+                    onTabSelected: (tab) => tab == DashboardTab.archives && tab == _selectedTab
+                        ? _navigate(stack: const [])
+                        : _navigate(tab: tab),
                     onBack: _history.canGoBack ? _back : null,
                     onForward: _history.canGoForward ? _forward : null,
                     workspaceName: workspace?.name,

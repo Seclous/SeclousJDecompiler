@@ -980,9 +980,58 @@ void main() {
       expect(find.byKey(const Key('classView.tab.4')), findsNothing);
 
       // A new navigation drops the forward entries.
-      await tapAndSettle(tester, find.byKey(const Key('archives.back')));
+      await tapAndSettle(tester, find.byKey(const Key('breadcrumb.2'))); // the jar's detail
       expect(enabled(tester, 'dashboard.forward'), isFalse);
       expect(find.byKey(const Key('archive.classes.list')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('archives list: the breadcrumb root and a click on the selected Archives tab', (tester) async {
+      scanRepo.summary = ScanSummaryEntity(
+        lastScanAt: FakeScanRepo.scannedAt,
+        archiveCount: 4,
+        uniqueArchiveCount: 3,
+        classCount: 4,
+        largestArchives: const [
+          ArchiveSummaryEntity(
+            sha256: FakeInspectionRepo.coreSha,
+            kind: 'jar',
+            size: 3000,
+            classCount: 3,
+            path: FakeInspectionRepo.corePath,
+            locationCount: 2,
+          ),
+        ],
+      );
+      await pumpDashboard(tester);
+      await openAcme(tester);
+
+      Future<void> openClass() async {
+        await tapAndSettle(tester, find.byKey(const Key('largestArchives.${FakeInspectionRepo.coreSha}')));
+        await tapAndSettle(tester, find.byKey(const Key('archive.tab.classes')));
+        await tapAndSettle(tester, find.byKey(const Key('archive.classes.p::com.acme.billing')));
+        await tapAndSettle(tester, find.byKey(const Key('archive.classes.e:3')));
+        expect(find.byType(ClassView), findsOneWidget);
+      }
+
+      // "All archives" opens the list; back returns to the class.
+      await openClass();
+      await tapAndSettle(tester, find.byKey(const Key('breadcrumb.root')));
+      expect(find.byKey(const Key('archives.list')), findsOneWidget);
+      await mouseButton(tester, kBackMouseButton);
+      expect(find.byType(ClassView), findsOneWidget);
+
+      // Clicking the already selected Archives tab does the same.
+      await tapAndSettle(tester, find.byKey(const Key('dashboard.tab.archives')));
+      expect(find.byKey(const Key('archives.list')), findsOneWidget);
+      await mouseButton(tester, kBackMouseButton);
+      expect(find.byType(ClassView), findsOneWidget);
+
+      // On the list itself it changes nothing (no extra history entry).
+      await tapAndSettle(tester, find.byKey(const Key('breadcrumb.root')));
+      await tapAndSettle(tester, find.byKey(const Key('dashboard.tab.archives')));
+      await mouseButton(tester, kBackMouseButton);
+      expect(find.byType(ClassView), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

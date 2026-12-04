@@ -966,6 +966,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get archiveCopyPath => 'Copy path';
 
   @override
+  String get archiveBreadcrumbRoot => 'All archives';
+
+  @override
   String get archiveNone => 'none';
 
   @override

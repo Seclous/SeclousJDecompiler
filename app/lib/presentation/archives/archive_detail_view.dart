@@ -29,8 +29,9 @@ import 'package:seclous_jdecompiler/presentation/dashboard/widgets/stat_card.dar
 /// scrolled into view.
 final class ArchiveDetailView extends ConsumerStatefulWidget {
   final ArchiveDetailRoute route;
-  final String backLabel;
-  final VoidCallback onBack;
+
+  /// Opens the archives list (first breadcrumb segment).
+  final VoidCallback onOpenRoot;
   final VoidCallback? Function(String prefix) onOpenPrefix;
   final void Function(String sha256, String path) onOpenArchive;
   final ValueChanged<ArchivesRoute> onOpen;
@@ -47,8 +48,7 @@ final class ArchiveDetailView extends ConsumerStatefulWidget {
 
   const ArchiveDetailView({
     required this.route,
-    required this.backLabel,
-    required this.onBack,
+    required this.onOpenRoot,
     required this.onOpenPrefix,
     required this.onOpenArchive,
     required this.onOpen,
@@ -120,9 +120,7 @@ final class _ArchiveDetailViewState extends ConsumerState<ArchiveDetailView> wit
     final detail = detailState.value;
 
     final header = <Widget>[
-      BackLink(label: widget.backLabel, onPressed: widget.onBack),
-      const SizedBox(height: Spacing.xs),
-      ArchivePathBreadcrumb(path: route.path, onOpenPrefix: widget.onOpenPrefix),
+      ArchivePathBreadcrumb(onOpenRoot: widget.onOpenRoot, path: route.path, onOpenPrefix: widget.onOpenPrefix),
     ];
 
     if (detail == null) {

@@ -4,30 +4,8 @@ import 'package:seclous_jdecompiler/config/theme.dart';
 import 'package:seclous_jdecompiler/presentation/common/l10n/l10n_extension.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/copy_button.dart';
 
-/// "← back" link of the drill-down views (UI guidelines §9).
-final class BackLink extends StatelessWidget {
-  final String label;
-  final VoidCallback onPressed;
-
-  const BackLink({required this.label, required this.onPressed, super.key});
-
-  @override
-  Widget build(BuildContext context) => Align(
-    alignment: Alignment.centerLeft,
-    child: TextButton.icon(
-      key: const Key('archives.back'),
-      style: TextButton.styleFrom(
-        padding: const EdgeInsets.symmetric(horizontal: Spacing.s),
-        minimumSize: Size.zero,
-      ),
-      onPressed: onPressed,
-      icon: const Icon(Icons.arrow_back, size: 16),
-      label: Text(label, overflow: TextOverflow.ellipsis),
-    ),
-  );
-}
-
-/// Archive path with original names, one segment per nesting level (`app.ear !/ web.war !/ …`).
+/// Breadcrumb of the drill-down views: an "All archives" segment that opens the archives list, then the
+/// archive path with original names, one segment per nesting level (`app.ear !/ web.war !/ …`).
 /// Segments that are archives of the workspace can be opened; the full path can be copied.
 final class ArchivePathBreadcrumb extends StatelessWidget {
   /// Display path (`/opt/app.ear!/WEB-INF/lib/core.jar!/com/acme/Foo.class`).
@@ -36,7 +14,10 @@ final class ArchivePathBreadcrumb extends StatelessWidget {
   /// Opens the archive at the given prefix of [path]; `null` if the prefix isn't an archive.
   final VoidCallback? Function(String prefix) onOpenPrefix;
 
-  const ArchivePathBreadcrumb({required this.path, required this.onOpenPrefix, super.key});
+  /// Opens the archives list (the "All archives" segment).
+  final VoidCallback onOpenRoot;
+
+  const ArchivePathBreadcrumb({required this.path, required this.onOpenPrefix, required this.onOpenRoot, super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -65,6 +46,19 @@ final class ArchivePathBreadcrumb extends StatelessWidget {
 
     return Row(
       children: [
+        // Pinned left: stays visible while a long path is scrolled to its end.
+        TextButton.icon(
+          key: const Key('breadcrumb.root'),
+          style: TextButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: Spacing.s),
+            minimumSize: Size.zero,
+          ),
+          onPressed: onOpenRoot,
+          icon: const Icon(Icons.inventory_2_outlined, size: 16),
+          label: Text(context.l10n.archiveBreadcrumbRoot),
+        ),
+        Icon(Icons.chevron_right, size: 16, color: theme.colorScheme.onSurfaceVariant),
+        const SizedBox(width: Spacing.xs),
         Expanded(
           // Left-aligned while it fits; scrolled to the end (innermost level) when it doesn't.
           child: LayoutBuilder(
