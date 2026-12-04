@@ -245,6 +245,33 @@ final class ZipReader {
     return builder.takeBytes();
   }
 
+  /// Fallback detection for ZIPs that don't start with a local header (data prefixed to the archive,
+  /// a split-archive marker `PK\7\8`, an empty archive): `true` if the last 64 KiB hold an end-of-central-
+  /// directory record whose comment ends exactly at the end of [source] and the central directory it
+  /// points to can be read. An empty central directory only counts when the record starts the data
+  /// (a real empty ZIP), and multi-disk archives count (opening them reports them as unsupported).
+  static bool hasCentralDirectory(ByteSource source) {
+    if (source.length < _eocdSize) return false;
+    final searchStart = (source.length - _eocdSize - _maxCommentLength).clamp(0, source.length);
+    final tail = _Bytes(source.read(searchStart, source.length - searchStart));
+    int? eocdPos;
+    for (var i = tail.length - _eocdSize; i >= 0; i--) {
+      if (tail.u32(i) == _eocdSignature && i + _eocdSize + tail.u16(i + 20) == tail.length) {
+        eocdPos = searchStart + i;
+        break;
+      }
+    }
+    if (eocdPos == null) return false;
+    try {
+      final reader = ZipReader.open(source);
+      return reader.entries.isNotEmpty || eocdPos == 0;
+    } on ZipUnsupportedException {
+      return true;
+    } on ZipFormatException {
+      return false;
+    }
+  }
+
   static int _findEocd(ByteSource source) {
     if (source.length < _eocdSize) throw const ZipFormatException('Too short for a ZIP archive');
     final searchStart = (source.length - _eocdSize - _maxCommentLength).clamp(0, source.length);
