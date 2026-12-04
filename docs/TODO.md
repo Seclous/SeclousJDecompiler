@@ -4,7 +4,7 @@
 > whenever a feature is started, finished or re-scoped. Source of truth for scope and IDs is
 > [`feature-list.md`](feature-list.md); this file only tracks what is still open.
 >
-> Last updated: 2026-12-03
+> Last updated: 2026-12-04
 
 ## Done
 
@@ -24,6 +24,7 @@
 - UI: a *Usages* row (list or graph) opens the user class on its *Source* tab, scrolled to the first use of the class / member, line flashed amber (~1.6 s)
 - F5 Code viewer: highlighted source with line numbers (F5.1), *Bytecode* tab via `javap -c -p`, only with a JDK (F5.2), clickable type names and method/field names (open their usages) resolved through the xref index (F5.3)
 - F7 Search: Search Everywhere / Go to File (Ctrl+Shift+F = *All*, Ctrl+Shift+N = *Files*, both global even inside code views and text fields; Shift Shift, top-bar search; F7.1) with a file-mask and archive filter (± nested) on every tab, kept for the session; class files searched by their decompiled source or, until decompiled, by their string constants + member names (F7.3, index only), find bar in code and text views (Ctrl+F, F3 / Shift+F3; F7.4). FTS5 trigram index (DB schema v9) filled by *Index* + decompilation. Find in Files dialog removed 2026-12-03 (text-search backend `SearchTextUseCase` + doc index kept, unused in the UI)
+- UI: Findings tab, labelled *Diagnostics* (d6, in progress): all findings of every job, severity / type / text filters with counts, virtualized table, detail panel (message, path, archive + SHA-256, job + time, technical details) with *Open archive* / *Open class*; overview *Latest findings → Show all*. The Classes tab (d4) was dropped by user decision 2026-12-04
 
 ## Open — MVP
 
@@ -38,8 +39,13 @@
 
 ## Open — UI (drill-down views, `mockups/d1–d6`)
 
-- [ ] Classes tab (d4)
-- [ ] Findings tab (d6)
+- [ ] Findings tab (d6) follow-ups
+  - [ ] *Export* (JSON / CSV, with F8)
+  - [ ] *Retry failed decompiles* (all / selected decompiler findings)
+  - [ ] *Show in file manager* (input files and extracted copies)
+  - [ ] Finding count badge on the top-bar tab
+  - [ ] *Impact* line (what was skipped / recovered) — needs the jobs to store it
+  - [ ] Keyboard navigation in the table (↑↓)
 
 ### Follow-ups from F3 (d1–d3)
 

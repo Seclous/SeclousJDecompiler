@@ -152,16 +152,10 @@ abstract class AppLocalizations {
   /// **'Archives'**
   String get dashboardTabArchives;
 
-  /// Main-window tab: workspace-wide class search.
-  ///
-  /// In en, this message translates to:
-  /// **'Classes'**
-  String get dashboardTabClasses;
-
   /// Main-window tab: problems found while scanning/decompiling.
   ///
   /// In en, this message translates to:
-  /// **'Findings'**
+  /// **'Diagnostics'**
   String get dashboardTabFindings;
 
   /// Workspace switcher label when no workspace is open.
@@ -320,12 +314,6 @@ abstract class AppLocalizations {
   /// **'{count, plural, =0{No inputs} =1{1 input} other{{count} inputs}} · created {date}'**
   String workspaceSummary(int count, String date);
 
-  /// Explanation on a tab page whose feature does not exist yet (workspace already scanned).
-  ///
-  /// In en, this message translates to:
-  /// **'This view is not available yet.'**
-  String get dashboardTabUnavailableMessage;
-
   /// Button: scan the workspace inputs for the first time.
   ///
   /// In en, this message translates to:
@@ -449,7 +437,7 @@ abstract class AppLocalizations {
   /// Overview extraction card: entries not extracted or with a checksum mismatch.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{1 entry was skipped or failed verification (see findings)} other{{count} entries were skipped or failed verification (see findings)}}'**
+  /// **'{count, plural, =1{1 entry was skipped or failed verification (see Diagnostics)} other{{count} entries were skipped or failed verification (see Diagnostics)}}'**
   String extractionProblems(int count);
 
   /// Label before the path of the folder that holds the extracted archives.
@@ -540,7 +528,7 @@ abstract class AppLocalizations {
   /// Overview decompilation card: classes both decompilers failed on.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{1 class could not be decompiled (see findings)} other{{count} classes could not be decompiled (see findings)}}'**
+  /// **'{count, plural, =1{1 class could not be decompiled (see Diagnostics)} other{{count} classes could not be decompiled (see Diagnostics)}}'**
   String decompilationFailed(int count);
 
   /// Subtitle of the overview header after a scan: number of inputs and time of the last scan.
@@ -588,7 +576,7 @@ abstract class AppLocalizations {
   /// Stat card title: number of findings.
   ///
   /// In en, this message translates to:
-  /// **'Findings'**
+  /// **'Diagnostics'**
   String get overviewStatFindings;
 
   /// Stat card subtitle: findings by severity.
@@ -660,13 +648,13 @@ abstract class AppLocalizations {
   /// Card title: most recent findings.
   ///
   /// In en, this message translates to:
-  /// **'Latest findings'**
+  /// **'Latest diagnostics'**
   String get overviewLatestFindings;
 
   /// Empty state of the latest-findings card.
   ///
   /// In en, this message translates to:
-  /// **'No findings.'**
+  /// **'No diagnostics.'**
   String get overviewNoFindings;
 
   /// Severity label of a finding.
@@ -680,6 +668,288 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Warning'**
   String get findingSeverityWarning;
+
+  /// Finding type label (filter, table, detail).
+  ///
+  /// In en, this message translates to:
+  /// **'Archive corrupt'**
+  String get findingTypeArchiveCorrupt;
+
+  /// Finding type label (filter, table, detail).
+  ///
+  /// In en, this message translates to:
+  /// **'Unsupported archive'**
+  String get findingTypeUnsupportedArchive;
+
+  /// Finding type label (filter, table, detail).
+  ///
+  /// In en, this message translates to:
+  /// **'Path traversal rejected'**
+  String get findingTypePathTraversal;
+
+  /// Finding type label (filter, table, detail).
+  ///
+  /// In en, this message translates to:
+  /// **'Nesting too deep'**
+  String get findingTypeNestingTooDeep;
+
+  /// Finding type label (filter, table, detail).
+  ///
+  /// In en, this message translates to:
+  /// **'Permission denied'**
+  String get findingTypePermissionDenied;
+
+  /// Finding type label (filter, table, detail).
+  ///
+  /// In en, this message translates to:
+  /// **'Input not found'**
+  String get findingTypeInputNotFound;
+
+  /// Finding type label (filter, table, detail).
+  ///
+  /// In en, this message translates to:
+  /// **'Checksum mismatch'**
+  String get findingTypeChecksumMismatch;
+
+  /// Finding type label (filter, table, detail).
+  ///
+  /// In en, this message translates to:
+  /// **'Archive changed'**
+  String get findingTypeArchiveChanged;
+
+  /// Finding type label (filter, table, detail).
+  ///
+  /// In en, this message translates to:
+  /// **'Write failed'**
+  String get findingTypeWriteFailed;
+
+  /// Finding type label (filter, table, detail).
+  ///
+  /// In en, this message translates to:
+  /// **'Decompiler failed'**
+  String get findingTypeDecompilerFailed;
+
+  /// Finding type label (filter, table, detail).
+  ///
+  /// In en, this message translates to:
+  /// **'Decompiler timeout'**
+  String get findingTypeDecompilerTimeout;
+
+  /// Finding type label (filter, table, detail).
+  ///
+  /// In en, this message translates to:
+  /// **'Class file corrupt'**
+  String get findingTypeClassFileCorrupt;
+
+  /// Finding type label (filter, table, detail).
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get findingTypeUnknown;
+
+  /// Job that produced a finding.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan'**
+  String get findingJobScan;
+
+  /// Job that produced a finding.
+  ///
+  /// In en, this message translates to:
+  /// **'Extraction'**
+  String get findingJobExtract;
+
+  /// Job that produced a finding.
+  ///
+  /// In en, this message translates to:
+  /// **'Index'**
+  String get findingJobIndex;
+
+  /// Job that produced a finding.
+  ///
+  /// In en, this message translates to:
+  /// **'Decompilation'**
+  String get findingJobDecompile;
+
+  /// Job that produced a finding.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get findingJobUnknown;
+
+  /// Hint of the Findings tab text filter.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter by path or message…'**
+  String get findingsFilterHint;
+
+  /// Severity filter chip with formatted count.
+  ///
+  /// In en, this message translates to:
+  /// **'All {count}'**
+  String findingsSeverityAll(String count);
+
+  /// Severity filter chip with formatted count.
+  ///
+  /// In en, this message translates to:
+  /// **'Errors {count}'**
+  String findingsSeverityErrors(String count);
+
+  /// Severity filter chip with formatted count.
+  ///
+  /// In en, this message translates to:
+  /// **'Warnings {count}'**
+  String findingsSeverityWarnings(String count);
+
+  /// Type filter: no type selected.
+  ///
+  /// In en, this message translates to:
+  /// **'All types'**
+  String get findingsTypeAll;
+
+  /// Type filter chip: type label and formatted count.
+  ///
+  /// In en, this message translates to:
+  /// **'{type} {count}'**
+  String findingsTypeChip(String type, String count);
+
+  /// Findings table column.
+  ///
+  /// In en, this message translates to:
+  /// **'Severity'**
+  String get findingsColumnSeverity;
+
+  /// Findings table column.
+  ///
+  /// In en, this message translates to:
+  /// **'Type'**
+  String get findingsColumnType;
+
+  /// Findings table column.
+  ///
+  /// In en, this message translates to:
+  /// **'Item'**
+  String get findingsColumnItem;
+
+  /// Findings table column.
+  ///
+  /// In en, this message translates to:
+  /// **'Job'**
+  String get findingsColumnJob;
+
+  /// Findings table column.
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get findingsColumnTime;
+
+  /// Footer of the findings table (formatted counts).
+  ///
+  /// In en, this message translates to:
+  /// **'{shown} of {total} diagnostics'**
+  String findingsShown(String shown, String total);
+
+  /// Findings tab without findings.
+  ///
+  /// In en, this message translates to:
+  /// **'No diagnostics'**
+  String get findingsEmptyTitle;
+
+  /// Explanation of the empty Findings tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Scanning, extraction, indexing and decompilation found no problems.'**
+  String get findingsEmptyMessage;
+
+  /// Findings table: the filter hides everything.
+  ///
+  /// In en, this message translates to:
+  /// **'No diagnostics match the filter.'**
+  String get findingsNoMatch;
+
+  /// Button: reset the findings filter.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear filter'**
+  String get findingsClearFilter;
+
+  /// Detail panel without a selection.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a diagnostic to see its details.'**
+  String get findingsSelectHint;
+
+  /// Detail panel title.
+  ///
+  /// In en, this message translates to:
+  /// **'Diagnostic'**
+  String get findingsDetailTitle;
+
+  /// Detail panel label.
+  ///
+  /// In en, this message translates to:
+  /// **'Severity'**
+  String get findingsDetailSeverity;
+
+  /// Detail panel label.
+  ///
+  /// In en, this message translates to:
+  /// **'Type'**
+  String get findingsDetailType;
+
+  /// Detail panel label.
+  ///
+  /// In en, this message translates to:
+  /// **'Path'**
+  String get findingsDetailPath;
+
+  /// Detail panel label.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive'**
+  String get findingsDetailArchive;
+
+  /// Detail panel label.
+  ///
+  /// In en, this message translates to:
+  /// **'SHA-256'**
+  String get findingsDetailSha256;
+
+  /// Detail panel label.
+  ///
+  /// In en, this message translates to:
+  /// **'Job'**
+  String get findingsDetailJob;
+
+  /// Detail panel label.
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get findingsDetailTime;
+
+  /// Expandable section with the raw error text.
+  ///
+  /// In en, this message translates to:
+  /// **'Technical details'**
+  String get findingsDetailTechnical;
+
+  /// Detail panel note when the finding archive cannot be opened.
+  ///
+  /// In en, this message translates to:
+  /// **'The archive is no longer in the inventory (rescanned or input removed).'**
+  String get findingsArchiveGone;
+
+  /// Action: open the archive of a finding.
+  ///
+  /// In en, this message translates to:
+  /// **'Open archive'**
+  String get findingsOpenArchive;
+
+  /// Action: open the class a finding is about.
+  ///
+  /// In en, this message translates to:
+  /// **'Open class'**
+  String get findingsOpenClass;
 
   /// Title of the dialog that creates a workspace.
   ///
@@ -1140,7 +1410,7 @@ abstract class AppLocalizations {
   /// Archives table column.
   ///
   /// In en, this message translates to:
-  /// **'Findings'**
+  /// **'Diagnostics'**
   String get archivesColumnFindings;
 
   /// Label: SHA-256 hash.
@@ -1182,7 +1452,7 @@ abstract class AppLocalizations {
   /// Status facet value.
   ///
   /// In en, this message translates to:
-  /// **'With findings'**
+  /// **'With diagnostics'**
   String get archivesStatusFindings;
 
   /// Status facet value: archive occurs more than once.
@@ -1242,7 +1512,7 @@ abstract class AppLocalizations {
   /// Archive detail tab with count.
   ///
   /// In en, this message translates to:
-  /// **'Findings ({count})'**
+  /// **'Diagnostics ({count})'**
   String archiveTabFindings(int count);
 
   /// Tag: Automatic-Module-Name from the manifest.

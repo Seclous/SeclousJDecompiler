@@ -75,7 +75,7 @@
 ## 9. Main window
 
 - **Dashboard first** (reference: `mockups/3-dashboard.html`).
-- **Top bar:** workspace switcher and top-level tabs *Overview · Archives · Classes · Findings* on the
+- **Top bar:** workspace switcher and top-level tabs *Overview · Archives · Diagnostics* on the
   left; global search (`Ctrl+Shift+F`, opens *Search Everywhere*) and settings on the right. On narrow windows the tabs collapse into a three-dots menu
   next to the selected tab.
 - **Overview (home):** page header with actions (*Add inputs*, *Export inventory*, *Decompile all*); stat cards
@@ -97,8 +97,7 @@
     members (a member opens its *Usages*; one used exactly once opens that use directly). *Usages*: used by (class or picked member) and uses (archive · JDK · unresolved);
     rows open the class, in another archive on top of the drill-down stack; for a member they show how often the class uses it and expand
     into the individual uses (line + text), each opening the class at that use. While a use is open, *Source* shows a step bar (previous / next).
-  - **Classes:** workspace-wide class browser with filters (Java, access, archive). Searching lives in the search
-    popups (below), not in this tab.
+  - **Classes** (no top-level tab, by user decision): classes are found via Search Everywhere and browsed per archive.
   - **Dependencies** (no top-level tab, by user decision): shown per archive in the archive detail's *Dependencies*
     sub-tab (depends on / used by with reference counts, unresolved references). Without an index it and the class
     view's *Usages* sub-tab offer *Build index*.
@@ -106,5 +105,6 @@
     Archives, live results (name + muted archive and path), ↑↓ select, Enter open, Esc close. A filter row on every
     tab: file mask, archive (button opening a searchable, virtualized archive list; *All archives* by default) with
     "include nested", and a clear button. The archive detail's *Search in archive* opens it limited to that archive.
-  - **Findings:** counts per type, filter by type/severity/path, detail panel with localized message, impact,
+  - **Diagnostics** (the findings of all jobs; "Diagnosen" in German): counts per type, filter by type/severity/path, detail panel with localized message, impact,
     expandable technical details and actions (open archive, copy path, show in file manager, retry decompile).
+    A decompiler or class-file finding also opens its class. The overview's *Latest diagnostics* links here (*Show all*).

@@ -40,10 +40,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get dashboardTabArchives => 'Archive';
 
   @override
-  String get dashboardTabClasses => 'Klassen';
-
-  @override
-  String get dashboardTabFindings => 'Befunde';
+  String get dashboardTabFindings => 'Diagnosen';
 
   @override
   String get dashboardWorkspaceNone => 'Kein Arbeitsbereich';
@@ -135,9 +132,6 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get dashboardTabUnavailableMessage => 'Diese Ansicht ist noch nicht verfügbar.';
-
-  @override
   String get scanStart => 'Scannen';
 
   @override
@@ -214,8 +208,8 @@ class AppLocalizationsDe extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count Einträge wurden übersprungen oder haben die Prüfung nicht bestanden (siehe Befunde)',
-      one: '1 Eintrag wurde übersprungen oder hat die Prüfung nicht bestanden (siehe Befunde)',
+      other: '$count Einträge wurden übersprungen oder haben die Prüfung nicht bestanden (siehe Diagnosen)',
+      one: '1 Eintrag wurde übersprungen oder hat die Prüfung nicht bestanden (siehe Diagnosen)',
     );
     return '$_temp0';
   }
@@ -279,8 +273,8 @@ class AppLocalizationsDe extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count Klassen konnten nicht dekompiliert werden (siehe Befunde)',
-      one: '1 Klasse konnte nicht dekompiliert werden (siehe Befunde)',
+      other: '$count Klassen konnten nicht dekompiliert werden (siehe Diagnosen)',
+      one: '1 Klasse konnte nicht dekompiliert werden (siehe Diagnosen)',
     );
     return '$_temp0';
   }
@@ -329,7 +323,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get overviewStatFindings => 'Befunde';
+  String get overviewStatFindings => 'Diagnosen';
 
   @override
   String overviewStatFindingsSplit(String errors, String warnings) {
@@ -369,16 +363,167 @@ class AppLocalizationsDe extends AppLocalizations {
   String get overviewNoClasses => 'Keine Klassen gefunden.';
 
   @override
-  String get overviewLatestFindings => 'Neueste Befunde';
+  String get overviewLatestFindings => 'Neueste Diagnosen';
 
   @override
-  String get overviewNoFindings => 'Keine Befunde.';
+  String get overviewNoFindings => 'Keine Diagnosen.';
 
   @override
   String get findingSeverityError => 'Fehler';
 
   @override
   String get findingSeverityWarning => 'Warnung';
+
+  @override
+  String get findingTypeArchiveCorrupt => 'Archiv beschädigt';
+
+  @override
+  String get findingTypeUnsupportedArchive => 'Nicht unterstütztes Archiv';
+
+  @override
+  String get findingTypePathTraversal => 'Pfad-Traversal abgewiesen';
+
+  @override
+  String get findingTypeNestingTooDeep => 'Zu tief verschachtelt';
+
+  @override
+  String get findingTypePermissionDenied => 'Zugriff verweigert';
+
+  @override
+  String get findingTypeInputNotFound => 'Eingabe nicht gefunden';
+
+  @override
+  String get findingTypeChecksumMismatch => 'Prüfsumme abweichend';
+
+  @override
+  String get findingTypeArchiveChanged => 'Archiv geändert';
+
+  @override
+  String get findingTypeWriteFailed => 'Schreiben fehlgeschlagen';
+
+  @override
+  String get findingTypeDecompilerFailed => 'Dekompilierung fehlgeschlagen';
+
+  @override
+  String get findingTypeDecompilerTimeout => 'Dekompilierung: Zeitüberschreitung';
+
+  @override
+  String get findingTypeClassFileCorrupt => 'Klassendatei beschädigt';
+
+  @override
+  String get findingTypeUnknown => 'Sonstige';
+
+  @override
+  String get findingJobScan => 'Scan';
+
+  @override
+  String get findingJobExtract => 'Extraktion';
+
+  @override
+  String get findingJobIndex => 'Index';
+
+  @override
+  String get findingJobDecompile => 'Dekompilierung';
+
+  @override
+  String get findingJobUnknown => 'Sonstige';
+
+  @override
+  String get findingsFilterHint => 'Nach Pfad oder Meldung filtern…';
+
+  @override
+  String findingsSeverityAll(String count) {
+    return 'Alle $count';
+  }
+
+  @override
+  String findingsSeverityErrors(String count) {
+    return 'Fehler $count';
+  }
+
+  @override
+  String findingsSeverityWarnings(String count) {
+    return 'Warnungen $count';
+  }
+
+  @override
+  String get findingsTypeAll => 'Alle Typen';
+
+  @override
+  String findingsTypeChip(String type, String count) {
+    return '$type $count';
+  }
+
+  @override
+  String get findingsColumnSeverity => 'Schweregrad';
+
+  @override
+  String get findingsColumnType => 'Typ';
+
+  @override
+  String get findingsColumnItem => 'Element';
+
+  @override
+  String get findingsColumnJob => 'Job';
+
+  @override
+  String get findingsColumnTime => 'Zeit';
+
+  @override
+  String findingsShown(String shown, String total) {
+    return '$shown von $total Diagnosen';
+  }
+
+  @override
+  String get findingsEmptyTitle => 'Keine Diagnosen';
+
+  @override
+  String get findingsEmptyMessage => 'Scan, Extraktion, Indexierung und Dekompilierung haben keine Probleme gefunden.';
+
+  @override
+  String get findingsNoMatch => 'Keine Diagnose passt zum Filter.';
+
+  @override
+  String get findingsClearFilter => 'Filter zurücksetzen';
+
+  @override
+  String get findingsSelectHint => 'Diagnose auswählen, um die Details zu sehen.';
+
+  @override
+  String get findingsDetailTitle => 'Diagnose';
+
+  @override
+  String get findingsDetailSeverity => 'Schweregrad';
+
+  @override
+  String get findingsDetailType => 'Typ';
+
+  @override
+  String get findingsDetailPath => 'Pfad';
+
+  @override
+  String get findingsDetailArchive => 'Archiv';
+
+  @override
+  String get findingsDetailSha256 => 'SHA-256';
+
+  @override
+  String get findingsDetailJob => 'Job';
+
+  @override
+  String get findingsDetailTime => 'Zeit';
+
+  @override
+  String get findingsDetailTechnical => 'Technische Details';
+
+  @override
+  String get findingsArchiveGone => 'Das Archiv ist nicht mehr im Bestand (neu gescannt oder Eingabe entfernt).';
+
+  @override
+  String get findingsOpenArchive => 'Archiv öffnen';
+
+  @override
+  String get findingsOpenClass => 'Klasse öffnen';
 
   @override
   String get createWorkspaceTitle => 'Neuer Arbeitsbereich';
@@ -661,7 +806,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get archivesColumnGav => 'Maven-GAV';
 
   @override
-  String get archivesColumnFindings => 'Befunde';
+  String get archivesColumnFindings => 'Diagnosen';
 
   @override
   String get archivesColumnSha256 => 'SHA-256';
@@ -684,7 +829,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get archivesNoClasses => 'Keine Klassen';
 
   @override
-  String get archivesStatusFindings => 'Mit Befunden';
+  String get archivesStatusFindings => 'Mit Diagnosen';
 
   @override
   String get archivesStatusDuplicates => 'Duplikate';
@@ -721,7 +866,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String archiveTabFindings(int count) {
-    return 'Befunde ($count)';
+    return 'Diagnosen ($count)';
   }
 
   @override

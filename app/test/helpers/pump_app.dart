@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:seclous_jdecompiler/config/theme.dart';
 import 'package:seclous_jdecompiler/core/bytecode/data/bytecode_repo_impl.dart';
 import 'package:seclous_jdecompiler/core/decompilation/data/decompilation_repo_impl.dart';
+import 'package:seclous_jdecompiler/core/findings/data/findings_repo_impl.dart';
 import 'package:seclous_jdecompiler/core/java_runtime/data/java_runtime_repo_impl.dart';
 import 'package:seclous_jdecompiler/core/search/data/search_repo_impl.dart';
 import 'package:seclous_jdecompiler/core/xref/data/xref_repo_impl.dart';
@@ -14,6 +15,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fake_bytecode_repo.dart';
 import 'fake_decompilation_repo.dart';
+import 'fake_findings_repo.dart';
 import 'fake_java_runtime_repo.dart';
 import 'fake_search_repo.dart';
 import 'fake_xref_repo.dart';
@@ -27,7 +29,8 @@ Future<SharedPreferences> fakeSharedPreferences([Map<String, Object> values = co
 /// Overrides every provider that `main.dart` normally overrides, plus the ones that would start external
 /// processes (Java detection, decompiler bridge): [java] / [decompilation] default to fakes that report
 /// Java 21 and a workspace with nothing decompiled yet; [xref] defaults to a fake with nothing indexed,
-/// [bytecode] to a fake `javap`, [search] to a small index over the `FakeInspectionRepo` archives.
+/// [bytecode] to a fake `javap`, [search] to a small index over the `FakeInspectionRepo` archives, [findings] to
+/// `FakeFindingsRepo.sample`.
 Future<List<Override>> defaultTestOverrides([
   Map<String, Object> prefs = const {},
   FakeJavaRuntimeRepo? java,
@@ -35,6 +38,7 @@ Future<List<Override>> defaultTestOverrides([
   FakeXrefRepo? xref,
   FakeBytecodeRepo? bytecode,
   FakeSearchRepo? search,
+  FakeFindingsRepo? findings,
 ]) async {
   final sharedPreferences = await fakeSharedPreferences(prefs);
   return [
@@ -44,6 +48,7 @@ Future<List<Override>> defaultTestOverrides([
     xrefRepoProvider.overrideWithValue(xref ?? FakeXrefRepo()),
     bytecodeRepoProvider.overrideWithValue(bytecode ?? FakeBytecodeRepo()),
     searchRepoProvider.overrideWithValue(search ?? FakeSearchRepo()),
+    findingsRepoProvider.overrideWithValue(findings ?? FakeFindingsRepo()),
   ];
 }
 

@@ -497,9 +497,39 @@ void main() {
       expect(find.text('4,812'), findsOneWidget);
       expect(find.byKey(const Key('overview.notScanned')), findsNothing);
 
-      // Other tabs no longer claim to wait for a scan.
-      await tapAndSettle(tester, find.byKey(const Key('dashboard.tab.classes')));
-      expect(find.text('This view is not available yet.'), findsOneWidget);
+      // The Findings tab lists the findings now.
+      await tapAndSettle(tester, find.byKey(const Key('dashboard.tab.findings')));
+      expect(find.byKey(const Key('findings.table')), findsOneWidget);
+      expect(find.text('This view fills once the workspace inputs have been scanned.'), findsNothing);
+    });
+
+    testWidgets('there is no Classes tab', (tester) async {
+      await pumpDashboard(tester);
+      expect(DashboardTab.values.map((t) => t.name), ['overview', 'archives', 'findings']);
+      expect(find.byKey(const Key('dashboard.tab.classes')), findsNothing);
+    });
+
+    testWidgets('Latest findings → Show all opens the Findings tab; a finding opens its class', (tester) async {
+      await pumpDashboard(tester);
+      await openAcme(tester);
+      await tapAndSettle(tester, find.byKey(const Key('scan.start')));
+
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('latestFindings.showAll')),
+        200,
+        scrollable: find.descendant(of: find.byKey(const Key('overview.scroll')), matching: find.byType(Scrollable)),
+      );
+      await tapAndSettle(tester, find.byKey(const Key('latestFindings.showAll')));
+      expect(isPageVisible(tester, DashboardTab.findings), isTrue);
+
+      await tapAndSettle(tester, find.byKey(const Key('findings.row.4')));
+      await tapAndSettle(tester, find.byKey(const Key('findings.openClass')));
+      expect(isPageVisible(tester, DashboardTab.archives), isTrue);
+      expect(find.byKey(const Key('classView.tab.4')), findsOneWidget);
+
+      await tapAndSettle(tester, find.byKey(const Key('dashboard.back')));
+      expect(isPageVisible(tester, DashboardTab.findings), isTrue);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('a failing scan is shown as a SnackBar', (tester) async {
@@ -864,7 +894,7 @@ void main() {
       expect(enabled(tester, 'dashboard.forward'), isFalse);
 
       await tapAndSettle(tester, find.byKey(const Key('dashboard.tab.findings')));
-      await tapAndSettle(tester, find.byKey(const Key('dashboard.tab.classes')));
+      await tapAndSettle(tester, find.byKey(const Key('dashboard.tab.archives')));
       expect(enabled(tester, 'dashboard.back'), isTrue);
 
       await tapAndSettle(tester, find.byKey(const Key('dashboard.back')));
@@ -885,7 +915,7 @@ void main() {
       expect(isPageVisible(tester, DashboardTab.findings), isTrue);
 
       await mouseButton(tester, kForwardMouseButton);
-      expect(isPageVisible(tester, DashboardTab.classes), isTrue);
+      expect(isPageVisible(tester, DashboardTab.archives), isTrue);
       await mouseButton(tester, kBackMouseButton);
       await mouseButton(tester, kBackMouseButton);
       expect(isPageVisible(tester, DashboardTab.overview), isTrue);
