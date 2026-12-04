@@ -95,7 +95,7 @@ abstract class AppLocalizations {
   /// Application name, shown in the window title.
   ///
   /// In en, this message translates to:
-  /// **'SeclousJDecompiler'**
+  /// **'Java Decompiler'**
   String get appTitle;
 
   /// Label/tooltip for opening the settings.

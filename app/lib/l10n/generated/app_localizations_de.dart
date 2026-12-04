@@ -10,7 +10,7 @@ class AppLocalizationsDe extends AppLocalizations {
   AppLocalizationsDe([String locale = 'de']) : super(locale);
 
   @override
-  String get appTitle => 'SeclousJDecompiler';
+  String get appTitle => 'Java Decompiler';
 
   @override
   String get commonSettings => 'Einstellungen';

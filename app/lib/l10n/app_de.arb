@@ -1,7 +1,7 @@
 {
   "@@locale": "de",
 
-  "appTitle": "SeclousJDecompiler",
+  "appTitle": "Java Decompiler",
 
   "commonSettings": "Einstellungen",
   "commonDismiss": "Schließen",
