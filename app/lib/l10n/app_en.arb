@@ -1,7 +1,7 @@
 {
   "@@locale": "en",
 
-  "appTitle": "SeclousJDecompiler",
+  "appTitle": "Java Decompiler",
   "@appTitle": { "description": "Application name, shown in the window title." },
 
   "commonSettings": "Settings",

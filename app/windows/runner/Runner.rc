@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "com.seclous" "\0"
-            VALUE "FileDescription", "seclous_jdecompiler" "\0"
+            VALUE "FileDescription", "Java Decompiler" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "seclous_jdecompiler" "\0"
+            VALUE "InternalName", "java_decompiler" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 com.seclous. All rights reserved." "\0"
-            VALUE "OriginalFilename", "seclous_jdecompiler.exe" "\0"
-            VALUE "ProductName", "seclous_jdecompiler" "\0"
+            VALUE "OriginalFilename", "java_decompiler.exe" "\0"
+            VALUE "ProductName", "Java Decompiler" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

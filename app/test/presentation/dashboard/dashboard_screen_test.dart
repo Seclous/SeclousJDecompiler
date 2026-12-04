@@ -154,7 +154,7 @@ void main() {
     await pumpDashboard(tester);
 
     expect(find.byKey(const Key('dashboard.tabsMenu')), findsNothing);
-    expect(find.text('SeclousJDecompiler'), findsNothing);
+    expect(find.text('Java Decompiler'), findsNothing);
     // Search and settings are bound to the right edge.
     final barRight = tester.getTopRight(find.byType(DashboardTopBar)).dx;
     expect(tester.getTopRight(find.byTooltip('Settings (Ctrl+,)')).dx, greaterThan(barRight - 60));
