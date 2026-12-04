@@ -184,6 +184,7 @@ Java archives (jar/war/ear/zip/jmod/…), losing as little original information 
 | 2026-12-04 | **Go to line (`Ctrl+G`)** in every `HighlightedCodeView` (Source, Bytecode, entry *Text*): inline bar under the find bar (`codeView.goToLine`, field `.field` digits only, `.go`, `.close`, `.error`; Enter jumps, Esc closes, line clamped to 1…N, focus back to the code). Like `Ctrl+F` it needs the code focused (a click). With `onGoToLine(from, to)` the caller reveals the line, otherwise the view flashes it itself. Class view (`_goToLine`): first *replaces* the current history entry with `from` (the line ⅓ down the viewport), then *pushes* `sourceAt = to` with `SourceReveal.at` → back/forward scroll to and flash the line. `ClassViewLocation.sourceAt` now also applies to the *Bytecode* tab (`BytecodeView.reveal`, only its range is used). The *Source* / *Bytecode* sub-tab chips have a tooltip naming `Ctrl+F` / `Ctrl+G` (ARB `classViewCodeShortcuts`, `PopupOwner` + `AppTooltip`). docs: UI guidelines §7 + §9 class view (approved) | User request: jump to a line in Source / Bytecode, flashed, in the navigation history |
 | 2026-12-04 | **Display name "Java Decompiler"** (window title on Windows + Linux, `appTitle` EN/DE, `Runner.rc` FileDescription/ProductName). Executable `java_decompiler(.exe)` (`BINARY_NAME` on both platforms, `Runner.rc` InternalName/OriginalFilename). Dart package `seclous_jdecompiler` and Linux application id stay: the package name is never shown and renaming it touches every import | User request; a global find & replace to `Java_Decompiler` broke the build |
 | 2026-12-04 | **Drill-down back link removed** (`BackLink`, `archives.back`, `ArchivesPage.labelOf`): back / forward only via the navigation history. The archive-path breadcrumb starts with a pinned *All archives* segment (`breadcrumb.root`, ARB `archiveBreadcrumbRoot`, stays visible while a long path scrolls) that opens the archives list (facets + tree); clicking the already selected *Archives* tab (also the collapsed one) does the same. Both are history entries; on the list itself they do nothing. docs: UI guidelines §9 drill-down views (approved) | User request: keep the history buttons / mouse 4/5, drop the extra back link, easy way to the default archives view |
+| 2026-12-04 | **GitHub Actions CI/CD** (resolves the CI part of the open question): `.github/workflows/ci.yml` on every PR, push to `main` and manual dispatch = **lint** (ubuntu: `dart format --set-exit-if-changed`, `flutter analyze`, generated code up to date: `gen-l10n` + `build_runner` + format `*.g.dart`, then `git diff --exit-code`) · **test** (ubuntu + windows: `flutter test --coverage` with Temurin 21 / 11 as `SJD_TEST_JAVA_HOME` / `SJD_TEST_OLD_JAVA_HOME`, coverage gate) · **integration** (ubuntu under `xvfb-run` + windows) → **build** (`flutter build linux/windows --release`, `.tar.gz` / portable `.zip` incl. app-local `msvcp140` / `vcruntime140(_1)` DLLs, uploaded as artifacts `java-decompiler-<version>-<platform>-x64`). `.github/workflows/release.yml` on **every pushed tag**: same pipeline via `workflow_call`, `vX.Y.Z` / `X.Y.Z` tags set `--build-name`, `--build-number` = run number, then a GitHub release (`gh release create --generate-notes`, `-` in the tag = pre-release; a re-run replaces the assets). Flutter version read from `app/.fvmrc` by the composite action `.github/actions/setup-flutter` (`subosito/flutter-action`, cached). Linter/formatter = the existing `dart format` + `flutter analyze` (`analysis_options.yaml`) | User request: PR pipeline lint/test/build + tag release with ready-to-use Windows/Linux builds; linter choice left to Claude |
 
 ## Repository layout
 
@@ -224,6 +225,7 @@ docs/               arc42/, feature-list.md, ui-guidelines.md (all approved; cha
 mockups/            static HTML layout concepts 1–6 (index.html); **3-dashboard.html is the chosen main-window layout**;
                     d1–d6 = accepted drill-down views (Archives, archive detail, class view, Classes, Dependencies, Findings)
 README.md           project README (approved doc)
+.github/            workflows/ci.yml (PR / main: lint, test, integration, build), workflows/release.yml (tags → GitHub release), actions/setup-flutter
 .claude/skills/     live-debug (+ scripts/: semantics_trace.dart, vm_service_call.dart)
 ```
 
@@ -260,7 +262,7 @@ README.md           project README (approved doc)
 
 ## Open questions
 
-- **GitHub CI / branching / release workflow**: deferred by user (2026-12-02) to a later stage.
+- **Branching / release versioning policy**: deferred by user (2026-12-02); CI + tag releases exist since 2026-12-04 (decision log).
 
 ## Domain notes (from initial brief)
 

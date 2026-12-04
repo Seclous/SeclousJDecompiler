@@ -56,7 +56,7 @@
 ## Backlog
 
 - [ ] B1 Archive diff
-- [ ] B3 CI/CD pipeline and release automation (open question, deferred by user)
+- [x] B3 CI/CD pipeline and release automation — GitHub Actions `ci.yml` (PRs) + `release.yml` (tags), 2026-12-04; not yet run on GitHub
 
 ### Follow-ups from F5
 
@@ -74,7 +74,7 @@
 ### Follow-ups from F4
 
 - [ ] Decompiled sources are not exported
-- [ ] Bridge jar must be rebuilt (`tool/build_bridge.dart`) and committed after changes under `bridge/`; no CI check yet (B3)
+- [ ] Bridge jar must be rebuilt (`tool/build_bridge.dart`) and committed after changes under `bridge/`; no CI check yet (CI does not rebuild it)
 - [ ] The overview's decompilation card doesn't refresh when a background prefetch finishes (only after a batch / retry / reopen)
 - [ ] Decompile speed: 4 JVMs give ~1.8× end to end (JIT warm-up per JVM, CPU contention); further options: start the bridge early on workspace open, CDS archive for faster JVM start
 - [ ] TD-1: report the `OverlayPortal` semantics bug (dropped `traversalParentIdentifier` when popup owners share a node) to Flutter with a minimal repro; remove the `PopupOwner`/`AppTooltip` workaround once a fixed Flutter is pinned (arc42 §11)

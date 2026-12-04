@@ -1,0 +1,28 @@
+name: Set up Flutter
+description: Installs the Flutter version pinned in app/.fvmrc (cached) and fetches the app's packages.
+
+runs:
+  using: composite
+  steps:
+    - name: Read the pinned Flutter version
+      id: version
+      shell: bash
+      run: |
+        version="$(sed -n 's/.*"flutter"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' app/.fvmrc)"
+        if [ -z "$version" ]; then
+          echo "::error file=app/.fvmrc::No Flutter version found"
+          exit 1
+        fi
+        echo "flutter=$version" >> "$GITHUB_OUTPUT"
+
+    - name: Install Flutter ${{ steps.version.outputs.flutter }}
+      uses: subosito/flutter-action@v2
+      with:
+        channel: stable
+        flutter-version: ${{ steps.version.outputs.flutter }}
+        cache: true
+
+    - name: Get packages
+      shell: bash
+      working-directory: app
+      run: flutter pub get

@@ -1,0 +1,212 @@
+# Lint → test → build for Windows x64 and Linux x64.
+# Runs on every pull request and push to main; release.yml reuses it for tags.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      build-name:
+        description: Version (x.y.z) baked into the builds; empty = the version in pubspec.yaml.
+        type: string
+        default: ''
+      build-number:
+        description: Build number baked into the builds; empty = the one in pubspec.yaml.
+        type: string
+        default: ''
+      artifact-version:
+        description: Version label in the artifact / archive names; empty = short commit SHA.
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Linux packages Flutter desktop builds need (also used by the Linux integration tests).
+  LINUX_BUILD_DEPS: clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup-flutter
+
+      - name: Format (dart format, page width 120)
+        run: dart format --output=none --set-exit-if-changed .
+
+      - name: Analyze (flutter analyze, analysis_options.yaml)
+        run: flutter analyze
+
+      - name: Generated code is up to date (gen-l10n, drift)
+        run: |
+          flutter gen-l10n
+          dart run build_runner build --delete-conflicting-outputs
+          find lib -name '*.g.dart' -exec dart format {} + > /dev/null
+          if ! git diff --exit-code --stat; then
+            echo "::error::Generated code is stale. Run 'fvm flutter gen-l10n' / 'fvm dart run build_runner build', format and commit."
+            exit 1
+          fi
+
+  test:
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v5
+
+      # Java tests (tag `java`) need a modern JDK (≥ 17: bridge, javap) and an old one (< 17: refusal paths).
+      - name: Set up Java 11 + 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: |
+            11
+            21
+
+      - uses: ./.github/actions/setup-flutter
+
+      - name: Unit + widget tests with coverage
+        env:
+          SJD_TEST_JAVA_HOME: ${{ env.JAVA_HOME_21_X64 }}
+          SJD_TEST_OLD_JAVA_HOME: ${{ env.JAVA_HOME_11_X64 }}
+        run: flutter test --coverage
+
+      - name: Coverage gate (lib/core + lib/services ≥ 80 %)
+        run: dart run tool/check_coverage.dart
+
+      - name: Upload coverage
+        if: matrix.os == 'ubuntu-latest'
+        uses: actions/upload-artifact@v5
+        with:
+          name: coverage-lcov
+          path: app/coverage/lcov.info
+          retention-days: 14
+
+  integration:
+    name: Integration tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y $LINUX_BUILD_DEPS xvfb
+
+      - uses: ./.github/actions/setup-flutter
+
+      - name: Integration tests (Linux, virtual display)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a flutter test integration_test -d linux
+
+      - name: Integration tests (Windows)
+        if: runner.os == 'Windows'
+        run: flutter test integration_test -d windows
+
+  build:
+    name: Build (${{ matrix.platform }})
+    needs: [lint, test, integration]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux
+            os: ubuntu-latest
+          - platform: windows
+            os: windows-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y $LINUX_BUILD_DEPS
+
+      - uses: ./.github/actions/setup-flutter
+
+      - name: Build arguments and package name
+        id: meta
+        env:
+          BUILD_NAME: ${{ inputs.build-name }}
+          BUILD_NUMBER: ${{ inputs.build-number }}
+          ARTIFACT_VERSION: ${{ inputs.artifact-version }}
+        run: |
+          args=""
+          [ -n "$BUILD_NAME" ] && args="$args --build-name=$BUILD_NAME"
+          [ -n "$BUILD_NUMBER" ] && args="$args --build-number=$BUILD_NUMBER"
+          version="${ARTIFACT_VERSION:-${GITHUB_SHA::7}}"
+          echo "args=$args" >> "$GITHUB_OUTPUT"
+          echo "package=java-decompiler-$version-${{ matrix.platform }}-x64" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        run: flutter build ${{ matrix.platform }} --release ${{ steps.meta.outputs.args }}
+
+      - name: Package (Linux .tar.gz)
+        if: runner.os == 'Linux'
+        env:
+          PACKAGE: ${{ steps.meta.outputs.package }}
+        run: |
+          mkdir -p ../dist
+          cp -r build/linux/x64/release/bundle "../dist/$PACKAGE"
+          tar -C ../dist -czf "../dist/$PACKAGE.tar.gz" "$PACKAGE"
+          rm -rf "../dist/$PACKAGE"
+
+      # Portable zip: bundle the app-local Visual C++ runtime so it starts on machines without the redistributable.
+      - name: Package (Windows .zip)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          PACKAGE: ${{ steps.meta.outputs.package }}
+        run: |
+          $release = 'build\windows\x64\runner\Release'
+          foreach ($dll in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
+            Copy-Item "$env:WINDIR\System32\$dll" $release
+          }
+          $staging = "..\dist\$env:PACKAGE"
+          New-Item -ItemType Directory -Force $staging | Out-Null
+          Copy-Item "$release\*" $staging -Recurse
+          Compress-Archive -Path $staging -DestinationPath "..\dist\$env:PACKAGE.zip"
+          Remove-Item $staging -Recurse -Force
+
+      - name: Upload build
+        uses: actions/upload-artifact@v5
+        with:
+          name: ${{ steps.meta.outputs.package }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14
