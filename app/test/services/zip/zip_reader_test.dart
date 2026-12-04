@@ -105,6 +105,36 @@ void main() {
     expect(() => reader.readAll(reader.entries[1]), throwsA(isA<ZipUnsupportedException>()));
   });
 
+  test('hasCentralDirectory accepts ZIPs without a leading local header and rejects other data', () {
+    bool has(List<int> bytes) => ZipReader.hasCentralDirectory(MemoryByteSource(Uint8List.fromList(bytes)));
+    final zip = buildZip([ZipTestEntry('a.txt', 'hello'.codeUnits)], comment: 'note');
+
+    expect(has(zip), isTrue);
+    expect(has(buildZip([ZipTestEntry('a.txt', 'hello'.codeUnits)], prefix: '#!/bin/sh\nexit 0\n'.codeUnits)), isTrue);
+    expect(has(buildZip([ZipTestEntry('a.txt', 'hello'.codeUnits)], prefix: [0x50, 0x4b, 0x07, 0x08])), isTrue);
+    expect(
+      has(
+        buildZip(
+          [
+            ZipTestEntry('a.txt', [1, 2]),
+          ],
+          zip64: true,
+          prefix: [9, 9],
+        ),
+      ),
+      isTrue,
+    );
+    expect(has(buildZip(const [])), isTrue, reason: 'an empty ZIP');
+
+    expect(has(const []), isFalse);
+    expect(has(Uint8List(4096)), isFalse);
+    expect(has([...List.filled(100, 1), ...buildZip(const [])]), isFalse, reason: 'empty directory after data');
+    expect(has([...zip, 0]), isFalse, reason: 'comment does not end at the end of the data');
+    // Central header (46 + name 5) before the end record (22 + comment 4).
+    final badCd = Uint8List.fromList(zip)..[zip.length - 26 - 51] ^= 0xff;
+    expect(has(badCd), isFalse, reason: 'central directory header signature broken');
+  });
+
   test('FileByteSource reads ranges and rejects reads past the end', () async {
     final temp = await Directory.systemTemp.createTemp('byte_source_test_');
     addTearDown(() => temp.delete(recursive: true));

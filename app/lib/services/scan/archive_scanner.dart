@@ -114,6 +114,12 @@ final class ArchiveScanner {
     return _knownKinds.contains(kind) ? kind : 'zip';
   }
 
+  /// `true` if [name]'s extension is a known archive kind (`a/b/lib.zip`).
+  static bool hasArchiveExtension(String name) {
+    final ext = p.posix.extension(name.replaceAll(r'\', '/')).toLowerCase();
+    return ext.length > 1 && _knownKinds.contains(ext.substring(1));
+  }
+
   // ----- discovery -----
 
   Future<void> _discover(ScanInputIn input, List<(int, String)> files) async {
@@ -167,7 +173,9 @@ final class ArchiveScanner {
     try {
       if (source.length < 4) return;
       final magic = source.read(0, 4);
-      if (_startsWith(magic, _zipMagic) || _startsWith(magic, _jmodMagic)) {
+      if (_startsWith(magic, _zipMagic) ||
+          _startsWith(magic, _jmodMagic) ||
+          (!_startsWith(magic, _classMagic) && ZipReader.hasCentralDirectory(source))) {
         await _scanArchive(
           source,
           inputId: inputId,
@@ -292,10 +300,14 @@ final class ArchiveScanner {
         }
         final magic = reader.readPrefix(entry, 4);
         final isJmod = _startsWith(magic, _jmodMagic);
-        if (!_startsWith(magic, _zipMagic) && !isJmod) continue;
+        // Without a ZIP/jmod header only entries named like archives are probed for an end-of-central-
+        // directory record: probing means decompressing the whole entry.
+        final probe = !_startsWith(magic, _zipMagic) && !isJmod;
+        if (probe && !hasArchiveExtension(entry.name)) continue;
 
         final nestedPath = '$path!/${entry.name}';
         if (depth + 1 > maxDepth) {
+          if (probe) continue; // Unknown whether it's an archive at all: no finding.
           _addFinding(FindingKindIn.nestingTooDeep, nestedPath, 'Limit $maxDepth', sha256);
           continue;
         }
@@ -307,6 +319,7 @@ final class ArchiveScanner {
           kind: kindOf(entry.name, jmodHeader: isJmod),
           depth: depth + 1,
           parentIndex: locationIndex,
+          probe: probe,
         );
       } on ZipFormatException catch (e) {
         corrupt ??= '${entry.name}: ${e.message}';
@@ -334,9 +347,11 @@ final class ArchiveScanner {
     required String kind,
     required int depth,
     required int parentIndex,
+    bool probe = false,
   }) async {
     if (entry.uncompressedSize <= memoryLimit) {
       final source = MemoryByteSource(reader.readAll(entry));
+      if (probe && !ZipReader.hasCentralDirectory(source)) return;
       return _scanArchive(source, inputId: inputId, path: path, kind: kind, depth: depth, parentIndex: parentIndex);
     }
 
@@ -353,6 +368,7 @@ final class ArchiveScanner {
     }
     final source = FileByteSource.open(temp.path);
     try {
+      if (probe && !ZipReader.hasCentralDirectory(source)) return;
       await _scanArchive(source, inputId: inputId, path: path, kind: kind, depth: depth, parentIndex: parentIndex);
     } finally {
       source.close();

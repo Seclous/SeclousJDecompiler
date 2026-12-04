@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import 'package:seclous_jdecompiler/services/scan/archive_scanner.dart';
 import 'package:seclous_jdecompiler/services/scan/scan_in.dart';
 
+import '../../helpers/zip_builder.dart';
 import 'scan_fixtures.dart';
 
 void main() {
@@ -126,6 +127,42 @@ void main() {
     expect(result.locations, hasLength(9));
     final tempFiles = Directory(tempDir).existsSync() ? Directory(tempDir).listSync() : const <FileSystemEntity>[];
     expect(tempFiles, isEmpty);
+  });
+
+  test('detects ZIPs without a leading local header by their end-of-central-directory record', () async {
+    final dir = Directory(p.join(temp.path, 'eocd'))..createSync();
+    final inner = buildZip([ZipTestEntry('A.class', classBytes(52))], prefix: [0x50, 0x4b, 0x07, 0x08]);
+    final outer = buildZip([
+      ZipTestEntry('lib/spanned.zip', inner),
+      ZipTestEntry('data/spanned.dat', inner), // not named like an archive: not probed
+      ZipTestEntry('lib/fake.zip', List.filled(64, 1)),
+    ], prefix: '#!/bin/sh\nexec java -jar "\$0"\n'.codeUnits);
+    File(p.join(dir.path, 'launcher.jar')).writeAsBytesSync(outer);
+    File(p.join(dir.path, 'empty.zip')).writeAsBytesSync(buildZip(const []));
+    File(p.join(dir.path, 'random.bin')).writeAsBytesSync(List.filled(4096, 3));
+
+    Future<void> check(ScanResultIn result) async {
+      final launcher = p.join(dir.path, 'launcher.jar');
+      expect(result.locations.map((l) => l.path).toSet(), {
+        launcher,
+        '$launcher!/lib/spanned.zip',
+        p.join(dir.path, 'empty.zip'),
+      });
+      final nested = result.locations.firstWhere((l) => l.path.endsWith('spanned.zip'));
+      expect(result.archives[nested.archiveIndex].kind, 'zip');
+      expect(result.archives[nested.archiveIndex].classVersions, {52: 1});
+      expect(result.findings, isEmpty);
+    }
+
+    await check(await scanner().scan([ScanInputIn(id: 1, path: dir.path)]));
+    await check(await scanner(memoryLimit: 0).scan([ScanInputIn(id: 1, path: dir.path)]));
+  });
+
+  test('hasArchiveExtension knows the archive kinds', () {
+    expect(ArchiveScanner.hasArchiveExtension('lib/a.ZIP'), isTrue);
+    expect(ArchiveScanner.hasArchiveExtension('a.jar'), isTrue);
+    expect(ArchiveScanner.hasArchiveExtension('a.dat'), isFalse);
+    expect(ArchiveScanner.hasArchiveExtension('zip'), isFalse);
   });
 
   test('missing inputs become findings', () async {
