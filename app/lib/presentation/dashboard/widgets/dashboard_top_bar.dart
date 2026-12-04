@@ -114,7 +114,9 @@ final class DashboardTopBar extends StatelessWidget {
                 return Row(
                   children: [
                     if (collapsed)
-                      _CollapsedTabs(selectedTab: selectedTab, onTabSelected: onTabSelected)
+                      Flexible(
+                        child: _CollapsedTabs(selectedTab: selectedTab, onTabSelected: onTabSelected),
+                      )
                     else
                       for (final tab in DashboardTab.values)
                         Padding(
@@ -218,11 +220,14 @@ final class _CollapsedTabs extends StatelessWidget {
           ),
         ),
         const SizedBox(width: Spacing.xs),
-        _NavTab(
-          label: selectedTab.label(l10n),
-          selected: true,
-          onPressed: () {},
-          key: Key('dashboard.tab.${selectedTab.name}'),
+        // Shrinks (ellipsis) when a long label and a wide workspace name leave too little room.
+        Flexible(
+          child: _NavTab(
+            label: selectedTab.label(l10n),
+            selected: true,
+            onPressed: () {},
+            key: Key('dashboard.tab.${selectedTab.name}'),
+          ),
         ),
       ],
     );
@@ -250,7 +255,7 @@ final class _NavTab extends StatelessWidget {
           textStyle: TextStyle(fontWeight: selected ? FontWeight.w600 : FontWeight.w400),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Styling.controlRadius)),
         ),
-        child: Text(label),
+        child: Text(label, maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis),
       ),
     );
   }

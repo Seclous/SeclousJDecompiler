@@ -64,6 +64,7 @@ final class WorkspaceOverview extends StatelessWidget {
   /// Opens an archive in the Archives tab / shows the tab (`null` hides the links).
   final ValueChanged<ArchiveSummaryEntity>? onOpenArchive;
   final VoidCallback? onShowAllArchives;
+  final VoidCallback? onShowAllFindings;
 
   const WorkspaceOverview({
     required this.workspace,
@@ -89,6 +90,7 @@ final class WorkspaceOverview extends StatelessWidget {
     this.summaryError,
     this.onOpenArchive,
     this.onShowAllArchives,
+    this.onShowAllFindings,
     super.key,
   });
 
@@ -197,7 +199,7 @@ final class WorkspaceOverview extends StatelessWidget {
                     const SizedBox(height: Spacing.l),
                     _Pair(
                       wide: wide,
-                      left: LatestFindingsCard(findings: summary.latestFindings),
+                      left: LatestFindingsCard(findings: summary.latestFindings, onShowAll: onShowAllFindings),
                       right: _InputsCard(inputs: workspace.inputs),
                     ),
                   ] else ...[

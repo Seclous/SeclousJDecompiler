@@ -40,10 +40,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dashboardTabArchives => 'Archives';
 
   @override
-  String get dashboardTabClasses => 'Classes';
-
-  @override
-  String get dashboardTabFindings => 'Findings';
+  String get dashboardTabFindings => 'Diagnostics';
 
   @override
   String get dashboardWorkspaceNone => 'No workspace';
@@ -133,9 +130,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get dashboardTabUnavailableMessage => 'This view is not available yet.';
-
-  @override
   String get scanStart => 'Scan';
 
   @override
@@ -212,8 +206,8 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count entries were skipped or failed verification (see findings)',
-      one: '1 entry was skipped or failed verification (see findings)',
+      other: '$count entries were skipped or failed verification (see Diagnostics)',
+      one: '1 entry was skipped or failed verification (see Diagnostics)',
     );
     return '$_temp0';
   }
@@ -276,8 +270,8 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count classes could not be decompiled (see findings)',
-      one: '1 class could not be decompiled (see findings)',
+      other: '$count classes could not be decompiled (see Diagnostics)',
+      one: '1 class could not be decompiled (see Diagnostics)',
     );
     return '$_temp0';
   }
@@ -326,7 +320,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get overviewStatFindings => 'Findings';
+  String get overviewStatFindings => 'Diagnostics';
 
   @override
   String overviewStatFindingsSplit(String errors, String warnings) {
@@ -366,16 +360,167 @@ class AppLocalizationsEn extends AppLocalizations {
   String get overviewNoClasses => 'No classes found.';
 
   @override
-  String get overviewLatestFindings => 'Latest findings';
+  String get overviewLatestFindings => 'Latest diagnostics';
 
   @override
-  String get overviewNoFindings => 'No findings.';
+  String get overviewNoFindings => 'No diagnostics.';
 
   @override
   String get findingSeverityError => 'Error';
 
   @override
   String get findingSeverityWarning => 'Warning';
+
+  @override
+  String get findingTypeArchiveCorrupt => 'Archive corrupt';
+
+  @override
+  String get findingTypeUnsupportedArchive => 'Unsupported archive';
+
+  @override
+  String get findingTypePathTraversal => 'Path traversal rejected';
+
+  @override
+  String get findingTypeNestingTooDeep => 'Nesting too deep';
+
+  @override
+  String get findingTypePermissionDenied => 'Permission denied';
+
+  @override
+  String get findingTypeInputNotFound => 'Input not found';
+
+  @override
+  String get findingTypeChecksumMismatch => 'Checksum mismatch';
+
+  @override
+  String get findingTypeArchiveChanged => 'Archive changed';
+
+  @override
+  String get findingTypeWriteFailed => 'Write failed';
+
+  @override
+  String get findingTypeDecompilerFailed => 'Decompiler failed';
+
+  @override
+  String get findingTypeDecompilerTimeout => 'Decompiler timeout';
+
+  @override
+  String get findingTypeClassFileCorrupt => 'Class file corrupt';
+
+  @override
+  String get findingTypeUnknown => 'Other';
+
+  @override
+  String get findingJobScan => 'Scan';
+
+  @override
+  String get findingJobExtract => 'Extraction';
+
+  @override
+  String get findingJobIndex => 'Index';
+
+  @override
+  String get findingJobDecompile => 'Decompilation';
+
+  @override
+  String get findingJobUnknown => 'Other';
+
+  @override
+  String get findingsFilterHint => 'Filter by path or message…';
+
+  @override
+  String findingsSeverityAll(String count) {
+    return 'All $count';
+  }
+
+  @override
+  String findingsSeverityErrors(String count) {
+    return 'Errors $count';
+  }
+
+  @override
+  String findingsSeverityWarnings(String count) {
+    return 'Warnings $count';
+  }
+
+  @override
+  String get findingsTypeAll => 'All types';
+
+  @override
+  String findingsTypeChip(String type, String count) {
+    return '$type $count';
+  }
+
+  @override
+  String get findingsColumnSeverity => 'Severity';
+
+  @override
+  String get findingsColumnType => 'Type';
+
+  @override
+  String get findingsColumnItem => 'Item';
+
+  @override
+  String get findingsColumnJob => 'Job';
+
+  @override
+  String get findingsColumnTime => 'Time';
+
+  @override
+  String findingsShown(String shown, String total) {
+    return '$shown of $total diagnostics';
+  }
+
+  @override
+  String get findingsEmptyTitle => 'No diagnostics';
+
+  @override
+  String get findingsEmptyMessage => 'Scanning, extraction, indexing and decompilation found no problems.';
+
+  @override
+  String get findingsNoMatch => 'No diagnostics match the filter.';
+
+  @override
+  String get findingsClearFilter => 'Clear filter';
+
+  @override
+  String get findingsSelectHint => 'Select a diagnostic to see its details.';
+
+  @override
+  String get findingsDetailTitle => 'Diagnostic';
+
+  @override
+  String get findingsDetailSeverity => 'Severity';
+
+  @override
+  String get findingsDetailType => 'Type';
+
+  @override
+  String get findingsDetailPath => 'Path';
+
+  @override
+  String get findingsDetailArchive => 'Archive';
+
+  @override
+  String get findingsDetailSha256 => 'SHA-256';
+
+  @override
+  String get findingsDetailJob => 'Job';
+
+  @override
+  String get findingsDetailTime => 'Time';
+
+  @override
+  String get findingsDetailTechnical => 'Technical details';
+
+  @override
+  String get findingsArchiveGone => 'The archive is no longer in the inventory (rescanned or input removed).';
+
+  @override
+  String get findingsOpenArchive => 'Open archive';
+
+  @override
+  String get findingsOpenClass => 'Open class';
 
   @override
   String get createWorkspaceTitle => 'New workspace';
@@ -653,7 +798,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get archivesColumnGav => 'Maven GAV';
 
   @override
-  String get archivesColumnFindings => 'Findings';
+  String get archivesColumnFindings => 'Diagnostics';
 
   @override
   String get archivesColumnSha256 => 'SHA-256';
@@ -676,7 +821,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get archivesNoClasses => 'No classes';
 
   @override
-  String get archivesStatusFindings => 'With findings';
+  String get archivesStatusFindings => 'With diagnostics';
 
   @override
   String get archivesStatusDuplicates => 'Duplicates';
@@ -713,7 +858,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String archiveTabFindings(int count) {
-    return 'Findings ($count)';
+    return 'Diagnostics ($count)';
   }
 
   @override

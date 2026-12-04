@@ -30,6 +30,7 @@ import 'package:seclous_jdecompiler/presentation/dashboard/widgets/dashboard_sta
 import 'package:seclous_jdecompiler/presentation/dashboard/widgets/dashboard_top_bar.dart';
 import 'package:seclous_jdecompiler/presentation/dashboard/widgets/no_workspace_actions.dart';
 import 'package:seclous_jdecompiler/presentation/dashboard/widgets/workspace_overview.dart';
+import 'package:seclous_jdecompiler/presentation/findings/findings_page.dart';
 import 'package:seclous_jdecompiler/presentation/search/search_everywhere_dialog.dart';
 import 'package:seclous_jdecompiler/presentation/search/search_target.dart';
 import 'package:seclous_jdecompiler/presentation/workspace/create_workspace_dialog.dart';
@@ -117,6 +118,22 @@ final class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   );
 
   void _showArchives() => _navigate(tab: DashboardTab.archives, stack: const []);
+
+  void _showFindings() => _navigate(tab: DashboardTab.findings);
+
+  /// Opens a finding's archive (or the class it is about) below the archive's detail, like a search hit.
+  void _openFindingArchive(String sha256, String path) => _navigate(
+    tab: DashboardTab.archives,
+    stack: [ArchiveDetailRoute(sha256: sha256, path: path)],
+  );
+
+  void _openFindingClass(String sha256, String path, String entryName) => _navigate(
+    tab: DashboardTab.archives,
+    stack: [
+      ArchiveDetailRoute(sha256: sha256, path: path),
+      ClassViewRoute(sha256: sha256, path: path, entryName: entryName),
+    ],
+  );
 
   // ----- search (F7) -----
 
@@ -497,6 +514,7 @@ final class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                 onRetrySummary: _retrySummary,
                                 onOpenArchive: _openArchive,
                                 onShowAllArchives: _showArchives,
+                                onShowAllFindings: _showFindings,
                               ),
                               (_, DashboardTab.archives) when summary?.isScanned ?? false => ArchivesPage(
                                 stack: _archivesStack,
@@ -505,13 +523,14 @@ final class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                 onLocationChanged: _onViewLocationChanged,
                                 onFindInArchive: _findInArchive,
                               ),
+                              (_, DashboardTab.findings) when summary?.isScanned ?? false => FindingsPage(
+                                onOpenArchive: _openFindingArchive,
+                                onOpenClass: _openFindingClass,
+                              ),
                               (_, _) => EmptyStateView(
                                 icon: tab.icon,
                                 title: l10n.dashboardNotScannedTitle,
-                                // The drill-down views come with later features (extraction, xref, …).
-                                message: summary?.isScanned ?? false
-                                    ? l10n.dashboardTabUnavailableMessage
-                                    : l10n.dashboardNotScannedMessage,
+                                message: l10n.dashboardNotScannedMessage,
                               ),
                             },
                           ),
