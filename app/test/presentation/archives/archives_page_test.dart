@@ -227,8 +227,8 @@ void main() {
 
     await tap(tester, find.byKey(const Key('archives.row.1')));
     expect(find.byKey(const Key('archive.tab.overview')), findsOneWidget);
-    expect(find.text('Archives'), findsOneWidget); // back link
-    await tap(tester, find.byKey(const Key('archives.back')));
+    expect(find.text('All archives'), findsOneWidget); // breadcrumb root
+    await tap(tester, find.byKey(const Key('breadcrumb.root')));
     expect(find.byKey(const Key('archives.list')), findsOneWidget);
   });
 
@@ -247,7 +247,7 @@ void main() {
 
     await tap(tester, find.byKey(const Key('archive.tab.nested')));
     await tap(tester, find.byKey(const Key('archive.nested.${FakeInspectionRepo.warSha}.0')));
-    expect(find.text('app.ear'), findsWidgets); // back label
+    expect(find.byKey(const Key('breadcrumb.0')), findsOneWidget); // the ear
 
     // The war's files tab: the nested jar opens its detail.
     await tap(tester, find.byKey(const Key('archive.tab.files')));
@@ -259,7 +259,7 @@ void main() {
     // Breadcrumb back to the ear (it is on the stack).
     await tap(tester, find.byKey(const Key('breadcrumb.0')));
     expect(find.byKey(const Key('archive.tab.nested')), findsOneWidget);
-    expect(find.text('Archives'), findsOneWidget);
+    expect(find.text('All archives'), findsOneWidget);
   });
 
   testWidgets('detail: overview cards, files and opening entries', (tester) async {
@@ -271,7 +271,7 @@ void main() {
     await tap(tester, find.byKey(const Key('archive.files.e:6')));
     expect(find.byType(EntryView), findsOneWidget);
     expect(find.byType(HexView), findsOneWidget); // binary → hex
-    await tap(tester, find.byKey(const Key('archives.back')));
+    await tap(tester, find.byKey(const Key('breadcrumb.2')));
 
     await tap(tester, find.byKey(const Key('archive.tab.classes')));
     await tap(tester, find.byKey(const Key('archive.classes.p::com.acme.billing')));
@@ -722,17 +722,7 @@ void main() {
     expect(find.textContaining('has changed since the last scan'), findsOneWidget);
   });
 
-  test('labels of routes', () {
-    expect(ArchivesPage.labelOf(_core), 'billing-core-3.4.1.jar');
-    expect(
-      ArchivesPage.labelOf(const EntryRoute(sha256: 's', path: '/a.jar', entry: FakeInspectionRepo.textEntry)),
-      'MANIFEST.MF',
-    );
-    expect(
-      ArchivesPage.labelOf(const ClassViewRoute(sha256: 's', path: '/a.jar', entry: FakeInspectionRepo.classEntry)),
-      'InvoiceService.class',
-    );
-    expect(ArchivesPage.labelOf(const ClassViewRoute(sha256: 's', path: r'C:\in\a.jar')), 'a.jar');
+  test('route names', () {
     expect(ArchivesRoute.nameOf('/'), '/');
   });
 
@@ -852,8 +842,8 @@ void main() {
       await tap(tester, find.byKey(const Key('classView.sub.usages')));
       await tapDirect(tester, find.byKey(const Key('dependencyView.list')));
       await tap(tester, find.byKey(const Key('usages.usedBy.0')));
-      // The back link names the class we came from.
-      expect(find.textContaining('InvoiceService.class'), findsWidgets);
+      // Pushed on top of the class we came from.
+      expect(tester.widget<ArchivesPage>(find.byType(ArchivesPage)).stack, hasLength(2));
       expect(find.byKey(const Key('classView.tab.3')), findsNothing);
     });
 
@@ -939,7 +929,9 @@ void main() {
       expect(pushed.revealUsageOf, finalize);
 
       // No users: the (empty) usages as before.
-      await tap(tester, find.byKey(const Key('archives.back')));
+      final page = tester.widget<ArchivesPage>(find.byType(ArchivesPage));
+      page.onStackChanged(page.stack.sublist(0, page.stack.length - 1));
+      await tester.pumpAndSettle();
       xref.memberUsageList = const [];
       await tap(tester, find.byKey(const Key('classView.tab.3')));
       await tap(tester, find.byKey(const Key(r'classView.member.finalize(J)Lcom/acme/billing/Invoice;')));
@@ -1102,7 +1094,7 @@ void main() {
       expect(find.textContaining('Plugin'), findsWidgets);
 
       await tap(tester, find.byKey(const Key('usages.graph.usedBy.0')));
-      expect(find.textContaining('InvoiceService.class'), findsWidgets);
+      expect(tester.widget<ArchivesPage>(find.byType(ArchivesPage)).stack, hasLength(2));
       expect(find.byKey(const Key('classView.tab.3')), findsNothing);
       expect(tester.takeException(), isNull);
     });

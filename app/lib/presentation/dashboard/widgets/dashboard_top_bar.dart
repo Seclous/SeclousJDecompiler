@@ -225,7 +225,7 @@ final class _CollapsedTabs extends StatelessWidget {
           child: _NavTab(
             label: selectedTab.label(l10n),
             selected: true,
-            onPressed: () {},
+            onPressed: () => onTabSelected(selectedTab),
             key: Key('dashboard.tab.${selectedTab.name}'),
           ),
         ),

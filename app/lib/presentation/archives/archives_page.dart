@@ -7,7 +7,6 @@ import 'package:seclous_jdecompiler/presentation/archives/archive_list_view.dart
 import 'package:seclous_jdecompiler/presentation/archives/archives_route.dart';
 import 'package:seclous_jdecompiler/presentation/archives/class_view.dart';
 import 'package:seclous_jdecompiler/presentation/archives/entry_view.dart';
-import 'package:seclous_jdecompiler/presentation/common/l10n/l10n_extension.dart';
 
 /// The Archives tab (`mockups/d1–d3`): the archives list, or the last drill-down step of [stack]
 /// (archive detail, class view, entry view). The stack and the top view's [location] are owned by the
@@ -35,18 +34,10 @@ final class ArchivesPage extends ConsumerWidget {
     super.key,
   });
 
-  /// Short label of a route for the back link (`core.jar`, `Foo.class`).
-  static String labelOf(ArchivesRoute route) => switch (route) {
-    EntryRoute(:final entry) => entry.baseName,
-    ClassViewRoute(:final entry?) => entry.baseName,
-    ClassViewRoute(:final entryName?) => entryName.substring(entryName.lastIndexOf('/') + 1),
-    _ => route.archiveName,
-  };
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     void push(ArchivesRoute route) => onStackChanged([...stack, route]);
-    void back() => onStackChanged(stack.sublist(0, stack.length - 1));
+    void openRoot() => onStackChanged(const []);
     void openArchive(String sha256, String path) => push(ArchiveDetailRoute(sha256: sha256, path: path));
 
     if (stack.isEmpty) {
@@ -71,13 +62,11 @@ final class ArchivesPage extends ConsumerWidget {
     }
 
     final route = stack.last;
-    final backLabel = stack.length > 1 ? labelOf(stack[stack.length - 2]) : context.l10n.dashboardTabArchives;
     return switch (route) {
       ArchiveDetailRoute() => ArchiveDetailView(
         key: ValueKey(route),
         route: route,
-        backLabel: backLabel,
-        onBack: back,
+        onOpenRoot: openRoot,
         onOpenPrefix: openPrefix,
         onOpenArchive: openArchive,
         onOpen: push,
@@ -91,8 +80,7 @@ final class ArchivesPage extends ConsumerWidget {
       ClassViewRoute() => ClassView(
         key: ValueKey(route),
         route: route,
-        backLabel: backLabel,
-        onBack: back,
+        onOpenRoot: openRoot,
         onOpenPrefix: openPrefix,
         // Classes of the same archive open as tabs inside the view itself.
         onOpenClass: (sha256, path, entryName) =>
@@ -107,13 +95,7 @@ final class ArchivesPage extends ConsumerWidget {
         },
         onLocationChanged: onLocationChanged,
       ),
-      EntryRoute() => EntryView(
-        key: ValueKey(route),
-        route: route,
-        backLabel: backLabel,
-        onBack: back,
-        onOpenPrefix: openPrefix,
-      ),
+      EntryRoute() => EntryView(key: ValueKey(route), route: route, onOpenRoot: openRoot, onOpenPrefix: openPrefix),
     };
   }
 }

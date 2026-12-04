@@ -16,17 +16,12 @@ import 'package:seclous_jdecompiler/presentation/common/widgets/highlighted_code
 /// One entry of an archive (F3.3): text view for text entries, hex view for everything.
 final class EntryView extends ConsumerStatefulWidget {
   final EntryRoute route;
-  final String backLabel;
-  final VoidCallback onBack;
+
+  /// Opens the archives list (first breadcrumb segment).
+  final VoidCallback onOpenRoot;
   final VoidCallback? Function(String prefix) onOpenPrefix;
 
-  const EntryView({
-    required this.route,
-    required this.backLabel,
-    required this.onBack,
-    required this.onOpenPrefix,
-    super.key,
-  });
+  const EntryView({required this.route, required this.onOpenRoot, required this.onOpenPrefix, super.key});
 
   @override
   ConsumerState<EntryView> createState() => _EntryViewState();
@@ -61,9 +56,11 @@ final class _EntryViewState extends ConsumerState<EntryView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        BackLink(label: widget.backLabel, onPressed: widget.onBack),
-        const SizedBox(height: Spacing.xs),
-        ArchivePathBreadcrumb(path: '${widget.route.path}!/${entry.name}', onOpenPrefix: widget.onOpenPrefix),
+        ArchivePathBreadcrumb(
+          onOpenRoot: widget.onOpenRoot,
+          path: '${widget.route.path}!/${entry.name}',
+          onOpenPrefix: widget.onOpenPrefix,
+        ),
         const SizedBox(height: Spacing.s),
         Wrap(
           spacing: Spacing.s,

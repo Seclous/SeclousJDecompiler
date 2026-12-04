@@ -724,6 +724,8 @@
   "@archiveCopySha256": { "description": "Tooltip: copy the hash." },
   "archiveCopyPath": "Copy path",
   "@archiveCopyPath": { "description": "Tooltip: copy a path." },
+  "archiveBreadcrumbRoot": "All archives",
+  "@archiveBreadcrumbRoot": { "description": "First breadcrumb segment of the archive drill-down views: opens the archives list." },
   "archiveNone": "none",
   "@archiveNone": { "description": "Empty value." },
   "archiveReleases": "Yes · Java {releases}",

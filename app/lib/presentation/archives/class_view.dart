@@ -32,8 +32,9 @@ import 'package:seclous_jdecompiler/presentation/common/widgets/resizable_pane.d
 /// · hex), and a side panel with class info and members (a member opens its usages).
 final class ClassView extends ConsumerStatefulWidget {
   final ClassViewRoute route;
-  final String backLabel;
-  final VoidCallback onBack;
+
+  /// Opens the archives list (first breadcrumb segment).
+  final VoidCallback onOpenRoot;
   final VoidCallback? Function(String prefix) onOpenPrefix;
 
   /// Opens a class of another archive (usages); classes of this archive open as tabs here.
@@ -55,8 +56,7 @@ final class ClassView extends ConsumerStatefulWidget {
 
   const ClassView({
     required this.route,
-    required this.backLabel,
-    required this.onBack,
+    required this.onOpenRoot,
     required this.onOpenPrefix,
     this.onOpenClass,
     this.onOpenMemberUsages,
@@ -455,9 +455,7 @@ final class _ClassViewState extends ConsumerState<ClassView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        BackLink(label: widget.backLabel, onPressed: widget.onBack),
-        const SizedBox(height: Spacing.xs),
-        ArchivePathBreadcrumb(path: path, onOpenPrefix: widget.onOpenPrefix),
+        ArchivePathBreadcrumb(onOpenRoot: widget.onOpenRoot, path: path, onOpenPrefix: widget.onOpenPrefix),
         const SizedBox(height: Spacing.s),
         Expanded(
           child: LayoutBuilder(

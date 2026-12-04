@@ -270,6 +270,7 @@
   "archiveIdentity": "Identität",
   "archiveCopySha256": "SHA-256 kopieren",
   "archiveCopyPath": "Pfad kopieren",
+  "archiveBreadcrumbRoot": "Alle Archive",
   "archiveNone": "keine",
   "archiveReleases": "Ja · Java {releases}",
   "archiveLocations": "{count, plural, =1{Fundort} other{Fundorte ({count})}}",
