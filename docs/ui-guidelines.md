@@ -59,7 +59,8 @@
 
 - Clickable elements show `SystemMouseCursors.click`; every icon-only button has a tooltip.
 - Full keyboard navigation (Tab/arrow keys); visible focus indicators.
-- Shortcuts follow platform conventions (`Ctrl+F` find in the open code / text view, `Ctrl+W` close tab, `Ctrl+,` settings);
+- Shortcuts follow platform conventions (`Ctrl+F` find in the open code / text view, `Ctrl+G` go to line in it, `Ctrl+W`
+  close tab, `Ctrl+,` settings);
   search follows JetBrains IDEs (`Shift Shift` / `Ctrl+Shift+F` Search Everywhere, `Ctrl+Shift+N` Go to File; both
   `Ctrl+Shift` shortcuts work wherever the focus is).
   Each shortcut is listed in the UI (tooltip or menu).
@@ -97,6 +98,7 @@
     members (a member opens its *Usages*; one used exactly once opens that use directly). *Usages*: used by (class or picked member) and uses (archive · JDK · unresolved);
     rows open the class, in another archive on top of the drill-down stack; for a member they show how often the class uses it and expand
     into the individual uses (line + text), each opening the class at that use. While a use is open, *Source* shows a step bar (previous / next).
+    In *Source* and *Bytecode*, `Ctrl+G` jumps to a line (flashed) as a navigation entry.
   - **Classes** (no top-level tab, by user decision): classes are found via Search Everywhere and browsed per archive.
   - **Dependencies** (no top-level tab, by user decision): shown per archive in the archive detail's *Dependencies*
     sub-tab (depends on / used by with reference counts, unresolved references). Without an index it and the class

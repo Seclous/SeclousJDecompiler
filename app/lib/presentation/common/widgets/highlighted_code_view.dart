@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:seclous_jdecompiler/config/constants.dart';
 import 'package:seclous_jdecompiler/config/theme.dart';
 import 'package:seclous_jdecompiler/core/code_view/domain/code_token.dart';
+import 'package:seclous_jdecompiler/core/code_view/domain/java_tokenizer.dart';
 import 'package:seclous_jdecompiler/core/search/domain/text_matcher.dart';
 import 'package:seclous_jdecompiler/presentation/common/l10n/l10n_extension.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/code_scroll_view.dart';
@@ -42,8 +43,13 @@ final class CodeFind {
   CodeFind({this.query, this.line});
 }
 
-/// Read-only code with syntax highlighting (F5.1), a line-number gutter, optional clickable ranges and a find bar
-/// (F7.4: `Ctrl+F`, `F3` / `Shift+F3`, `Enter` / `Shift+Enter` in the field, `Esc` closes).
+/// Goes to line [to] of a [HighlightedCodeView]; [from] is the line the view was at (about a third from the top of
+/// the viewport, `null` if unknown), so a navigation history can return to it.
+typedef GoToLineCallback = void Function(CodeRange? from, CodeRange to);
+
+/// Read-only code with syntax highlighting (F5.1), a line-number gutter, optional clickable ranges, a find bar
+/// (F7.4: `Ctrl+F`, `F3` / `Shift+F3`, `Enter` / `Shift+Enter` in the field, `Esc` closes) and a go-to-line bar
+/// (`Ctrl+G`, `Enter` jumps, `Esc` closes).
 ///
 /// Never wraps: long lines scroll horizontally ([CodeScrollView]). The text is selectable (the gutter is
 /// not); both use a forced strut so line numbers stay aligned even where a fallback font is taller.
@@ -76,6 +82,10 @@ final class HighlightedCodeView extends StatefulWidget {
   /// `false` highlights the matches of [find] without showing the bar (a preview).
   final bool showFindBar;
 
+  /// Called instead of revealing the line right here when the go-to-line bar jumps (the caller reveals it through
+  /// [reveal], e.g. as a navigation-history entry).
+  final GoToLineCallback? onGoToLine;
+
   /// How long a revealed line stays highlighted: fully for the first half, then fading out.
   static const revealDuration = Duration(milliseconds: 1600);
 
@@ -92,6 +102,7 @@ final class HighlightedCodeView extends StatefulWidget {
     this.reveal,
     this.find,
     this.showFindBar = true,
+    this.onGoToLine,
     super.key,
   });
 
@@ -108,6 +119,19 @@ final class HighlightedCodeView extends StatefulWidget {
       offset = next + 1;
     }
     return offset;
+  }
+
+  /// Range of 1-based [line] in [text] without its line break (clamped to the text).
+  static CodeRange lineRange(String text, int line) => lineRangeAt(text, lineStart(text, line));
+
+  /// Range of the line containing [offset] (clamped to the text), without its line break.
+  static CodeRange lineRangeAt(String text, int offset) {
+    final at = offset.clamp(0, text.length);
+    final start = at == 0 ? 0 : text.lastIndexOf('\n', at - 1) + 1;
+    var end = text.indexOf('\n', at);
+    if (end < 0) end = text.length;
+    if (end > start && text.codeUnitAt(end - 1) == 0x0D) end--;
+    return (start: start, end: end);
   }
 
   @override
@@ -155,6 +179,12 @@ final class _HighlightedCodeViewState extends State<HighlightedCodeView> with Si
   /// Boxes of the current match in the stack's coordinates (outlined).
   List<Rect> _currentBoxes = const [];
 
+  // ----- go to line -----
+  var _goToLineOpen = false;
+  final _lineText = TextEditingController();
+  final _lineFocus = FocusNode(debugLabel: 'codeView.goToLine');
+  var _lineInvalid = false;
+
   @override
   void initState() {
     super.initState();
@@ -179,6 +209,8 @@ final class _HighlightedCodeViewState extends State<HighlightedCodeView> with Si
     _flash.dispose();
     _findText.dispose();
     _findFocus.dispose();
+    _lineText.dispose();
+    _lineFocus.dispose();
     _codeFocus.dispose();
     _disposeRecognizers();
     super.dispose();
@@ -201,10 +233,8 @@ final class _HighlightedCodeViewState extends State<HighlightedCodeView> with Si
     final query = find.query;
     if (query == null) {
       if (line == null) return;
-      final start = HighlightedCodeView.lineStart(widget.text, line);
-      var end = widget.text.indexOf('\n', start);
-      if (end < 0) end = widget.text.length;
-      WidgetsBinding.instance.addPostFrameCallback((_) => _reveal(start, end, null));
+      final range = HighlightedCodeView.lineRange(widget.text, line);
+      WidgetsBinding.instance.addPostFrameCallback((_) => _reveal(range.start, range.end, null));
       return;
     }
     _findOpen = true;
@@ -256,6 +286,49 @@ final class _HighlightedCodeViewState extends State<HighlightedCodeView> with Si
 
     setState(() => _highlight = (top: word.top, height: word.height));
     _flash.forward(from: 0);
+  }
+
+  // ----- go to line -----
+
+  void _openGoToLine() {
+    setState(() {
+      _goToLineOpen = true;
+      _lineInvalid = false;
+    });
+    _lineFocus.requestFocus();
+    _lineText.selection = TextSelection(baseOffset: 0, extentOffset: _lineText.text.length);
+  }
+
+  void _closeGoToLine() {
+    if (!_goToLineOpen) return;
+    setState(() => _goToLineOpen = false);
+    _codeFocus.requestFocus();
+  }
+
+  /// Jumps to the entered line (clamped to the text): through [HighlightedCodeView.onGoToLine], else right here.
+  void _submitGoToLine() {
+    final line = int.tryParse(_lineText.text.trim());
+    if (line == null) {
+      setState(() => _lineInvalid = true);
+      return;
+    }
+    final to = HighlightedCodeView.lineRange(widget.text, line.clamp(1, _lines.length));
+    final from = _visibleLine();
+    _closeGoToLine();
+    if (widget.onGoToLine case final go?) return go(from, to);
+    _reveal(to.start, to.end, null);
+  }
+
+  /// The line about a third from the top of the viewport (where [_reveal] puts a line), `null` before layout.
+  CodeRange? _visibleLine() {
+    final paragraph = _paragraphOf(_paragraphKey.currentContext?.findRenderObject());
+    if (paragraph == null || !paragraph.hasSize || !paragraph.attached) return null;
+    if (RenderAbstractViewport.maybeOf(paragraph) case final RenderBox viewport when viewport.hasSize) {
+      final point = paragraph.globalToLocal(viewport.localToGlobal(Offset(0, viewport.size.height / 3)));
+      final offset = paragraph.getPositionForOffset(Offset(0, point.dy)).offset;
+      return HighlightedCodeView.lineRangeAt(widget.text, offset);
+    }
+    return null;
   }
 
   void _disposeRecognizers() {
@@ -547,6 +620,7 @@ final class _HighlightedCodeViewState extends State<HighlightedCodeView> with Si
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyF, control: true): _openFind,
+        const SingleActivator(LogicalKeyboardKey.keyG, control: true): _openGoToLine,
         const SingleActivator(LogicalKeyboardKey.f3): () => _step(1),
         const SingleActivator(LogicalKeyboardKey.f3, shift: true): () => _step(-1),
         const SingleActivator(LogicalKeyboardKey.escape): _closeFind,
@@ -568,12 +642,110 @@ final class _HighlightedCodeViewState extends State<HighlightedCodeView> with Si
             ),
             const Divider(height: 1),
           ],
+          if (_goToLineOpen) ...[
+            _GoToLineBar(
+              controller: _lineText,
+              focusNode: _lineFocus,
+              lineCount: _lines.length,
+              invalid: _lineInvalid,
+              onChanged: () {
+                if (_lineInvalid) setState(() => _lineInvalid = false);
+              },
+              onSubmit: _submitGoToLine,
+              onClose: _closeGoToLine,
+            ),
+            const Divider(height: 1),
+          ],
           Expanded(
             child: Listener(
               onPointerDown: (_) {
                 if (!_codeFocus.hasFocus) _codeFocus.requestFocus();
               },
               child: Focus(focusNode: _codeFocus, child: code),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Go-to-line bar of a code view (`Ctrl+G`): line number, *Go*, close. Only digits can be typed; an empty field
+/// is invalid.
+final class _GoToLineBar extends StatelessWidget {
+  final TextEditingController controller;
+  final FocusNode focusNode;
+  final int lineCount;
+  final bool invalid;
+  final VoidCallback onChanged;
+  final VoidCallback onSubmit;
+  final VoidCallback onClose;
+
+  const _GoToLineBar({
+    required this.controller,
+    required this.focusNode,
+    required this.lineCount,
+    required this.invalid,
+    required this.onChanged,
+    required this.onSubmit,
+    required this.onClose,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    return Container(
+      key: const Key('codeView.goToLine'),
+      color: theme.colorScheme.surfaceContainerHighest,
+      padding: const EdgeInsets.symmetric(horizontal: Spacing.s, vertical: Spacing.xs),
+      child: Row(
+        children: [
+          Expanded(
+            child: CallbackShortcuts(
+              bindings: {const SingleActivator(LogicalKeyboardKey.escape): onClose},
+              child: SizedBox(
+                height: 30,
+                child: TextField(
+                  key: const Key('codeView.goToLine.field'),
+                  controller: controller,
+                  focusNode: focusNode,
+                  autofocus: true,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  style: theme.textTheme.bodyMedium,
+                  decoration: InputDecoration(
+                    isDense: true,
+                    hintText: l10n.goToLineHint(lineCount),
+                    prefixIcon: const Icon(Icons.format_list_numbered, size: 16),
+                    prefixIconConstraints: const BoxConstraints(minWidth: 28),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: Spacing.s, vertical: Spacing.s),
+                    border: const OutlineInputBorder(),
+                  ),
+                  onChanged: (_) => onChanged(),
+                  onSubmitted: (_) => onSubmit(),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: Spacing.s),
+          ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 72),
+            child: Text(
+              invalid ? l10n.goToLineInvalid : '',
+              key: const Key('codeView.goToLine.error'),
+              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error),
+            ),
+          ),
+          TextButton(key: const Key('codeView.goToLine.go'), onPressed: onSubmit, child: Text(l10n.goToLineGo)),
+          PopupOwner(
+            child: IconButton(
+              key: const Key('codeView.goToLine.close'),
+              tooltip: l10n.findClose,
+              iconSize: 18,
+              visualDensity: VisualDensity.compact,
+              icon: const Icon(Icons.close),
+              onPressed: onClose,
             ),
           ),
         ],

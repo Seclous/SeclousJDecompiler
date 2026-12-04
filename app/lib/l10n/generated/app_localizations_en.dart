@@ -1049,6 +1049,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get classViewBytecode => 'Bytecode';
 
   @override
+  String get classViewCodeShortcuts => 'Find: Ctrl+F · Go to line: Ctrl+G';
+
+  @override
   String get classViewHex => 'Hex';
 
   @override
@@ -1495,6 +1498,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get findClose => 'Close (Esc)';
+
+  @override
+  String goToLineHint(int count) {
+    return 'Go to line (1–$count)';
+  }
+
+  @override
+  String get goToLineInvalid => 'Enter a line number';
+
+  @override
+  String get goToLineGo => 'Go';
 
   @override
   String get archiveFindInArchive => 'Search in archive';

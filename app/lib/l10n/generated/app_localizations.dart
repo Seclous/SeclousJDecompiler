@@ -1797,6 +1797,12 @@ abstract class AppLocalizations {
   /// **'Bytecode'**
   String get classViewBytecode;
 
+  /// Tooltip of the Source and Bytecode sub-tabs: shortcuts of the code view.
+  ///
+  /// In en, this message translates to:
+  /// **'Find: Ctrl+F · Go to line: Ctrl+G'**
+  String get classViewCodeShortcuts;
+
   /// Sub-tab: hex dump.
   ///
   /// In en, this message translates to:
@@ -2516,6 +2522,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Close (Esc)'**
   String get findClose;
+
+  /// Hint of the go-to-line bar (Ctrl+G) of a code view.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to line (1–{count})'**
+  String goToLineHint(int count);
+
+  /// Go-to-line bar: Enter was pressed with an empty field.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a line number'**
+  String get goToLineInvalid;
+
+  /// Go-to-line bar: jump to the entered line.
+  ///
+  /// In en, this message translates to:
+  /// **'Go'**
+  String get goToLineGo;
 
   /// Archive detail button: Search Everywhere limited to this archive.
   ///

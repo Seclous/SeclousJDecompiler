@@ -23,6 +23,7 @@ import 'package:seclous_jdecompiler/presentation/common/format/formatters.dart';
 import 'package:seclous_jdecompiler/presentation/common/l10n/l10n_extension.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/code_scroll_view.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/hex_view.dart';
+import 'package:seclous_jdecompiler/presentation/common/widgets/highlighted_code_view.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/popup_owner.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/resizable_pane.dart';
 
@@ -90,8 +91,8 @@ final class _ClassViewState extends ConsumerState<ClassView> {
   /// back to the class later doesn't jump again.
   ({ArchiveEntryEntity entry, SourceReveal reveal})? _reveal;
 
-  /// Where the user is in the active class's source ([ClassViewLocation.sourceAt]): set when a link is followed or a
-  /// declaration jumped to; dropped by any other change.
+  /// Where the user is in the active class's source or bytecode ([ClassViewLocation.sourceAt]): set when a link is
+  /// followed, a declaration or a line (`Ctrl+G`) jumped to; dropped by any other change.
   CodeRange? _sourceAt;
 
   /// The target whose uses the *Source* tab steps through ([ClassViewLocation.usageTarget]); set by opening a use.
@@ -217,6 +218,10 @@ final class _ClassViewState extends ConsumerState<ClassView> {
         entry: entry,
         reveal: SourceReveal(target),
       ),
+      (final entry?, final at?, _) when location.tab == ClassViewTab.bytecode => (
+        entry: entry,
+        reveal: SourceReveal.at(at),
+      ),
       _ => null,
     };
     _reported = location;
@@ -296,6 +301,23 @@ final class _ClassViewState extends ConsumerState<ClassView> {
       _sourceAt = declaration;
       _usageTarget = null;
       _reveal = (entry: active, reveal: SourceReveal.at(declaration));
+    });
+    _report(navigation: true);
+  }
+
+  /// `Ctrl+G` in the *Source* / *Bytecode* tab: line [to], as a navigation. The current history entry first remembers
+  /// the line the view was at ([from]), so back returns there.
+  void _goToLine(CodeRange? from, CodeRange to) {
+    final active = _active;
+    if (active == null) return;
+    if (from != null) {
+      _sourceAt = from;
+      _report(navigation: false);
+    }
+    setState(() {
+      _sourceAt = to;
+      _usageTarget = null;
+      _reveal = (entry: active, reveal: SourceReveal.at(to));
     });
     _report(navigation: true);
   }
@@ -500,6 +522,7 @@ final class _ClassViewState extends ConsumerState<ClassView> {
                                     onFollowLink: _followLink,
                                     onGoToDeclaration: _goToDeclaration,
                                     onStepUse: _stepUse,
+                                    onGoToLine: _goToLine,
                                     reveal: _reveal?.entry == active ? _reveal?.reveal : null,
                                   ),
                                 ),
@@ -787,14 +810,21 @@ final class _SubTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    Widget chip(String label, ClassViewTab value) => ChoiceChip(
-      key: Key('classView.sub.${value.name}'),
-      label: Text(label),
-      selected: value == tab,
-      showCheckmark: false,
-      visualDensity: VisualDensity.compact,
-      onSelected: (_) => onSelect(value),
-    );
+    Widget chip(String label, ClassViewTab value, {String? tooltip}) {
+      final chip = ChoiceChip(
+        key: Key('classView.sub.${value.name}'),
+        label: Text(label),
+        selected: value == tab,
+        showCheckmark: false,
+        visualDensity: VisualDensity.compact,
+        onSelected: (_) => onSelect(value),
+      );
+      return tooltip == null
+          ? chip
+          : PopupOwner(
+              child: AppTooltip(message: tooltip, child: chip),
+            );
+    }
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: Spacing.m, vertical: Spacing.s),
@@ -802,8 +832,8 @@ final class _SubTabs extends StatelessWidget {
         spacing: Spacing.s,
         children: [
           chip(l10n.classViewOutline, ClassViewTab.outline),
-          chip(l10n.classViewSource, ClassViewTab.source),
-          if (showBytecode) chip(l10n.classViewBytecode, ClassViewTab.bytecode),
+          chip(l10n.classViewSource, ClassViewTab.source, tooltip: l10n.classViewCodeShortcuts),
+          if (showBytecode) chip(l10n.classViewBytecode, ClassViewTab.bytecode, tooltip: l10n.classViewCodeShortcuts),
           chip(l10n.classViewUsages, ClassViewTab.usages),
           chip(l10n.classViewHex, ClassViewTab.hex),
         ],
@@ -825,6 +855,7 @@ final class _ClassBody extends ConsumerWidget {
   final ValueChanged<CodeRange> onFollowLink;
   final ValueChanged<CodeRange> onGoToDeclaration;
   final StepUseCallback onStepUse;
+  final GoToLineCallback onGoToLine;
 
   const _ClassBody({
     required this.sha256,
@@ -839,6 +870,7 @@ final class _ClassBody extends ConsumerWidget {
     required this.onFollowLink,
     required this.onGoToDeclaration,
     required this.onStepUse,
+    required this.onGoToLine,
     super.key,
   });
 
@@ -856,9 +888,10 @@ final class _ClassBody extends ConsumerWidget {
           onFollowLink: onFollowLink,
           onGoToDeclaration: onGoToDeclaration,
           onStepUse: onStepUse,
+          onGoToLine: onGoToLine,
         );
       case ClassViewTab.bytecode:
-        return BytecodeView(sha256: sha256, entry: entry);
+        return BytecodeView(sha256: sha256, entry: entry, reveal: reveal, onGoToLine: onGoToLine);
       case ClassViewTab.usages:
         return UsagesView(
           sha256: sha256,

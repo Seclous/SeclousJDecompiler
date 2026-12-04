@@ -97,8 +97,8 @@ final class ArchiveDetailLocation extends ArchivesViewLocation {
 enum ClassViewTab { outline, source, bytecode, usages, hex }
 
 /// Open classes, the active one, its sub-tab and the member the *Usages* tab shows (`null` = the class). On the
-/// *Source* tab, [sourceAt] is the range of the active source the user was at (the link they followed, the
-/// declaration they jumped to); restoring the location scrolls back to it and flashes its line.
+/// *Source* / *Bytecode* tab, [sourceAt] is the range of that tab's text the user was at (the link they followed, the
+/// declaration or line they jumped to); restoring the location scrolls back to it and flashes its line.
 final class ClassViewLocation extends ArchivesViewLocation {
   final List<ArchiveEntryEntity> open;
   final ArchiveEntryEntity? active;

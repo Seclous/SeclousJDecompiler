@@ -24,6 +24,7 @@ import 'package:seclous_jdecompiler/presentation/dashboard/dashboard_tab.dart';
 import 'package:seclous_jdecompiler/presentation/dashboard/widgets/dashboard_top_bar.dart';
 import 'package:seclous_jdecompiler/presentation/settings/settings_screen.dart';
 
+import '../../helpers/fake_bytecode_repo.dart';
 import '../../helpers/fake_decompilation_repo.dart';
 import '../../helpers/fake_extraction_repo.dart';
 import '../../helpers/fake_inspection_repo.dart';
@@ -52,8 +53,10 @@ void main() {
   late FakeExtractionRepo extractionRepo;
   late FakeDecompilationRepo decompilationRepo;
   late FakeXrefRepo xrefRepo;
+  late FakeBytecodeRepo bytecodeRepo;
 
   setUp(() {
+    bytecodeRepo = FakeBytecodeRepo();
     repo = FakeWorkspaceRepo(workspaces: {_wsPath: _acme()});
     picker = FakePathPicker();
     scanRepo = FakeScanRepo();
@@ -74,7 +77,7 @@ void main() {
     await tester.pumpScreen(
       const DashboardScreen(),
       overrides: [
-        ...await defaultTestOverrides(const {}, null, decompilationRepo, xrefRepo),
+        ...await defaultTestOverrides(const {}, null, decompilationRepo, xrefRepo, bytecodeRepo),
         workspaceRepoProvider.overrideWithValue(repo),
         pathPickerProvider.overrideWithValue(picker),
         scanRepoProvider.overrideWithValue(scanRepo),
@@ -1050,6 +1053,74 @@ void main() {
       expect(controller().offset, lessThan(100));
       expect(tester.takeException(), isNull);
     });
+
+    for (final (tab, scrollKey) in const [('source', 'source.scroll'), ('bytecode', 'bytecode.scroll')]) {
+      testWidgets('$tab: Ctrl+G jumps to a line as a navigation; back returns to where the view was', (tester) async {
+        final lines = [for (var i = 1; i <= 400; i++) '   // line $i'].join('\n');
+        decompilationRepo.source = DecompiledSourceEntity(
+          entryName: 'com/acme/billing/InvoiceService.class',
+          engine: DecompilerEngine.vineflower,
+          source: lines,
+          decompiledAt: DateTime.utc(2026, 12, 4),
+        );
+        bytecodeRepo.output = lines;
+        scanRepo.summary = ScanSummaryEntity(
+          lastScanAt: FakeScanRepo.scannedAt,
+          archiveCount: 4,
+          uniqueArchiveCount: 3,
+          classCount: 4,
+          largestArchives: const [
+            ArchiveSummaryEntity(
+              sha256: FakeInspectionRepo.coreSha,
+              kind: 'jar',
+              size: 3000,
+              classCount: 3,
+              path: FakeInspectionRepo.corePath,
+              locationCount: 2,
+            ),
+          ],
+        );
+        await pumpDashboard(tester);
+        await openAcme(tester);
+        await tapAndSettle(tester, find.byKey(const Key('largestArchives.${FakeInspectionRepo.coreSha}')));
+        await tapAndSettle(tester, find.byKey(const Key('archive.tab.classes')));
+        await tapAndSettle(tester, find.byKey(const Key('archive.classes.p::com.acme.billing')));
+        await tapAndSettle(tester, find.byKey(const Key('archive.classes.e:3')));
+        await tapAndSettle(tester, find.byKey(Key('classView.sub.$tab')));
+        // Both code tabs name their shortcuts.
+        expect(find.byTooltip('Find: Ctrl+F · Go to line: Ctrl+G'), findsNWidgets(2));
+        await tester.expectOverlayPortalsOwnSemanticsNodes();
+
+        ScrollController controller() => tester.widget<SingleChildScrollView>(find.byKey(Key(scrollKey))).controller!;
+        final textKey = Key(tab == 'source' ? 'source.text' : 'bytecode.text');
+        // The code takes focus on click, so Ctrl+G reaches it.
+        await tester.tapAt(tester.getTopLeft(find.byKey(textKey)) + const Offset(20, 10));
+        await tester.pumpAndSettle();
+        expect(controller().offset, 0);
+
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyG);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byKey(const Key('codeView.goToLine.field')), '300');
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pump();
+        await tester.pump();
+        expect(find.byKey(const Key('codeView.reveal')), findsOneWidget);
+        await tester.pumpAndSettle();
+        final jumped = controller().offset;
+        expect(jumped, greaterThan(1000));
+        expect(enabled(tester, 'dashboard.back'), isTrue);
+
+        // Back: the line the view was at (the top); forward: line 300 again, flashed.
+        await mouseButton(tester, kBackMouseButton);
+        expect(controller().offset, lessThan(100));
+        expect(find.byKey(textKey), findsOneWidget);
+        await mouseButton(tester, kForwardMouseButton);
+        expect(controller().offset, closeTo(jumped, 1));
+        expect(tester.takeException(), isNull);
+      });
+    }
 
     testWidgets('stepping through the uses of a member is a navigation; back returns to the previous use', (
       tester,
