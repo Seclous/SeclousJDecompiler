@@ -15,7 +15,10 @@ final class SourceLinks {
   final List<TypeLink<ClassDependencyEntity>> types;
   final List<MemberLink> members;
 
-  SourceLinks._(this.text, this.tokens, this.types, this.members);
+  /// Internal name of the class the source shows.
+  final String topLevelClass;
+
+  SourceLinks._(this.text, this.tokens, this.topLevelClass, this.types, this.members);
 
   /// [topLevelClass] is the internal name of the class the source shows, defined in archive [sha256];
   /// [classInfo] its class file (its members are declared here), `null` while unknown. [typeTargets] and
@@ -33,6 +36,7 @@ final class SourceLinks {
     return SourceLinks._(
       text,
       t,
+      topLevelClass,
       TypeLinks.resolve(text, t.identifiers, typeTargets, (target) => target.className, topLevelClass: topLevelClass),
       MemberLinks.resolve(
         text,
@@ -65,6 +69,24 @@ final class SourceLinks {
       for (final m in info.methods)
         if (!m.isSynthetic && !m.name.startsWith('<')) of(m, XrefMemberKind.method),
     ];
+  }
+
+  /// Where the top-level class declares member [name] / [descriptor]: a declaration link naming only it, else any
+  /// naming it; a constructor (`<init>`) or the static initializer (`<clinit>`) by their syntax. `null` when the
+  /// source doesn't declare it (implicit constructor, synthetic code) or the class file isn't known yet.
+  CodeRange? declarationOf(String name, String descriptor) {
+    if (name == '<init>') {
+      final simple = topLevelClass.substring(topLevelClass.lastIndexOf('/') + 1);
+      return MemberLinks.constructorDeclaration(text, tokens, simple, descriptor);
+    }
+    if (name == '<clinit>') return MemberLinks.staticInitializer(text, tokens);
+    CodeRange? any;
+    for (final l in members) {
+      if (!l.declaration || !l.targets.any((t) => t.name == name && t.descriptor == descriptor)) continue;
+      if (l.targets.length == 1) return (start: l.start, end: l.end);
+      any ??= (start: l.start, end: l.end);
+    }
+    return any;
   }
 
   /// Every use of [target] in the source, in source order ([UsageLocator.findAll]).

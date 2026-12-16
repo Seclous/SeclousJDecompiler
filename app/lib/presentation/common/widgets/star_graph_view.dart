@@ -34,6 +34,17 @@ final class GraphNode {
   /// Strength of the node's edge (e.g. reference count); the edge gets thicker with it (logarithmic).
   final int weight;
 
+  /// Whether [expansion] is shown below the node; `null` = the node has no expand toggle.
+  final bool? expanded;
+
+  /// The node's expand toggle (a chevron at its start, key `<key>.expand` when [key] is a `ValueKey<String>`).
+  final VoidCallback? onToggle;
+  final String? toggleTooltip;
+
+  /// Shown below the node while [expanded], exactly [expansionHeight] high; the nodes below move down.
+  final Widget? expansion;
+  final double expansionHeight;
+
   const GraphNode({
     required this.key,
     required this.label,
@@ -42,7 +53,16 @@ final class GraphNode {
     this.onTap,
     this.tone = GraphNodeTone.normal,
     this.weight = 1,
+    this.expanded,
+    this.onToggle,
+    this.toggleTooltip,
+    this.expansion,
+    this.expansionHeight = 0,
   });
+
+  /// Height of the node plus its shown expansion.
+  double get extent =>
+      StarGraphView.nodeHeight + (expanded == true && expansion != null ? Spacing.xs + expansionHeight : 0);
 }
 
 /// A dependency graph around one focus node: [incoming] nodes on the left point at the [focus] (they use
@@ -78,7 +98,6 @@ final class StarGraphView extends StatefulWidget {
   });
 
   static const nodeHeight = 44.0;
-  static const _pitch = nodeHeight + Spacing.s;
   static const _headerHeight = 28.0;
   static const _padding = Spacing.l;
 
@@ -126,8 +145,11 @@ final class _StarGraphViewState extends State<StarGraphView> {
         final width = math.max(constraints.maxWidth, 360.0);
         final sideWidth = (width * 0.3).clamp(120.0, 300.0);
         final focusWidth = (width * 0.24).clamp(120.0, 280.0);
-        final rows = math.max(math.max(incoming.length, outgoing.length), 1);
-        final needed = StarGraphView._headerHeight + pad + rows * StarGraphView._pitch + pad;
+        // Height of a column: each node plus its expansion, a gap between them.
+        double span(List<GraphNode> nodes) =>
+            nodes.fold(0.0, (sum, n) => sum + n.extent + Spacing.s) - (nodes.isEmpty ? 0 : Spacing.s);
+        final columns = math.max(math.max(span(incoming), span(outgoing)), StarGraphView.nodeHeight);
+        final needed = StarGraphView._headerHeight + pad + columns + pad;
         final viewport = constraints.maxHeight.isFinite ? constraints.maxHeight : needed;
         final height = math.max(needed, viewport);
         // The focus stays in the first screen even when a side scrolls.
@@ -138,15 +160,16 @@ final class _StarGraphViewState extends State<StarGraphView> {
         final rightX = width - pad - sideWidth;
         final focusX = hasOutgoing ? (width - focusWidth) / 2 : width - pad - focusWidth;
 
-        double columnStart(int count) {
-          final span = count * StarGraphView._pitch - Spacing.s;
-          return math.max(top, focusY + StarGraphView.nodeHeight / 2 - span / 2);
+        /// Top of each node of a column centred on the focus (never above the header).
+        List<double> tops(List<GraphNode> nodes) {
+          var y = math.max(top, focusY + StarGraphView.nodeHeight / 2 - span(nodes) / 2);
+          return [for (final n in nodes) (y, y += n.extent + Spacing.s).$1];
         }
 
-        final inStart = columnStart(incoming.length);
-        final outStart = columnStart(outgoing.length);
-        Offset inPos(int i) => Offset(leftX, inStart + i * StarGraphView._pitch);
-        Offset outPos(int i) => Offset(rightX, outStart + i * StarGraphView._pitch);
+        final inTops = tops(incoming);
+        final outTops = tops(outgoing);
+        Offset inPos(int i) => Offset(leftX, inTops[i]);
+        Offset outPos(int i) => Offset(rightX, outTops[i]);
         const mid = StarGraphView.nodeHeight / 2;
 
         Color edgeColor(GraphNode n) => n.tone == GraphNodeTone.warning
@@ -184,17 +207,28 @@ final class _StarGraphViewState extends State<StarGraphView> {
           ),
         );
 
-        Widget side(GraphNode n, Offset pos, (bool, int) id) => Positioned(
-          left: pos.dx,
-          top: pos.dy,
-          width: sideWidth,
-          height: StarGraphView.nodeHeight,
-          child: MouseRegion(
-            onEnter: (_) => setState(() => _hovered = id),
-            onExit: (_) => setState(() => _hovered = _hovered == id ? null : _hovered),
-            child: _NodeBox(node: n, highlighted: _hovered == id),
-          ),
-        );
+        Iterable<Widget> side(GraphNode n, Offset pos, (bool, int) id) sync* {
+          yield Positioned(
+            left: pos.dx,
+            top: pos.dy,
+            width: sideWidth,
+            height: StarGraphView.nodeHeight,
+            child: MouseRegion(
+              onEnter: (_) => setState(() => _hovered = id),
+              onExit: (_) => setState(() => _hovered = _hovered == id ? null : _hovered),
+              child: _NodeBox(node: n, highlighted: _hovered == id),
+            ),
+          );
+          if (n.expanded == true && n.expansion != null) {
+            yield Positioned(
+              left: pos.dx,
+              top: pos.dy + StarGraphView.nodeHeight + Spacing.xs,
+              width: sideWidth,
+              height: n.expansionHeight,
+              child: n.expansion!,
+            );
+          }
+        }
 
         return Scrollbar(
           controller: _scroll,
@@ -209,8 +243,8 @@ final class _StarGraphViewState extends State<StarGraphView> {
                   Positioned.fill(child: CustomPaint(painter: _EdgePainter(edges, theme.colorScheme.primary))),
                   title(widget.incomingTitle, leftX, TextAlign.start),
                   if (widget.outgoingTitle case final t?) title(t, rightX, TextAlign.end),
-                  for (final (i, n) in incoming.indexed) side(n, inPos(i), (true, i)),
-                  for (final (i, n) in outgoing.indexed) side(n, outPos(i), (false, i)),
+                  for (final (i, n) in incoming.indexed) ...side(n, inPos(i), (true, i)),
+                  for (final (i, n) in outgoing.indexed) ...side(n, outPos(i), (false, i)),
                   Positioned(
                     left: focusX,
                     top: focusY,
@@ -263,37 +297,63 @@ final class _NodeBox extends StatelessWidget {
       child: InkWell(
         onTap: node.onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: Spacing.s),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
+          padding: EdgeInsets.only(left: node.expanded == null ? Spacing.s : 0, right: Spacing.s),
+          child: Row(
             children: [
-              Text(
-                node.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: mono.copyWith(
-                  color: focus ? scheme.onPrimaryContainer : labelColor,
-                  fontWeight: focus ? FontWeight.w600 : null,
-                ),
-              ),
-              if (detail != null)
-                Text(
-                  detail,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    fontSize: 11,
-                    color: focus ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
+              if (node.expanded case final expanded?)
+                PopupOwner(
+                  child: IconButton(
+                    key: switch (node.key) {
+                      ValueKey<String>(:final value) => Key('$value.expand'),
+                      _ => null,
+                    },
+                    tooltip: node.toggleTooltip,
+                    iconSize: 16,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(width: 28, height: 28),
+                    icon: Icon(expanded ? Icons.expand_more : Icons.chevron_right),
+                    onPressed: node.onToggle,
                   ),
                 ),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      node.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: mono.copyWith(
+                        color: focus ? scheme.onPrimaryContainer : labelColor,
+                        fontWeight: focus ? FontWeight.w600 : null,
+                      ),
+                    ),
+                    if (detail != null)
+                      Text(
+                        detail,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontSize: 11,
+                          color: focus ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
       ),
     );
     final tooltip = node.tooltip;
-    return tooltip == null ? box : AppTooltip(message: tooltip, child: box);
+    // Own semantics node: the expand toggle inside has a tooltip too (TD-1).
+    return tooltip == null
+        ? box
+        : PopupOwner(
+            child: AppTooltip(message: tooltip, child: box),
+          );
   }
 }
 

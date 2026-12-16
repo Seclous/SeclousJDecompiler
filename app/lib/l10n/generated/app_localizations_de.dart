@@ -1020,6 +1020,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get classViewDefaultPackage => '(Standardpaket)';
 
   @override
+  String get classViewTreeLocate => 'Geöffnete Klasse auswählen';
+
+  @override
   String classViewReleasePackage(String package, String release) {
     return '$package (Java $release)';
   }

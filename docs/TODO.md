@@ -4,7 +4,7 @@
 > whenever a feature is started, finished or re-scoped. Source of truth for scope and IDs is
 > [`feature-list.md`](feature-list.md); this file only tracks what is still open.
 >
-> Last updated: 2026-12-04
+> Last updated: 2026-12-16
 
 ## Done
 
@@ -17,6 +17,9 @@
 - UI: Archives tab (d1), archive detail (d2, incl. *Decompile archive*), class view (d3: outline · source · bytecode · usages · hex)
 - UI: archive detail *Packages* tab (all packages, filter, sort) + clickable packages that open them in the *Classes* tab
 - UI: resizable side panes (Archives facets, class-view tree + info panel), widths remembered
+- UI: class-view package tree *Select opened class* button (crosshair, like IntelliJ's "Select Opened File"): expands the package, scrolls to the active class and flashes its row like a code reveal
+- UI: class view info-panel members open their declaration in *Source* (scrolled, flashed, in back / forward; constructors and static initializers too); *Usages* graph user nodes expand into their individual uses like the list rows
+- UI: class view package tree shows nested packages (expand / collapse per package, *Expand all* / *Collapse all*); the archive *Classes* tab stays flat
 - Fix: Windows "Failed to update ui::AXTree … will not be in the tree" log spam (Flutter 3.50 `OverlayPortal` semantics bug; workaround `PopupOwner`/`AppTooltip`, arc42 §11 TD-1)
 - F6 Cross-reference index: incremental *Index* job (F6.1), *Usages* sub-tab in the class view (F6.2), archive *Dependencies* sub-tab (F6.3), unresolved references (F6.4). The top-level Dependencies tab (d5) was dropped by user decision
 - UI: navigation history — back / forward (top-bar buttons, Alt+←/→, mouse buttons 4/5) over every view change (issue #7, 2026-12-16): tabs, archive drill-down, archives-list filters / facets / sort, archive-detail sub-tabs + opened package, class-view classes / sub-tabs / usages target / closed tabs, followed code links and usages, entry hex / text, Findings filters + selection (Graph / List and nested / flat are session modes, not history steps); the drill-down has no "← back" link: an *All archives* breadcrumb segment and a click on the selected *Archives* tab return to the archives list

@@ -283,6 +283,7 @@
   "archiveColumnVerified": "Geprüft",
   "archiveNoNested": "Dieses Archiv enthält keine weiteren Archive.",
   "classViewDefaultPackage": "(Standardpaket)",
+  "classViewTreeLocate": "Geöffnete Klasse auswählen",
   "classViewReleasePackage": "{package} (Java {release})",
   "classViewPick": "Wählen Sie links eine Klasse.",
   "classViewInfo": "Klasseninfo",

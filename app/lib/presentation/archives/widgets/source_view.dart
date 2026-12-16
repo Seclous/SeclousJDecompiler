@@ -51,6 +51,9 @@ final class SourceView extends ConsumerWidget {
   /// declaration is revealed right here, outside the navigation history.
   final ValueChanged<CodeRange>? onGoToDeclaration;
 
+  /// A [SourceReveal.declaration] was found at a range (the class view records it in the navigation history).
+  final DeclarationRevealedCallback? onDeclarationRevealed;
+
   /// Shows another use of the revealed target (the step bar); without it, it is revealed right here.
   final StepUseCallback? onStepUse;
 
@@ -65,6 +68,7 @@ final class SourceView extends ConsumerWidget {
     this.reveal,
     this.onFollowLink,
     this.onGoToDeclaration,
+    this.onDeclarationRevealed,
     this.onStepUse,
     this.onGoToLine,
     super.key,
@@ -88,6 +92,7 @@ final class SourceView extends ConsumerWidget {
         reveal: reveal,
         onFollowLink: onFollowLink,
         onGoToDeclaration: onGoToDeclaration,
+        onDeclarationRevealed: onDeclarationRevealed,
         onStepUse: onStepUse,
         onGoToLine: onGoToLine,
       ),
@@ -117,6 +122,9 @@ final class _Result extends ConsumerWidget {
   final SourceReveal? reveal;
   final ValueChanged<CodeRange>? onFollowLink;
   final ValueChanged<CodeRange>? onGoToDeclaration;
+
+  /// A [SourceReveal.declaration] was found at a range (the class view records it in the navigation history).
+  final DeclarationRevealedCallback? onDeclarationRevealed;
   final StepUseCallback? onStepUse;
   final GoToLineCallback? onGoToLine;
 
@@ -130,6 +138,7 @@ final class _Result extends ConsumerWidget {
     required this.reveal,
     required this.onFollowLink,
     required this.onGoToDeclaration,
+    required this.onDeclarationRevealed,
     required this.onStepUse,
     required this.onGoToLine,
   });
@@ -248,9 +257,11 @@ final class _Result extends ConsumerWidget {
             onOpenMemberUsages: onOpenMemberUsages,
             onFollowLink: onFollowLink,
             onGoToDeclaration: onGoToDeclaration,
+            onDeclarationRevealed: onDeclarationRevealed,
             onStepUse: onStepUse,
             onGoToLine: onGoToLine,
-            reveal: reveal,
+            // A nested class's members are not declared in the top-level class's body the declarations are found in.
+            reveal: nested && reveal?.declaration != null ? null : reveal,
             // Links are what the use is looked up in; without them only plain names are found. Declarations come
             // from the class file: without them a use could be placed on the declaration itself.
             revealReady:
@@ -292,6 +303,9 @@ final class _SourceCode extends StatefulWidget {
   final ValueChanged<MemberReferenceEntity>? onOpenMemberUsages;
   final ValueChanged<CodeRange>? onFollowLink;
   final ValueChanged<CodeRange>? onGoToDeclaration;
+
+  /// A [SourceReveal.declaration] was found at a range (the class view records it in the navigation history).
+  final DeclarationRevealedCallback? onDeclarationRevealed;
   final StepUseCallback? onStepUse;
   final GoToLineCallback? onGoToLine;
   final SourceReveal? reveal;
@@ -311,6 +325,7 @@ final class _SourceCode extends StatefulWidget {
     this.onOpenMemberUsages,
     this.onFollowLink,
     this.onGoToDeclaration,
+    this.onDeclarationRevealed,
     this.onStepUse,
     this.onGoToLine,
     this.reveal,
@@ -373,10 +388,11 @@ final class _SourceCodeState extends State<_SourceCode> {
     }
     if (reveal.declaration case final member? when !identical(reveal, _usesFor) && widget.revealReady) {
       _usesFor = reveal;
-      for (final l in _source.members) {
-        if (l.declaration && l.targets.any((t) => t.name == member.name && t.descriptor == member.descriptor)) {
-          _codeReveal = CodeReveal(l.start, l.end);
-          break;
+      if (_source.declarationOf(member.name, member.descriptor) case final at?) {
+        _codeReveal = CodeReveal(at.start, at.end);
+        // Called from initState / didUpdateWidget: the parent reports to the history after this frame.
+        if (widget.onDeclarationRevealed case final revealed?) {
+          WidgetsBinding.instance.addPostFrameCallback((_) => revealed(reveal, at));
         }
       }
       return;
@@ -608,11 +624,14 @@ final class _UseStepper extends StatelessWidget {
 /// Shows use [at] of [target] in the shown source (the step bar of the *Source* tab).
 typedef StepUseCallback = void Function(XrefTarget target, CodeRange at);
 
+/// The member of a [SourceReveal.declaration] was found at [at] in the shown source.
+typedef DeclarationRevealedCallback = void Function(SourceReveal reveal, CodeRange at);
+
 final class SourceReveal {
   final XrefTarget? target;
   final CodeRange? range;
 
-  /// The declaration of this member of the shown class (a search hit, F7.1).
+  /// The declaration of this member of the shown class (a search hit, F7.1; a member of the info panel).
   final ({String name, String descriptor})? declaration;
 
   /// Opens the find bar / goes to a line (a search hit, F7).

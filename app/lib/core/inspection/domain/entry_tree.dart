@@ -14,7 +14,7 @@ final class EntryTreeNode {
   /// Java release of a multi-release package group (`META-INF/versions/<N>/`).
   final int? release;
 
-  const EntryTreeNode({
+  EntryTreeNode({
     required this.key,
     required this.label,
     required this.isFolder,
@@ -23,8 +23,8 @@ final class EntryTreeNode {
     this.release,
   });
 
-  /// Number of leaf entries below this node.
-  int get leafCount => isFolder ? children.fold(0, (sum, c) => sum + c.leafCount) : 1;
+  /// Number of leaf entries below this node (computed once: a package tree shows it on every folder row).
+  late final int leafCount = isFolder ? children.fold(0, (sum, c) => sum + c.leafCount) : 1;
 }
 
 /// A visible row of an [EntryTree].
@@ -36,7 +36,7 @@ final class EntryTreeRow {
   const EntryTreeRow({required this.node, required this.depth, required this.expanded});
 }
 
-/// Archive entries as a tree with original names (F2.4): directories ([EntryTree.files]) or Java
+/// Archive entries as a tree with original names (F2.4): directories ([EntryTree.files]) or nested Java
 /// packages ([EntryTree.classes]). Folders come first, then entries, each by name.
 final class EntryTree {
   final List<EntryTreeNode> roots;
@@ -70,8 +70,37 @@ final class EntryTree {
   /// Node key of a package folder in [EntryTree.classes] (`p::com.acme`, `p:11:com.acme` for a release).
   static String packageKey(String packageName, {int? release}) => 'p:${release ?? ''}:$packageName';
 
-  /// Class entries grouped by package; multi-release copies form their own groups per release.
-  factory EntryTree.classes(Iterable<ArchiveEntryEntity> entries) {
+  /// Class entries grouped by package: one folder per package (full dotted name), or with [nested] a package tree
+  /// (`com` → `acme` → `billing`, labelled by their last segment) where each package folder holds its sub-packages,
+  /// then its classes. Classes without a package form a *default package* folder first. Multi-release copies form
+  /// their own groups / trees per release after the base classes.
+  factory EntryTree.classes(Iterable<ArchiveEntryEntity> entries, {bool nested = false}) {
+    if (!nested) return EntryTree._flatClasses(entries);
+    final roots = <int?, _Package>{};
+    for (final entry in entries.where((e) => e.isClass)) {
+      final release = entry.release;
+      var package = roots.putIfAbsent(release, () => _Package('', '', release));
+      if (entry.packageName.isNotEmpty) {
+        final segments = entry.packageName.split('.');
+        for (var i = 0; i < segments.length; i++) {
+          package = package.packages.putIfAbsent(
+            segments[i],
+            () => _Package(segments.take(i + 1).join('.'), segments[i], release),
+          );
+        }
+      }
+      package.classes.add(entry);
+    }
+    final releases = roots.keys.toList()..sort((a, b) => (a ?? 0).compareTo(b ?? 0));
+    return EntryTree([
+      for (final release in releases) ...[
+        if (roots[release]!.classes.isNotEmpty) roots[release]!.folder(withPackages: false),
+        ...roots[release]!.subPackages(),
+      ],
+    ]);
+  }
+
+  factory EntryTree._flatClasses(Iterable<ArchiveEntryEntity> entries) {
     final groups = <(int?, String), List<ArchiveEntryEntity>>{};
     for (final entry in entries.where((e) => e.isClass)) {
       groups.putIfAbsent((entry.release, entry.packageName), () => []).add(entry);
@@ -97,6 +126,40 @@ final class EntryTree {
   }
 
   int get leafCount => roots.fold(0, (sum, r) => sum + r.leafCount);
+
+  /// Keys from a root down to the leaf of [entry] (its folders, then the leaf); `null` when it isn't in the tree.
+  List<String>? pathOf(ArchiveEntryEntity entry) => _path((node) => !node.isFolder && node.entry == entry);
+
+  /// Keys from a root down to the node with [key] (its folders, then the node); `null` when it isn't in the tree.
+  List<String>? pathOfKey(String key) => _path((node) => node.key == key);
+
+  List<String>? _path(bool Function(EntryTreeNode node) isTarget) {
+    List<String>? visit(EntryTreeNode node) {
+      if (isTarget(node)) return [node.key];
+      for (final child in node.children) {
+        if (visit(child) case final path?) return [node.key, ...path];
+      }
+      return null;
+    }
+
+    for (final root in roots) {
+      if (visit(root) case final path?) return path;
+    }
+    return null;
+  }
+
+  /// Every folder key (expand all).
+  Set<String> get folderKeys {
+    final keys = <String>{};
+    void visit(EntryTreeNode node) {
+      if (!node.isFolder) return;
+      keys.add(node.key);
+      node.children.forEach(visit);
+    }
+
+    roots.forEach(visit);
+    return keys;
+  }
 
   /// Rows to show: children of folders in [expanded] (by key). With a [filter], only entries whose
   /// name contains it (case-insensitive) and their folders are shown, all expanded.
@@ -150,6 +213,41 @@ final class _Folder {
       children: [
         ...([for (final f in folders.values) f.build()]..sort(byLabel)),
         ...(leaves..sort(byLabel)),
+      ],
+    );
+  }
+}
+
+/// A package while [EntryTree.classes] collects it.
+final class _Package {
+  /// Full dotted name (`com.acme`); `''` for the default package of a release.
+  final String name;
+
+  /// Last segment of [name].
+  final String label;
+  final int? release;
+  final packages = <String, _Package>{};
+  final classes = <ArchiveEntryEntity>[];
+
+  _Package(this.name, this.label, this.release);
+
+  /// Folder nodes of the sub-packages, by name.
+  List<EntryTreeNode> subPackages() => [
+    for (final p in packages.values.toList()..sort((a, b) => a.label.compareTo(b.label))) p.folder(),
+  ];
+
+  /// The folder node: sub-packages (unless [withPackages] is false), then the classes by simple name.
+  EntryTreeNode folder({bool withPackages = true}) {
+    classes.sort((a, b) => a.simpleClassName.compareTo(b.simpleClassName));
+    return EntryTreeNode(
+      key: EntryTree.packageKey(name, release: release),
+      label: label,
+      isFolder: true,
+      release: release,
+      children: [
+        if (withPackages) ...subPackages(),
+        for (final entry in classes)
+          EntryTreeNode(key: 'e:${entry.index}', label: entry.simpleClassName, isFolder: false, entry: entry),
       ],
     );
   }
