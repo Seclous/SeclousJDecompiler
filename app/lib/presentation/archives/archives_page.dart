@@ -16,7 +16,7 @@ final class ArchivesPage extends ConsumerWidget {
   final List<ArchivesRoute> stack;
   final ValueChanged<List<ArchivesRoute>> onStackChanged;
 
-  /// State of the top view to show (sub-tab, open classes); `null` = what its route says.
+  /// State of the top view to show (list filters, sub-tab, open classes, hex / text); `null` = what its route says.
   final ArchivesViewLocation? location;
 
   /// Reports a new state of the top view: a navigation of its own when `navigation` is set.
@@ -41,7 +41,14 @@ final class ArchivesPage extends ConsumerWidget {
     void openArchive(String sha256, String path) => push(ArchiveDetailRoute(sha256: sha256, path: path));
 
     if (stack.isEmpty) {
-      return ArchiveListView(onOpen: (item) => openArchive(item.sha256, item.path));
+      return ArchiveListView(
+        onOpen: (item) => openArchive(item.sha256, item.path),
+        location: switch (location) {
+          final ArchiveListLocation l => l,
+          _ => null,
+        },
+        onLocationChanged: onLocationChanged,
+      );
     }
 
     // Display path → SHA-256 of every archive location, for clickable breadcrumb segments.
@@ -75,7 +82,7 @@ final class ArchivesPage extends ConsumerWidget {
           final ArchiveDetailLocation l => l,
           _ => null,
         },
-        onLocationChanged: (l) => onLocationChanged?.call(l, navigation: false),
+        onLocationChanged: (l) => onLocationChanged?.call(l, navigation: true),
       ),
       ClassViewRoute() => ClassView(
         key: ValueKey(route),
@@ -95,7 +102,17 @@ final class ArchivesPage extends ConsumerWidget {
         },
         onLocationChanged: onLocationChanged,
       ),
-      EntryRoute() => EntryView(key: ValueKey(route), route: route, onOpenRoot: openRoot, onOpenPrefix: openPrefix),
+      EntryRoute() => EntryView(
+        key: ValueKey(route),
+        route: route,
+        onOpenRoot: openRoot,
+        onOpenPrefix: openPrefix,
+        location: switch (location) {
+          final EntryLocation l => l,
+          _ => null,
+        },
+        onLocationChanged: (l) => onLocationChanged?.call(l, navigation: true),
+      ),
     };
   }
 }

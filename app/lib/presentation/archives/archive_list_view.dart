@@ -5,8 +5,11 @@ import 'package:seclous_jdecompiler/config/theme.dart';
 import 'package:seclous_jdecompiler/core/inspection/domain/archive_list_item_entity.dart';
 import 'package:seclous_jdecompiler/core/inspection/domain/archive_list_query.dart';
 import 'package:seclous_jdecompiler/core/inspection/state/inspection_provider.dart';
+import 'package:seclous_jdecompiler/core/layout/domain/archive_list_mode.dart';
+import 'package:seclous_jdecompiler/core/layout/state/archive_list_mode_provider.dart';
 import 'package:seclous_jdecompiler/core/scan/domain/java_version.dart';
 import 'package:seclous_jdecompiler/l10n/generated/app_localizations.dart';
+import 'package:seclous_jdecompiler/presentation/archives/archives_route.dart';
 import 'package:seclous_jdecompiler/presentation/common/errors/app_error_view.dart';
 import 'package:seclous_jdecompiler/presentation/common/format/formatters.dart';
 import 'package:seclous_jdecompiler/presentation/common/l10n/l10n_extension.dart';
@@ -20,7 +23,15 @@ import 'package:seclous_jdecompiler/presentation/common/widgets/resizable_pane.d
 final class ArchiveListView extends ConsumerStatefulWidget {
   final ValueChanged<ArchiveListItemEntity> onOpen;
 
-  const ArchiveListView({required this.onOpen, super.key});
+  /// State to show (navigation history); `null` = the default list. Applied unless it is the one the view last
+  /// reported through [onLocationChanged].
+  final ArchiveListLocation? location;
+
+  /// Reports a new state: a navigation when `navigation` is set (facets, sort, the first change of the
+  /// text filter), otherwise an update of the current entry (further typing, expanded rows).
+  final void Function(ArchiveListLocation location, {required bool navigation})? onLocationChanged;
+
+  const ArchiveListView({required this.onOpen, this.location, this.onLocationChanged, super.key});
 
   @override
   ConsumerState<ArchiveListView> createState() => _ArchiveListViewState();
@@ -33,12 +44,62 @@ final class _ArchiveListViewState extends ConsumerState<ArchiveListView> {
 
   final _filter = TextEditingController();
   var _query = const ArchiveListQuery();
-  var _nested = true;
   var _sort = ArchiveSortColumn.name;
   var _ascending = true;
 
   /// Expanded locations in the nested view; `null` until the first data arrives (roots start expanded).
   Set<int>? _expanded;
+
+  /// Last location reported to or applied from the parent.
+  ArchiveListLocation? _reported;
+
+  /// The last change was typing in the filter: further typing updates that history entry instead of adding one.
+  var _typing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _apply(widget.location);
+  }
+
+  @override
+  void didUpdateWidget(ArchiveListView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final location = widget.location;
+    if (identical(location, oldWidget.location) || (location != null && identical(location, _reported))) return;
+    // Back / forward within the list.
+    _apply(location);
+  }
+
+  /// Shows [location] (no setState: called from initState / didUpdateWidget).
+  void _apply(ArchiveListLocation? location) {
+    final l = location ?? const ArchiveListLocation();
+    _query = l.query;
+    _sort = l.sort;
+    _ascending = l.ascending;
+    _expanded = l.expanded == null ? null : {...l.expanded!};
+    if (_filter.text != l.query.text) _filter.text = l.query.text;
+    _reported = location;
+    _typing = false;
+  }
+
+  void _report({required bool navigation}) {
+    final location = ArchiveListLocation(
+      query: _query,
+      sort: _sort,
+      ascending: _ascending,
+      expanded: _expanded == null ? null : Set.unmodifiable(_expanded!),
+    );
+    _reported = location;
+    widget.onLocationChanged?.call(location, navigation: navigation);
+  }
+
+  /// A change of what the list shows: a navigation.
+  void _change(VoidCallback change) {
+    setState(change);
+    _typing = false;
+    _report(navigation: true);
+  }
 
   @override
   void dispose() {
@@ -46,7 +107,20 @@ final class _ArchiveListViewState extends ConsumerState<ArchiveListView> {
     super.dispose();
   }
 
-  void _setQuery(ArchiveListQuery query) => setState(() => _query = query);
+  void _setQuery(ArchiveListQuery query) => _change(() => _query = query);
+
+  /// Typing in the filter: one history entry per run of typing.
+  void _setText(String text) {
+    setState(() => _query = _query.copyWith(text: text));
+    _report(navigation: !_typing);
+    _typing = true;
+  }
+
+  /// Expanding / collapsing rows: remembered in the current history entry, not a navigation of its own.
+  void _setExpanded(Set<int> expanded) {
+    setState(() => _expanded = expanded);
+    _report(navigation: false);
+  }
 
   void _toggle<T>(Set<T> values, T value, ArchiveListQuery Function(Set<T>) update) {
     final next = {...values};
@@ -54,7 +128,7 @@ final class _ArchiveListViewState extends ConsumerState<ArchiveListView> {
     _setQuery(update(next));
   }
 
-  void _sortBy(ArchiveSortColumn column) => setState(() {
+  void _sortBy(ArchiveSortColumn column) => _change(() {
     _ascending = _sort == column ? !_ascending : column == ArchiveSortColumn.name || column == ArchiveSortColumn.gav;
     _sort = column;
   });
@@ -67,6 +141,7 @@ final class _ArchiveListViewState extends ConsumerState<ArchiveListView> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final nested = ref.watch(archiveListModeProvider) == ArchiveListMode.nested;
     final state = ref.watch(archiveListProvider);
     final items = state.value;
 
@@ -92,11 +167,13 @@ final class _ArchiveListViewState extends ConsumerState<ArchiveListView> {
             _Toolbar(
               filter: _filter,
               total: uniqueCount,
-              nested: _nested,
-              onFilterChanged: (text) => _setQuery(_query.copyWith(text: text)),
-              onNestedChanged: (nested) => setState(() => _nested = nested),
-              onExpandAll: () => setState(() => _expanded = ArchiveListing.parents(items)),
-              onCollapseAll: () => setState(() => _expanded = {}),
+              nested: nested,
+              onFilterChanged: _setText,
+              onNestedChanged: (nested) => ref
+                  .read(archiveListModeProvider.notifier)
+                  .select(nested ? ArchiveListMode.nested : ArchiveListMode.flat),
+              onExpandAll: () => _setExpanded(ArchiveListing.parents(items)),
+              onCollapseAll: () => _setExpanded({}),
             ),
             const SizedBox(height: Spacing.m),
             Expanded(
@@ -131,8 +208,9 @@ final class _ArchiveListViewState extends ConsumerState<ArchiveListView> {
   }
 
   Widget _table(BuildContext context, AppLocalizations l10n, List<ArchiveListItemEntity> items) {
+    final nested = ref.watch(archiveListModeProvider) == ArchiveListMode.nested;
     final List<_Row> rows;
-    if (_nested) {
+    if (nested) {
       rows = [
         for (final r in ArchiveListing.nested(items, _query, expanded: _expanded!))
           _Row(item: r.item, depth: r.depth, hasChildren: r.hasChildren, expanded: r.expanded),
@@ -154,9 +232,9 @@ final class _ArchiveListViewState extends ConsumerState<ArchiveListView> {
             children: [
               _HeaderRow(
                 columns: columns,
-                sort: _nested ? null : _sort,
+                sort: nested ? null : _sort,
                 ascending: _ascending,
-                onSort: _nested ? null : _sortBy,
+                onSort: nested ? null : _sortBy,
               ),
               const Divider(height: 1),
               Expanded(
@@ -181,10 +259,12 @@ final class _ArchiveListViewState extends ConsumerState<ArchiveListView> {
                             columns: columns,
                             onOpen: () => widget.onOpen(row.item),
                             onToggle: row.hasChildren
-                                ? () => setState(() {
+                                ? () {
                                     final id = row.item.locationId;
-                                    if (!_expanded!.remove(id)) _expanded!.add(id);
-                                  })
+                                    final next = {..._expanded!};
+                                    if (!next.remove(id)) next.add(id);
+                                    _setExpanded(next);
+                                  }
                                 : null,
                           );
                         },

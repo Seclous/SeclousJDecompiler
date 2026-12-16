@@ -10,6 +10,7 @@ import 'package:seclous_jdecompiler/core/decompilation/domain/decompiled_source_
 import 'package:seclous_jdecompiler/core/extraction/data/extraction_repo_impl.dart';
 import 'package:seclous_jdecompiler/core/extraction/domain/extraction_summary_entity.dart';
 import 'package:seclous_jdecompiler/core/inspection/data/inspection_repo_impl.dart';
+import 'package:seclous_jdecompiler/core/layout/domain/dependency_view_mode.dart';
 import 'package:seclous_jdecompiler/core/scan/data/scan_repo_impl.dart';
 import 'package:seclous_jdecompiler/core/scan/domain/archive_summary_entity.dart';
 import 'package:seclous_jdecompiler/core/scan/domain/scan_summary_entity.dart';
@@ -951,29 +952,38 @@ void main() {
       await tapAndSettle(tester, find.byKey(const Key('archive.classes.e:3')));
       expect(tabSelected(tester, 3), isTrue);
 
-      // Another class of the archive (tree, tab strip or a link) is a navigation; a sub-tab is not.
+      // Another class of the archive (tree, tab strip or a link) and another sub-tab are navigations.
       await tapAndSettle(tester, find.byKey(const Key('classView.tree.e:4')));
       await tapAndSettle(tester, find.byKey(const Key('classView.sub.source')));
       expect(tabSelected(tester, 4), isTrue);
+      expect(find.byKey(const Key('source.text')), findsOneWidget);
 
+      await tapAndSettle(tester, find.byKey(const Key('dashboard.back')));
+      expect(tabSelected(tester, 4), isTrue);
+      expect(find.byKey(const Key('classView.outline')), findsOneWidget);
       await tapAndSettle(tester, find.byKey(const Key('dashboard.back')));
       expect(tabSelected(tester, 3), isTrue);
       expect(find.byKey(const Key('classView.tab.4')), findsOneWidget); // stays open
       expect(find.byKey(const Key('classView.outline')), findsOneWidget);
 
       await mouseButton(tester, kForwardMouseButton);
+      await mouseButton(tester, kForwardMouseButton);
       expect(tabSelected(tester, 4), isTrue);
       expect(find.byKey(const Key('source.text')), findsOneWidget);
 
-      // Back to the archive detail on the Classes tab, then to the overview.
+      // Back to the archive detail on the Classes tab, then its Overview tab, then the dashboard overview.
+      await mouseButton(tester, kBackMouseButton);
       await mouseButton(tester, kBackMouseButton);
       await mouseButton(tester, kBackMouseButton);
       expect(find.byType(ClassView), findsNothing);
       expect(find.byKey(const Key('archive.classes.list')), findsOneWidget);
       await mouseButton(tester, kBackMouseButton);
+      expect(find.byKey(const Key('archive.packages.card.com.acme.billing')), findsOneWidget); // detail Overview tab
+      await mouseButton(tester, kBackMouseButton);
       expect(isPageVisible(tester, DashboardTab.overview), isTrue);
 
-      // Forward twice: the class view is rebuilt with its first class.
+      // Forward three times: the class view is rebuilt with its first class.
+      await mouseButton(tester, kForwardMouseButton);
       await mouseButton(tester, kForwardMouseButton);
       await mouseButton(tester, kForwardMouseButton);
       expect(tabSelected(tester, 3), isTrue);
@@ -1239,6 +1249,185 @@ void main() {
       expect(label(), 'Use 1 of 3 · finalize');
       await mouseButton(tester, kForwardMouseButton);
       expect(label(), 'Use 2 of 3 · finalize');
+      expect(tester.takeException(), isNull);
+    });
+
+    ScanSummaryEntity coreSummary() => ScanSummaryEntity(
+      lastScanAt: FakeScanRepo.scannedAt,
+      archiveCount: 4,
+      uniqueArchiveCount: 3,
+      classCount: 4,
+      largestArchives: const [
+        ArchiveSummaryEntity(
+          sha256: FakeInspectionRepo.coreSha,
+          kind: 'jar',
+          size: 3000,
+          classCount: 3,
+          path: FakeInspectionRepo.corePath,
+          locationCount: 2,
+        ),
+      ],
+    );
+
+    Future<void> back(WidgetTester tester) => tapAndSettle(tester, find.byKey(const Key('dashboard.back')));
+
+    Future<void> forward(WidgetTester tester) => tapAndSettle(tester, find.byKey(const Key('dashboard.forward')));
+
+    testWidgets('archive detail: sub-tabs and an opened package are navigations', (tester) async {
+      scanRepo.summary = coreSummary();
+      await pumpDashboard(tester);
+      await openAcme(tester);
+      await tapAndSettle(tester, find.byKey(const Key('largestArchives.${FakeInspectionRepo.coreSha}')));
+
+      // A package of the overview card: the Classes tab with the package expanded.
+      await tapAndSettle(tester, find.byKey(const Key('archive.packages.card.com.acme.billing')));
+      expect(find.byKey(const Key('archive.classes.e:3')), findsOneWidget);
+      await tapAndSettle(tester, find.byKey(const Key('archive.tab.files')));
+      expect(find.byKey(const Key('archive.files.list')), findsOneWidget);
+
+      await back(tester);
+      expect(find.byKey(const Key('archive.classes.e:3')), findsOneWidget); // package revealed again
+      await back(tester);
+      expect(find.byKey(const Key('archive.packages.card.com.acme.billing')), findsOneWidget);
+      await back(tester);
+      expect(isPageVisible(tester, DashboardTab.overview), isTrue);
+
+      await forward(tester);
+      await forward(tester);
+      await forward(tester);
+      expect(find.byKey(const Key('archive.files.list')), findsOneWidget);
+      expect(enabled(tester, 'dashboard.forward'), isFalse);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('archives list: filters and sort are navigations, a run of typing is one; nested / flat is not', (
+      tester,
+    ) async {
+      scanRepo.summary = coreSummary();
+      await pumpDashboard(tester);
+      await openAcme(tester);
+      await tapAndSettle(tester, find.byKey(const Key('dashboard.tab.archives')));
+
+      String filterText() => tester.widget<TextField>(find.byKey(const Key('archives.filter'))).controller!.text;
+      bool flat() => tester.widget<SegmentedButton<bool>>(find.byType(SegmentedButton<bool>)).selected.single == false;
+
+      await tester.enterText(find.byKey(const Key('archives.filter')), 'co');
+      await tester.enterText(find.byKey(const Key('archives.filter')), 'core');
+      await tester.pumpAndSettle();
+      await tapAndSettle(tester, find.byKey(const Key('archives.mode.flat')));
+      await tapAndSettle(tester, find.byKey(const Key('archives.sort.classes')));
+      expect(flat(), isTrue);
+
+      // Opening an archive and coming back keeps the list as it was.
+      await tapAndSettle(tester, find.byKey(const Key('archives.row.3')));
+      expect(find.byKey(const Key('archive.tab.overview')), findsOneWidget);
+      await back(tester);
+      expect(filterText(), 'core');
+      expect(flat(), isTrue);
+
+      await back(tester); // before sorting
+      expect(flat(), isTrue);
+      expect(filterText(), 'core'); // the flat mode was no entry of its own
+      await back(tester); // before typing: both keystrokes are one entry; the mode stays flat
+      expect(filterText(), '');
+      expect(flat(), isTrue);
+      await back(tester);
+      expect(isPageVisible(tester, DashboardTab.overview), isTrue);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('entry view: hex / text is a navigation', (tester) async {
+      scanRepo.summary = coreSummary();
+      await pumpDashboard(tester);
+      await openAcme(tester);
+      await tapAndSettle(tester, find.byKey(const Key('largestArchives.${FakeInspectionRepo.coreSha}')));
+      await tapAndSettle(tester, find.byKey(const Key('archive.tab.files')));
+      await tapAndSettle(tester, find.byKey(const Key('archive.files.d:META-INF/')));
+      await tapAndSettle(tester, find.byKey(const Key('archive.files.e:1')));
+      expect(find.byKey(const Key('entry.textView')), findsOneWidget);
+
+      await tapAndSettle(tester, find.byKey(const Key('entry.hex')));
+      expect(find.byKey(const Key('entry.textView')), findsNothing);
+      await back(tester);
+      expect(find.byKey(const Key('entry.textView')), findsOneWidget);
+      await forward(tester);
+      expect(find.byKey(const Key('entry.textView')), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('class view: closing a class tab is a navigation', (tester) async {
+      scanRepo.summary = coreSummary();
+      await pumpDashboard(tester);
+      await openAcme(tester);
+      await tapAndSettle(tester, find.byKey(const Key('largestArchives.${FakeInspectionRepo.coreSha}')));
+      await tapAndSettle(tester, find.byKey(const Key('archive.tab.classes')));
+      await tapAndSettle(tester, find.byKey(const Key('archive.classes.p::com.acme.billing')));
+      await tapAndSettle(tester, find.byKey(const Key('archive.classes.e:3')));
+      await tapAndSettle(tester, find.byKey(const Key('classView.tree.e:4')));
+
+      await tapAndSettle(tester, find.byKey(const Key('classView.close.4')));
+      expect(find.byKey(const Key('classView.tab.4')), findsNothing);
+      await back(tester);
+      expect(find.byKey(const Key('classView.tab.4')), findsOneWidget);
+      expect(tabSelected(tester, 4), isTrue);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('findings: filters and the selected finding are navigations', (tester) async {
+      await pumpDashboard(tester);
+      await openAcme(tester);
+      await tapAndSettle(tester, find.byKey(const Key('scan.start')));
+      await tapAndSettle(tester, find.byKey(const Key('dashboard.tab.findings')));
+
+      bool chipSelected(String key) => tester.widget<ChoiceChip>(find.byKey(Key(key))).selected;
+      bool rowShown(int id) => find.byKey(Key('findings.row.$id')).evaluate().isNotEmpty;
+
+      await tapAndSettle(tester, find.byKey(const Key('findings.row.4')));
+      expect(find.byKey(const Key('findings.detail.hint')), findsNothing);
+      await tapAndSettle(tester, find.byKey(const Key('findings.severity.error')));
+      expect(chipSelected('findings.severity.error'), isTrue);
+
+      await back(tester);
+      expect(chipSelected('findings.severity.all'), isTrue);
+      expect(rowShown(4), isTrue);
+      expect(find.byKey(const Key('findings.detail.hint')), findsNothing);
+      await back(tester);
+      expect(find.byKey(const Key('findings.detail.hint')), findsOneWidget); // nothing selected
+      await forward(tester);
+      await forward(tester);
+      expect(chipSelected('findings.severity.error'), isTrue);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('dependency views: Graph / List is no navigation and back / forward keep it', (tester) async {
+      xrefRepo = FakeXrefRepo.indexed()..indexedArchives.add(FakeInspectionRepo.coreSha);
+      scanRepo.summary = coreSummary();
+      await pumpDashboard(tester);
+      await openAcme(tester);
+      await tapAndSettle(tester, find.byKey(const Key('largestArchives.${FakeInspectionRepo.coreSha}')));
+      await tapAndSettle(tester, find.byKey(const Key('archive.tab.classes')));
+      await tapAndSettle(tester, find.byKey(const Key('archive.classes.p::com.acme.billing')));
+      await tapAndSettle(tester, find.byKey(const Key('archive.classes.e:3')));
+      await tapAndSettle(tester, find.byKey(const Key('classView.sub.usages')));
+
+      bool graph() =>
+          tester
+              .widget<SegmentedButton<DependencyViewMode>>(find.byType(SegmentedButton<DependencyViewMode>))
+              .selected
+              .single ==
+          DependencyViewMode.graph;
+
+      expect(graph(), isTrue);
+      // Not ensureVisible: it would page the class view's TabBarView.
+      await tester.tap(find.byKey(const Key('dependencyView.list')), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(graph(), isFalse);
+
+      // Back returns to the step before (the Outline sub-tab), forward to Usages: the mode stays List.
+      await back(tester);
+      expect(find.byKey(const Key('classView.outline')), findsOneWidget);
+      await forward(tester);
+      expect(graph(), isFalse);
       expect(tester.takeException(), isNull);
     });
 

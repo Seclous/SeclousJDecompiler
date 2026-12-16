@@ -50,8 +50,8 @@ final class ClassView extends ConsumerStatefulWidget {
   /// view, unless it is the one the view last reported through [onLocationChanged].
   final ClassViewLocation? location;
 
-  /// Reports a new location: a navigation of its own (another class, a member's usages) when `navigation`
-  /// is set, otherwise an update of the current one (sub-tab, closed tabs).
+  /// Reports a new location: a navigation of its own (another class or sub-tab, a member's usages, closed tabs) when
+  /// `navigation` is set, otherwise an update of the current one (where the source was when a link is followed).
   final void Function(ClassViewLocation location, {required bool navigation})? onLocationChanged;
 
   const ClassView({
@@ -406,12 +406,12 @@ final class _ClassViewState extends ConsumerState<ClassView> {
       _sourceAt = null;
       _usageTarget = null;
     });
-    _report(navigation: false);
+    _report(navigation: true);
   }
 
   void _selectUsageMember(UsageMember? member) {
     setState(() => _usageMember = member);
-    _report(navigation: false);
+    _report(navigation: true);
   }
 
   void _close(ArchiveEntryEntity entry) {
@@ -424,7 +424,7 @@ final class _ClassViewState extends ConsumerState<ClassView> {
         _usageTarget = null;
       }
     });
-    _report(navigation: false);
+    _report(navigation: true);
   }
 
   /// Closes [entries]; if the active class is among them, [focus] becomes active (when still open).
@@ -438,7 +438,7 @@ final class _ClassViewState extends ConsumerState<ClassView> {
         _usageTarget = null;
       }
     });
-    _report(navigation: false);
+    _report(navigation: true);
   }
 
   @override
