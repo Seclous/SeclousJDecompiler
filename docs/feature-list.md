@@ -53,6 +53,9 @@
   wildcard, camel-hump matching (`StrUt` → `StringUtils`), a `/` matches against the path, `Foo:42` opens `Foo` at
   line 42; keyboard only (↑↓, Enter). Every tab can be filtered by a file mask (`*.java, *.xml, !*Test*`) and by an
   archive (optionally with its nested archives), picked from a searchable list; the filters are kept for the session.
+  Recent queries: the last 10 per workspace (stored in the workspace), the latest prefilled, the others in a history
+  menu. Results can be pinned to a docked panel (one tab per distinct search, no duplicates) with a find bar over the
+  results.
 - F7.2 ~~Find in Files~~ removed (user decision 2026-12-03): no full-text search UI. The FTS5 trigram index of text
   entries and decompiled sources is still filled by the *Index* job and by decompilation.
 - F7.3 String constants and member names from class-file constant pools are indexed for classes that aren't

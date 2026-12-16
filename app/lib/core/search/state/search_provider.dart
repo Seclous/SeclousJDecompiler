@@ -64,3 +64,33 @@ final class NameSearchFilterNotifier extends Notifier<NameSearchFilter> {
 final nameSearchFilterProvider = NotifierProvider<NameSearchFilterNotifier, NameSearchFilter>(
   NameSearchFilterNotifier.new,
 );
+
+/// The recent Search Everywhere queries of the open workspace (most recent first, at most 10), stored in its
+/// database; reloaded on a workspace switch.
+final class SearchHistoryNotifier extends AsyncNotifier<List<String>> {
+  @override
+  Future<List<String>> build() async {
+    final path = ref.watch(workspaceProvider.select((s) => s.value?.path));
+    if (path == null) return const [];
+    return LoadSearchHistoryUseCase(ref.read(searchRepoProvider)).call();
+  }
+
+  /// Puts [query] at the top. Shown at once; a failed save keeps it for the session.
+  Future<void> record(String query) async {
+    if (ref.read(workspaceProvider).value == null) return;
+    final current = state.value ?? const <String>[];
+    final next = SearchHistory.add(current, query);
+    if (identical(next, current)) return;
+    state = AsyncData(next);
+    await AsyncValue.guard(() => RecordSearchUseCase(ref.read(searchRepoProvider)).call(current, query));
+  }
+
+  /// Forgets every recent query.
+  Future<void> clear() async {
+    if (ref.read(workspaceProvider).value == null) return;
+    state = const AsyncData([]);
+    await AsyncValue.guard(() => ClearSearchHistoryUseCase(ref.read(searchRepoProvider)).call());
+  }
+}
+
+final searchHistoryProvider = AsyncNotifierProvider<SearchHistoryNotifier, List<String>>(SearchHistoryNotifier.new);

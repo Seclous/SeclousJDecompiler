@@ -433,5 +433,13 @@
   "searchFilterAllArchives": "Alle Archive",
   "searchFilterArchive": "Archiv",
   "searchFilterNested": "Verschachtelte Archive einschließen",
-  "searchFilterClear": "Filter zurücksetzen"
+  "searchFilterClear": "Filter zurücksetzen",
+  "searchHistoryTooltip": "Letzte Suchen (Alt+↓)",
+  "searchHistoryClear": "Letzte Suchen löschen",
+  "searchPin": "Ergebnisse anheften",
+  "searchPinTooltip": "Ergebnisse in einem Bereich behalten, während Sie weiter navigieren (Strg+Enter)",
+  "searchResultsTitle": "Suchergebnisse",
+  "searchResultsCount": "{count, plural, =1{1 Treffer} other{{count} Treffer}}",
+  "searchResultsClose": "Suchergebnisse schließen",
+  "searchResultsFind": "In Ergebnissen suchen (Strg+F)"
 }

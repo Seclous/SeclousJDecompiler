@@ -28,10 +28,18 @@ final class FakeSearchRepo implements SearchRepo {
   /// Only this call fails with [failNext] (any call when `null`).
   String? failOn;
 
-  FakeSearchRepo({List<NameCandidateEntity>? names, Map<int, (SearchDocEntity, String)>? docs, Set<String>? unindexed})
-    : names = names ?? defaultNames,
-      docs = docs ?? defaultDocs(),
-      unindexed = unindexed ?? {};
+  /// Recent queries (most recent first), as stored by [saveSearchHistory].
+  List<String> history;
+
+  FakeSearchRepo({
+    List<NameCandidateEntity>? names,
+    Map<int, (SearchDocEntity, String)>? docs,
+    Set<String>? unindexed,
+    List<String>? history,
+  }) : history = history ?? [],
+       names = names ?? defaultNames,
+       docs = docs ?? defaultDocs(),
+       unindexed = unindexed ?? {};
 
   static const defaultNames = [
     NameCandidateEntity(
@@ -177,5 +185,17 @@ final class FakeSearchRepo implements SearchRepo {
     await _call('readFile');
     if (entryName == 'META-INF/MANIFEST.MF') return (text: FakeInspectionRepo.manifest, kind: SearchedTextKind.text);
     return null;
+  }
+
+  @override
+  Future<List<String>> searchHistory() async {
+    await _call('searchHistory');
+    return List.of(history);
+  }
+
+  @override
+  Future<void> saveSearchHistory(List<String> queries) async {
+    await _call('saveSearchHistory');
+    history = List.of(queries);
   }
 }

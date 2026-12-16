@@ -101,6 +101,12 @@ final class SearchRepoImpl implements SearchRepo {
         final read = await _service.readFile(sha256, entryName);
         return read == null ? null : (text: read.text, kind: _docKindOf(read.kind));
       });
+
+  @override
+  Future<List<String>> searchHistory() => guardExceptions(_service.searchHistory);
+
+  @override
+  Future<void> saveSearchHistory(List<String> queries) => guardExceptions(() => _service.saveSearchHistory(queries));
 }
 
 final searchRepoProvider = Provider<SearchRepo>((Ref ref) => SearchRepoImpl(ref.watch(searchServiceProvider)));

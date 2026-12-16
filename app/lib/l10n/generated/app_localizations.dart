@@ -2600,6 +2600,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Clear filters'**
   String get searchFilterClear;
+
+  /// Search Everywhere: tooltip of the history icon next to the search field.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent searches (Alt+↓)'**
+  String get searchHistoryTooltip;
+
+  /// Search Everywhere: last item of the recent searches menu.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear recent searches'**
+  String get searchHistoryClear;
+
+  /// Search Everywhere footer: button that keeps the results in a panel below the pages.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin results'**
+  String get searchPin;
+
+  /// Search Everywhere footer: tooltip of the pin button.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep these results in a panel while you browse (Ctrl+Enter)'**
+  String get searchPinTooltip;
+
+  /// Pinned search results panel: title.
+  ///
+  /// In en, this message translates to:
+  /// **'Search results'**
+  String get searchResultsTitle;
+
+  /// Pinned search results panel: number of hits.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 result} other{{count} results}}'**
+  String searchResultsCount(int count);
+
+  /// Pinned search results panel: tooltip of the close button.
+  ///
+  /// In en, this message translates to:
+  /// **'Close search results'**
+  String get searchResultsClose;
+
+  /// Pinned search results panel: tooltip of the button that opens the find bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Find in results (Ctrl+F)'**
+  String get searchResultsFind;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

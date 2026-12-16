@@ -1539,4 +1539,31 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get searchFilterClear => 'Clear filters';
+
+  @override
+  String get searchHistoryTooltip => 'Recent searches (Alt+↓)';
+
+  @override
+  String get searchHistoryClear => 'Clear recent searches';
+
+  @override
+  String get searchPin => 'Pin results';
+
+  @override
+  String get searchPinTooltip => 'Keep these results in a panel while you browse (Ctrl+Enter)';
+
+  @override
+  String get searchResultsTitle => 'Search results';
+
+  @override
+  String searchResultsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count results', one: '1 result');
+    return '$_temp0';
+  }
+
+  @override
+  String get searchResultsClose => 'Close search results';
+
+  @override
+  String get searchResultsFind => 'Find in results (Ctrl+F)';
 }

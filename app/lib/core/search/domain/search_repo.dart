@@ -36,4 +36,10 @@ abstract interface class SearchRepo {
 
   /// The searchable text of a file read directly (its archive isn't indexed); `null` for binaries.
   Future<({String text, SearchedTextKind kind})?> readFile(String sha256, String entryName);
+
+  /// Recent Search Everywhere queries of the open workspace, most recent first.
+  Future<List<String>> searchHistory();
+
+  /// Replaces the recent queries of the open workspace.
+  Future<void> saveSearchHistory(List<String> queries);
 }

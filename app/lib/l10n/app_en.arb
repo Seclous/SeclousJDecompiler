@@ -1155,5 +1155,24 @@
   "searchFilterNested": "Include nested archives",
   "@searchFilterNested": { "description": "Search Everywhere: also search the archives nested in the chosen one." },
   "searchFilterClear": "Clear filters",
-  "@searchFilterClear": { "description": "Search Everywhere: button that resets the mask and archive filters." }
+  "@searchFilterClear": { "description": "Search Everywhere: button that resets the mask and archive filters." },
+  "searchHistoryTooltip": "Recent searches (Alt+↓)",
+  "@searchHistoryTooltip": { "description": "Search Everywhere: tooltip of the history icon next to the search field." },
+  "searchHistoryClear": "Clear recent searches",
+  "@searchHistoryClear": { "description": "Search Everywhere: last item of the recent searches menu." },
+  "searchPin": "Pin results",
+  "@searchPin": { "description": "Search Everywhere footer: button that keeps the results in a panel below the pages." },
+  "searchPinTooltip": "Keep these results in a panel while you browse (Ctrl+Enter)",
+  "@searchPinTooltip": { "description": "Search Everywhere footer: tooltip of the pin button." },
+  "searchResultsTitle": "Search results",
+  "@searchResultsTitle": { "description": "Pinned search results panel: title." },
+  "searchResultsCount": "{count, plural, =1{1 result} other{{count} results}}",
+  "@searchResultsCount": {
+    "description": "Pinned search results panel: number of hits.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "searchResultsClose": "Close search results",
+  "@searchResultsClose": { "description": "Pinned search results panel: tooltip of the close button." },
+  "searchResultsFind": "Find in results (Ctrl+F)",
+  "@searchResultsFind": { "description": "Pinned search results panel: tooltip of the button that opens the find bar." }
 }

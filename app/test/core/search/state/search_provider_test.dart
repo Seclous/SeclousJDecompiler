@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:seclous_jdecompiler/core/common/errors/app_exception.dart';
 import 'package:seclous_jdecompiler/core/scan/data/scan_repo_impl.dart';
 import 'package:seclous_jdecompiler/core/search/data/search_repo_impl.dart';
 import 'package:seclous_jdecompiler/core/search/domain/search_entities.dart';
@@ -56,5 +57,32 @@ void main() {
     expect(members.single.memberName, 'total');
     final archives = await names('billing', NameSearchTab.archives);
     expect(archives.single.archiveSha256, FakeInspectionRepo.coreSha);
+  });
+
+  test('the search history is per workspace: record, clear, reload on a switch', () async {
+    repo.history = ['Old'];
+    container.listen(searchHistoryProvider, (_, _) {});
+    expect(await container.read(searchHistoryProvider.future), ['Old']);
+
+    final history = container.read(searchHistoryProvider.notifier);
+    await history.record(' InvSer ');
+    await history.record('');
+    expect(container.read(searchHistoryProvider).value, ['InvSer', 'Old']);
+    expect(repo.history, ['InvSer', 'Old']);
+
+    await history.clear();
+    expect(container.read(searchHistoryProvider).value, isEmpty);
+    expect(repo.history, isEmpty);
+
+    // A failed save keeps the query for the session.
+    repo
+      ..failNext = const StorageFull()
+      ..failOn = 'saveSearchHistory';
+    await history.record('Kept');
+    expect(container.read(searchHistoryProvider).value, ['Kept']);
+
+    repo.history = ['Other workspace'];
+    await container.read(workspaceProvider.notifier).open('/b');
+    expect(await container.read(searchHistoryProvider.future), ['Other workspace']);
   });
 }
