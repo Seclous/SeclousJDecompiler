@@ -83,6 +83,47 @@ abstract final class MemberLinks {
     return links;
   }
 
+  /// The constructor of the top-level class [simpleName] with [descriptor] (`<init>`): the name of a declaration
+  /// `Name(` in the class body, overloads by erased simple parameter types, else by count, else the first one
+  /// (decompilers drop synthetic parameters, e.g. of enums). `null` when the source declares none (implicit).
+  static CodeRange? constructorDeclaration(String text, JavaTokens tokens, String simpleName, String descriptor) {
+    final depths = _braceDepths(text, tokens);
+    final candidates = <(CodeRange, List<String>?)>[];
+    for (var k = 0; k < tokens.identifiers.length; k++) {
+      final id = tokens.identifiers[k];
+      if (depths[k] != (brace: 1, paren: 0) || text.substring(id.start, id.end) != simpleName) continue;
+      final after = _next(text, id.end);
+      final before = _previous(text, id.start);
+      if (after.char != '(' || before.char == '.' || _wordEndingAt(text, before.index) == 'new') continue;
+      candidates.add((id, _parameterTypes(text, after.index)));
+    }
+    if (candidates.isEmpty) return null;
+    final wanted = [
+      for (final t in JavaDescriptors.methodTypes(descriptor)?.parameters ?? const <String>[]) _simple(t),
+    ];
+    for (final (range, params) in candidates) {
+      if (params != null && _sameList(params, wanted)) return range;
+    }
+    for (final (range, params) in candidates) {
+      if (params?.length == wanted.length) return range;
+    }
+    return candidates.first.$1;
+  }
+
+  /// The first static initializer (`<clinit>`) of the top-level class: its `static` keyword; `null` if none.
+  static CodeRange? staticInitializer(String text, JavaTokens tokens) {
+    for (final t in tokens.tokens) {
+      if (t.kind != CodeTokenKind.keyword || text.substring(t.start, t.end) != 'static') continue;
+      if (_next(text, t.end).char != '{' || _depthAt(text, tokens, t.start) != (brace: 1, paren: 0)) continue;
+      return (start: t.start, end: t.end);
+    }
+    return null;
+  }
+
+  /// Brace and parenthesis depth at [offset] (outside strings and comments).
+  static ({int brace, int paren}) _depthAt(String text, JavaTokens tokens, int offset) =>
+      _braceDepths(text, JavaTokens(tokens.tokens, [(start: offset, end: offset)])).single;
+
   /// Brace and parenthesis depth (outside strings and comments) at each identifier's start; declarations are
   /// at brace depth 1 outside parentheses (parameters are not fields).
   static List<({int brace, int paren})> _braceDepths(String text, JavaTokens tokens) {

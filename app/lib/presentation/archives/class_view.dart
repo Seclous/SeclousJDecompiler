@@ -29,7 +29,7 @@ import 'package:seclous_jdecompiler/presentation/common/widgets/resizable_pane.d
 
 /// Class view inside the Archives tab (`mockups/d3-class-view.html`, F3.2): the archive's classes as
 /// a package tree, opened classes as tabs (outline · source (F4/F5) · bytecode (F5.2, only with a JDK) · usages (F6)
-/// · hex), and a side panel with class info and members (a member opens its usages).
+/// · hex), and a side panel with class info and members (a member opens its declaration in the source).
 final class ClassView extends ConsumerStatefulWidget {
   final ClassViewRoute route;
 
@@ -97,6 +97,10 @@ final class _ClassViewState extends ConsumerState<ClassView> {
 
   /// The target whose uses the *Source* tab steps through ([ClassViewLocation.usageTarget]); set by opening a use.
   XrefTarget? _usageTarget;
+
+  /// Finding the declaration an info-panel member asked for is a history step of its own (see
+  /// [_navigateToDeclaration]).
+  var _pushOnDeclaration = false;
 
   /// A member by key; the *Usages* tab matches it by name and descriptor.
   static UsageMember? _usageMemberOf(MemberKey? key) => key == null
@@ -341,23 +345,33 @@ final class _ClassViewState extends ConsumerState<ClassView> {
     _usageTarget = null;
   });
 
-  /// A member of the info panel: its usages (a navigation), or its only user directly.
-  Future<void> _navigateToUsages(UsageMember member) async {
+  /// A member of the info panel: its declaration in the *Source* tab, scrolled into view and flashed, as a
+  /// navigation. Its range is only known once the source is loaded ([_declarationRevealed]): when switching to
+  /// the tab was no history step of its own (already there), finding it is.
+  void _navigateToDeclaration(UsageMember member) {
     final active = _active;
-    final owner = active == null
-        ? null
-        : ref.read(classInfoProvider((sha256: widget.route.sha256, entry: active))).value?.internalName;
-    if (owner != null) {
-      final target = XrefTarget.ofMember(
-        owner,
-        kind: member.isMethod ? XrefMemberKind.method : XrefMemberKind.field,
-        name: member.member.name,
-        descriptor: member.member.descriptor,
+    if (active == null) return;
+    setState(() {
+      _tab = ClassViewTab.source;
+      _reveal = (
+        entry: active,
+        reveal: SourceReveal.declaration((name: member.member.name, descriptor: member.member.descriptor)),
       );
-      if (await _openSingleUse(target) || !mounted) return;
-    }
-    _showUsages(member);
+      _sourceAt = null;
+      _usageTarget = null;
+    });
+    final before = _reported;
     _report(navigation: true);
+    _pushOnDeclaration = identical(_reported, before);
+  }
+
+  /// The revealed declaration was found at [at]: the history entry remembers it (back / forward flash it again).
+  void _declarationRevealed(SourceReveal reveal, CodeRange at) {
+    if (!mounted || !identical(_reveal?.reveal, reveal)) return;
+    final push = _pushOnDeclaration;
+    _pushOnDeclaration = false;
+    _sourceAt = at;
+    _report(navigation: push);
   }
 
   /// When exactly one class uses [target], opens that class at its use (like its *Usages* row) instead of the list
@@ -478,10 +492,12 @@ final class _ClassViewState extends ConsumerState<ClassView> {
                         child: content != null
                             ? EntryTreeView(
                                 keyPrefix: 'classView.tree',
-                                tree: EntryTree.classes(content.entries),
+                                tree: EntryTree.classes(content.entries, nested: true),
                                 onOpen: _navigateToClass,
                                 selected: active,
                                 expandAll: content.classEntries.length <= 200,
+                                locateTooltip: l10n.classViewTreeLocate,
+                                expandButtons: true,
                               )
                             : contentState.hasError
                             ? AppErrorView(error: contentState.error!)
@@ -519,6 +535,7 @@ final class _ClassViewState extends ConsumerState<ClassView> {
                                     onOpenUsage: _openUsage,
                                     onFollowLink: _followLink,
                                     onGoToDeclaration: _goToDeclaration,
+                                    onDeclarationRevealed: _declarationRevealed,
                                     onStepUse: _stepUse,
                                     onGoToLine: _goToLine,
                                     reveal: _reveal?.entry == active ? _reveal?.reveal : null,
@@ -537,7 +554,11 @@ final class _ClassViewState extends ConsumerState<ClassView> {
                       maxWidth: constraints.maxWidth * 0.4,
                       child: _Panel(
                         title: l10n.classViewInfo,
-                        child: _ClassInfoPanel(sha256: sha256, entry: active, onShowUsages: _navigateToUsages),
+                        child: _ClassInfoPanel(
+                          sha256: sha256,
+                          entry: active,
+                          onShowDeclaration: _navigateToDeclaration,
+                        ),
                       ),
                     ),
                 ],
@@ -852,6 +873,7 @@ final class _ClassBody extends ConsumerWidget {
   final SourceReveal? reveal;
   final ValueChanged<CodeRange> onFollowLink;
   final ValueChanged<CodeRange> onGoToDeclaration;
+  final DeclarationRevealedCallback onDeclarationRevealed;
   final StepUseCallback onStepUse;
   final GoToLineCallback onGoToLine;
 
@@ -867,6 +889,7 @@ final class _ClassBody extends ConsumerWidget {
     required this.reveal,
     required this.onFollowLink,
     required this.onGoToDeclaration,
+    required this.onDeclarationRevealed,
     required this.onStepUse,
     required this.onGoToLine,
     super.key,
@@ -885,6 +908,7 @@ final class _ClassBody extends ConsumerWidget {
           reveal: reveal,
           onFollowLink: onFollowLink,
           onGoToDeclaration: onGoToDeclaration,
+          onDeclarationRevealed: onDeclarationRevealed,
           onStepUse: onStepUse,
           onGoToLine: onGoToLine,
         );
@@ -932,9 +956,11 @@ final class _ClassBody extends ConsumerWidget {
 final class _ClassInfoPanel extends ConsumerWidget {
   final String sha256;
   final ArchiveEntryEntity entry;
-  final ValueChanged<UsageMember> onShowUsages;
 
-  const _ClassInfoPanel({required this.sha256, required this.entry, required this.onShowUsages});
+  /// Shows where a member is declared in the source.
+  final ValueChanged<UsageMember> onShowDeclaration;
+
+  const _ClassInfoPanel({required this.sha256, required this.entry, required this.onShowDeclaration});
 
   static String kindLabel(ClassKind kind, AppLocalizations l10n) => switch (kind) {
     ClassKind.classType => l10n.classKindClass,
@@ -969,7 +995,7 @@ final class _ClassInfoPanel extends ConsumerWidget {
       message: isMethod ? ClassOutline.method(m, info.simpleName) : ClassOutline.field(m),
       child: InkWell(
         key: Key('classView.member.${m.name}${m.descriptor}'),
-        onTap: () => onShowUsages((member: m, isMethod: isMethod)),
+        onTap: () => onShowDeclaration((member: m, isMethod: isMethod)),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 2),
           child: Row(

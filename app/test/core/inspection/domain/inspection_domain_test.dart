@@ -110,6 +110,54 @@ void main() {
       expect(tree.roots.map((n) => (n.label, n.release)), [('', null), ('com.b', null), ('com.b', 21)]);
       expect(tree.roots[1].children.map((c) => c.label), ['A', 'Z']);
       expect(tree.roots[2].key, 'p:21:com.b');
+      expect(tree.pathOfKey('p::com.b'), ['p::com.b']);
+    });
+
+    test('classes nested: sub-packages before classes, multi-release trees after the base', () {
+      final tree = EntryTree.classes([
+        _e(0, 'com/b/Z.class'),
+        _e(1, 'com/b/A.class'),
+        _e(2, 'META-INF/versions/21/com/b/A.class'),
+        _e(3, 'Top.class'),
+        _e(4, 'readme.txt'),
+        _e(5, 'com/Base.class'),
+        _e(6, 'com/a/c/Deep.class'),
+      ], nested: true);
+      expect(tree.roots.map((n) => (n.key, n.label, n.release)), [
+        ('p::', '', null),
+        ('p::com', 'com', null),
+        ('p:21:com', 'com', 21),
+      ]);
+      expect(tree.roots[0].children.map((c) => c.label), ['Top']);
+      final com = tree.roots[1];
+      expect(com.children.map((c) => (c.key, c.label)), [('p::com.a', 'a'), ('p::com.b', 'b'), ('e:5', 'Base')]);
+      expect(com.children[0].children.single.key, 'p::com.a.c');
+      expect(com.children[1].children.map((c) => c.label), ['A', 'Z']);
+      expect(com.leafCount, 4);
+      expect(tree.roots[2].children.single.key, 'p:21:com.b');
+      expect(tree.leafCount, 6);
+      expect(tree.folderKeys, {'p::', 'p::com', 'p::com.a', 'p::com.a.c', 'p::com.b', 'p:21:com', 'p:21:com.b'});
+
+      // Only expanded packages show their children.
+      expect(tree.rows(expanded: {'p::com'}).map((r) => (r.node.key, r.depth)), [
+        ('p::', 0),
+        ('p::com', 0),
+        ('p::com.a', 1),
+        ('p::com.b', 1),
+        ('e:5', 1),
+        ('p:21:com', 0),
+      ]);
+      expect(tree.pathOfKey('p::com.a.c'), ['p::com', 'p::com.a', 'p::com.a.c']);
+      expect(tree.pathOfKey('p::missing'), isNull);
+    });
+
+    test('pathOf: folder keys down to the leaf, null when absent', () {
+      final files = EntryTree.files(entries);
+      expect(files.pathOf(_e(2, 'a/deep/x.class')), ['d:a/', 'd:a/deep/', 'e:2']);
+      expect(files.pathOf(_e(3, 'Root.txt')), ['e:3']);
+      expect(files.pathOf(_e(9, 'missing.txt')), isNull);
+      final classes = EntryTree.classes([_e(0, 'com/b/Z.class'), _e(1, 'META-INF/versions/21/com/b/Z.class')]);
+      expect(classes.pathOf(_e(1, 'META-INF/versions/21/com/b/Z.class')), ['p:21:com.b', 'e:1']);
     });
   });
 

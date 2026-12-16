@@ -127,6 +127,20 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// The *Usages* of `InvoiceService.finalize` via the target picker (the info panel opens the source instead).
+  Future<void> pickFinalizeUsages(WidgetTester tester) async {
+    await tap(tester, find.byKey(const Key('classView.sub.usages')));
+    await tap(tester, find.byKey(const Key('usages.target')));
+    await tap(tester, find.byKey(const Key('usages.target.4')).last);
+  }
+
+  /// Pumps frames (the source loads, then the reveal starts) until a revealed line flashes; at most ~1 s.
+  Future<void> pumpUntilFlash(WidgetTester tester) async {
+    for (var i = 0; i < 20 && find.byKey(const Key('codeView.reveal')).evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+  }
+
   for (final themeMode in [ThemeMode.light, ThemeMode.dark]) {
     for (final locale in const [Locale('en'), Locale('de')]) {
       group('${themeMode.name} / ${locale.languageCode}', () {
@@ -354,7 +368,10 @@ void main() {
     );
     expect(find.text('Pick a class on the left.'), findsOneWidget);
 
+    expect(tester.widget<IconButton>(find.byKey(const Key('classView.tree.locate'))).onPressed, isNull);
     await tap(tester, find.byKey(const Key('classView.tree.e:3')));
+    expect(tester.widget<IconButton>(find.byKey(const Key('classView.tree.locate'))).tooltip, 'Select opened class');
+    await tap(tester, find.byKey(const Key('classView.tree.locate')));
     final outline = tester.widget<SelectableText>(find.byKey(const Key('classView.outline'))).data!;
     expect(outline, contains('public class InvoiceService implements java.io.Serializable'));
     expect(find.text('repository : InvoiceRepository'), findsOneWidget);
@@ -590,6 +607,68 @@ void main() {
     expect(find.byKey(const Key('usages.target')), findsOneWidget);
   });
 
+  testWidgets('class view: a member of the info panel opens its declaration in the source, flashed', (tester) async {
+    xref.indexedArchives = {FakeInspectionRepo.coreSha};
+    final text = [
+      'package com.acme.billing;',
+      '',
+      'public class InvoiceService {',
+      '   private final InvoiceRepository repository;',
+      '   public InvoiceService(InvoiceRepository repository) {',
+      '      this.repository = repository;',
+      '   }',
+      for (var i = 0; i < 300; i++) '   // filler $i',
+      '   public Invoice finalize(long id) {',
+      '      return null;',
+      '   }',
+      '}',
+    ].join('\n');
+    decompilation.source = DecompiledSourceEntity(
+      entryName: 'com/acme/billing/InvoiceService.class',
+      engine: DecompilerEngine.vineflower,
+      source: text,
+      decompiledAt: DateTime.utc(2026, 12, 16),
+    );
+    await pumpPage(
+      tester,
+      stack: const [ClassViewRoute(sha256: FakeInspectionRepo.coreSha, path: FakeInspectionRepo.corePath)],
+    );
+    await tap(tester, find.byKey(const Key('classView.tree.e:3')));
+    expect(find.byKey(const Key('classView.outline')), findsOneWidget);
+    ScrollController controller() =>
+        tester.widget<SingleChildScrollView>(find.byKey(const Key('source.scroll'))).controller!;
+
+    // A method far down: the Source tab, scrolled to its declaration, the line flashed.
+    await tester.tap(find.byKey(const Key(r'classView.member.finalize(J)Lcom/acme/billing/Invoice;')));
+    await pumpUntilFlash(tester);
+    expect(find.byKey(const Key('codeView.reveal')), findsOneWidget);
+    expect(find.byKey(const Key('usages.target')), findsNothing);
+    final reveal = tester.widget<SourceView>(find.byType(SourceView)).reveal!;
+    expect(reveal.declaration, (name: 'finalize', descriptor: '(J)Lcom/acme/billing/Invoice;'));
+    await tester.pumpAndSettle();
+    expect(controller().offset, greaterThan(1000));
+
+    // The constructor (not a member link) and a field: back up at the top.
+    await tap(tester, find.byKey(const Key(r'classView.member.<init>(Lcom/acme/billing/InvoiceRepository;)V')));
+    expect(controller().offset, lessThan(100));
+    controller().jumpTo(controller().position.maxScrollExtent);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('classView.member.repositoryLcom/acme/billing/InvoiceRepository;')));
+    await pumpUntilFlash(tester);
+    expect(find.byKey(const Key('codeView.reveal')), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(controller().offset, lessThan(100));
+
+    // The declaration in the source still opens the usages.
+    final link = (tester.widget<Text>(find.byKey(const Key('source.text'))).textSpan! as TextSpan).children!
+        .cast<TextSpan>()
+        .firstWhere((s) => s.text == 'finalize' && s.recognizer != null);
+    (link.recognizer! as TapGestureRecognizer).onTapUp!(TapUpDetails(kind: PointerDeviceKind.mouse));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('usages.target')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('class view: tabs that do not fit collapse into a three-dots menu', (tester) async {
     await pumpPage(
       tester,
@@ -810,7 +889,7 @@ void main() {
       expect(xref.calls, contains('index'));
     });
 
-    testWidgets('Usages lists users and used classes; a member in the info panel narrows it', (tester) async {
+    testWidgets('Usages lists users and used classes; a member picked as target narrows it', (tester) async {
       xref = indexedCore();
       await pumpPage(tester, stack: const [classRoute]);
       await tap(tester, find.byKey(const Key('classView.sub.usages')));
@@ -823,8 +902,7 @@ void main() {
       expect(xref.calls, contains('usedBy com/acme/billing/InvoiceService '));
       await tester.expectOverlayPortalsOwnSemanticsNodes();
 
-      await tap(tester, find.byKey(const Key('classView.sub.outline')));
-      await tap(tester, find.byKey(const Key(r'classView.member.finalize(J)Lcom/acme/billing/Invoice;')));
+      await pickFinalizeUsages(tester);
       expect(find.byKey(const Key('usages.uses')), findsNothing);
       expect(find.textContaining('Plugin', findRichText: true), findsOneWidget);
       expect(xref.calls, contains('usedBy com/acme/billing/InvoiceService finalize'));
@@ -867,7 +945,7 @@ void main() {
           ...FakeXrefRepo.memberUsages,
         ];
       await pumpPage(tester, stack: const [classRoute]);
-      await tap(tester, find.byKey(const Key(r'classView.member.finalize(J)Lcom/acme/billing/Invoice;')));
+      await pickFinalizeUsages(tester);
       await tapDirect(tester, find.byKey(const Key('dependencyView.list')));
 
       // Same archive: the user opens as a tab on its Source tab, asked to reveal the member.
@@ -910,10 +988,26 @@ void main() {
         className: 'com/acme/billing/Invoice',
       );
       xref = indexedCore()..memberUsageList = [sameArchive];
+      decompilation.source = DecompiledSourceEntity(
+        entryName: 'com/acme/billing/InvoiceService.class',
+        engine: DecompilerEngine.vineflower,
+        source: 'package com.acme.billing;\n\npublic class InvoiceService {\n   public Invoice finalize(long id) {\n      return null;\n   }\n}\n',
+        decompiledAt: DateTime.utc(2026, 12, 3),
+      );
+      // The method's declaration in the source (the member link that opens its usages).
+      Future<void> clickDeclaration() async {
+        await tap(tester, find.byKey(const Key('classView.sub.source')));
+        final link = (tester.widget<Text>(find.byKey(const Key('source.text'))).textSpan! as TextSpan).children!
+            .cast<TextSpan>()
+            .firstWhere((s) => s.text == 'finalize' && s.recognizer != null);
+        (link.recognizer! as TapGestureRecognizer).onTapUp!(TapUpDetails(kind: PointerDeviceKind.mouse));
+        await tester.pumpAndSettle();
+      }
+
       await pumpPage(tester, stack: const [classRoute]);
 
-      // Info panel member, user in this archive: its tab on the Source tab at the use.
-      await tap(tester, find.byKey(const Key(r'classView.member.finalize(J)Lcom/acme/billing/Invoice;')));
+      // User in this archive: its tab on the Source tab at the use.
+      await clickDeclaration();
       expect(find.byKey(const Key('usages.target')), findsNothing);
       expect(find.byKey(const Key('classView.tab.4')), findsOneWidget);
       final source = tester.widget<SourceView>(find.byType(SourceView));
@@ -923,7 +1017,7 @@ void main() {
       // User in another archive: a class view of it on top of the stack, at the use.
       xref.memberUsageList = [FakeXrefRepo.memberUsages.first];
       await tap(tester, find.byKey(const Key('classView.tab.3')));
-      await tap(tester, find.byKey(const Key(r'classView.member.finalize(J)Lcom/acme/billing/Invoice;')));
+      await clickDeclaration();
       final pushed = tester.widget<ClassView>(find.byType(ClassView)).route;
       expect((pushed.sha256, pushed.entryName), ('plugin', 'com/acme/plugin/Plugin.class'));
       expect(pushed.revealUsageOf, finalize);
@@ -934,7 +1028,7 @@ void main() {
       await tester.pumpAndSettle();
       xref.memberUsageList = const [];
       await tap(tester, find.byKey(const Key('classView.tab.3')));
-      await tap(tester, find.byKey(const Key(r'classView.member.finalize(J)Lcom/acme/billing/Invoice;')));
+      await clickDeclaration();
       expect(find.byKey(const Key('usages.target')), findsOneWidget);
 
       // One class using it several times: the usages, with the count, not a jump.
@@ -947,8 +1041,7 @@ void main() {
           useCount: 3,
         ),
       ];
-      await tap(tester, find.byKey(const Key('classView.sub.outline')));
-      await tap(tester, find.byKey(const Key(r'classView.member.finalize(J)Lcom/acme/billing/Invoice;')));
+      await clickDeclaration();
       expect(find.byKey(const Key('usages.target')), findsOneWidget);
       expect(find.byKey(const Key('classView.tab.4')), findsNothing);
       expect(find.textContaining('3 uses'), findsOneWidget); // graph node detail
@@ -986,7 +1079,7 @@ void main() {
         decompiledAt: DateTime.utc(2026, 12, 3),
       );
       await pumpPage(tester, stack: const [classRoute]);
-      await tap(tester, find.byKey(const Key(r'classView.member.finalize(J)Lcom/acme/billing/Invoice;')));
+      await pickFinalizeUsages(tester);
       await tapDirect(tester, find.byKey(const Key('dependencyView.list')));
 
       await tap(tester, find.byKey(const Key('usages.usedBy.0.expand')));
@@ -1108,8 +1201,7 @@ void main() {
       await tester.expectOverlayPortalsOwnSemanticsNodes();
 
       // A member: only its users.
-      await tap(tester, find.byKey(const Key('classView.sub.outline')));
-      await tap(tester, find.byKey(const Key(r'classView.member.finalize(J)Lcom/acme/billing/Invoice;')));
+      await pickFinalizeUsages(tester);
       expect(find.byKey(const Key('usages.graph.usedBy.0')), findsOneWidget);
       expect(find.byKey(const Key('usages.graph.uses.0')), findsNothing);
       expect(find.textContaining('Plugin'), findsWidgets);
@@ -1117,6 +1209,72 @@ void main() {
       await tap(tester, find.byKey(const Key('usages.graph.usedBy.0')));
       expect(tester.widget<ArchivesPage>(find.byType(ArchivesPage)).stack, hasLength(2));
       expect(find.byKey(const Key('classView.tab.3')), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a user node of the Usages graph expands into its individual uses, like its list row', (tester) async {
+      xref = indexedCore()
+        ..memberUsageList = [
+          const ClassUsageEntity(
+            archiveSha256: FakeInspectionRepo.coreSha,
+            archivePath: FakeInspectionRepo.corePath,
+            entryName: 'com/acme/billing/Invoice.class',
+            className: 'com/acme/billing/Invoice',
+            useCount: 3,
+          ),
+          FakeXrefRepo.memberUsages.first,
+        ];
+      decompilation.source = DecompiledSourceEntity(
+        entryName: 'com/acme/billing/Invoice.class',
+        engine: DecompilerEngine.vineflower,
+        source: [
+          'package com.acme.billing;',
+          'class Invoice {',
+          '   void a(InvoiceService s) { s.finalize(1L); }',
+          '   void b(InvoiceService s) {',
+          '      s.finalize(2L);',
+          '   }',
+          '   void c(InvoiceService s) { s.finalize(3L); }',
+          '}',
+        ].join('\n'),
+        decompiledAt: DateTime.utc(2026, 12, 16),
+      );
+      await pumpPage(tester, stack: const [classRoute]);
+      await pickFinalizeUsages(tester);
+      expect(find.byKey(const Key('usages.graph')), findsOneWidget);
+      final secondTop = tester.getTopLeft(find.byKey(const Key('usages.graph.usedBy.1'))).dy;
+      expect(find.byKey(const Key('usages.graph.usedBy.0.site')), findsNothing);
+
+      await tapDirect(tester, find.byKey(const Key('usages.graph.usedBy.0.expand')));
+      String siteText(int j) => tester
+          .widgetList<Text>(
+            find.descendant(of: find.byKey(Key('usages.graph.usedBy.0.site.$j')), matching: find.byType(Text)),
+          )
+          .map((t) => t.data)
+          .join(' | ');
+      expect(siteText(0), 'Line 3 | void a(InvoiceService s) { s.finalize(1L); }');
+      expect(siteText(1), 'Line 5 | s.finalize(2L);');
+      expect(siteText(2), 'Line 7 | void c(InvoiceService s) { s.finalize(3L); }');
+      // The node below moves down to make room; the uses sit between the two.
+      final secondTopExpanded = tester.getTopLeft(find.byKey(const Key('usages.graph.usedBy.1'))).dy;
+      expect(secondTopExpanded, greaterThan(secondTop));
+      expect(
+        tester.getBottomLeft(find.byKey(const Key('usages.graph.usedBy.0.site'))).dy,
+        lessThanOrEqualTo(secondTopExpanded),
+      );
+      await tester.expectOverlayPortalsOwnSemanticsNodes();
+
+      // Collapsing hides them again.
+      await tapDirect(tester, find.byKey(const Key('usages.graph.usedBy.0.expand')));
+      expect(find.byKey(const Key('usages.graph.usedBy.0.site')), findsNothing);
+      expect(tester.getTopLeft(find.byKey(const Key('usages.graph.usedBy.1'))).dy, secondTop);
+
+      // A use opens the class on its Source tab at that use.
+      await tapDirect(tester, find.byKey(const Key('usages.graph.usedBy.0.expand')));
+      await tapDirect(tester, find.byKey(const Key('usages.graph.usedBy.0.site.1')));
+      expect(find.byKey(const Key('classView.tab.4')), findsOneWidget);
+      final reveal = tester.widget<SourceView>(find.byType(SourceView)).reveal!;
+      expect(reveal.range!.start, decompilation.source.source!.indexOf('finalize(2L)'));
       expect(tester.takeException(), isNull);
     });
 

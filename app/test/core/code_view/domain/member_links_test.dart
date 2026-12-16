@@ -170,4 +170,55 @@ class A {
     expect(a.label, 'B.x');
     expect(member('B', 'm', '([[Ljava/lang/String;J)V').label, 'B.m(String[][], long)');
   });
+
+  group('declarations without a member link', () {
+    const source = '''
+package a;
+
+public class Order {
+   static final String NAME;
+   private Order() {
+      this(0);
+   }
+   public Order(int count) {
+      new Order();
+   }
+   Order(String name, java.util.List<String> tags) {
+      this.helper(new Order(1));
+   }
+   static {
+      NAME = "static {";
+   }
+   void helper(Order o) {
+      Runnable r = () -> { static_ok(); };
+   }
+}
+''';
+    final tokens = JavaTokenizer.tokenize(source);
+    String? at(CodeRange? range) => range == null ? null : '${source.substring(range.start, range.end)}@$range';
+    CodeRange range(String text, {int from = 0}) {
+      final start = source.indexOf(text, from);
+      return (start: start, end: start + text.length);
+    }
+
+    test('constructors by erased parameter types, then by count, else the first one', () {
+      CodeRange? ctor(String descriptor) => MemberLinks.constructorDeclaration(source, tokens, 'Order', descriptor);
+      expect(at(ctor('()V')), at(range('Order', from: source.indexOf('private Order'))));
+      expect(at(ctor('(I)V')), at(range('Order', from: source.indexOf('public Order'))));
+      expect(at(ctor('(Ljava/lang/String;Ljava/util/List;)V')), at(range('Order', from: source.indexOf('   Order(S'))));
+      // Synthetic parameters (enum constructors): no exact and no count match → the first one.
+      expect(at(ctor('(Ljava/lang/String;IJZ)V')), at(range('Order', from: source.indexOf('private Order'))));
+      // `new Order(` and `this(` are no declarations; another class name finds nothing.
+      expect(MemberLinks.constructorDeclaration(source, tokens, 'Line', '()V'), isNull);
+    });
+
+    test('the static initializer: `static {` in the class body, not in a string', () {
+      expect(
+        at(MemberLinks.staticInitializer(source, tokens)),
+        at(range('static', from: source.indexOf('   static {'))),
+      );
+      const none = 'class A {\n   static int x;\n   void m() { String s = "static {"; }\n}\n';
+      expect(MemberLinks.staticInitializer(none, JavaTokenizer.tokenize(none)), isNull);
+    });
+  });
 }

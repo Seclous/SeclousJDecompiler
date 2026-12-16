@@ -1113,6 +1113,71 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('an info-panel member opens its declaration as a navigation; back / forward flash it again', (
+      tester,
+    ) async {
+      scanRepo.summary = ScanSummaryEntity(
+        lastScanAt: FakeScanRepo.scannedAt,
+        archiveCount: 4,
+        uniqueArchiveCount: 3,
+        classCount: 4,
+        largestArchives: const [
+          ArchiveSummaryEntity(
+            sha256: FakeInspectionRepo.coreSha,
+            kind: 'jar',
+            size: 3000,
+            classCount: 3,
+            path: FakeInspectionRepo.corePath,
+            locationCount: 2,
+          ),
+        ],
+      );
+      decompilationRepo.source = DecompiledSourceEntity(
+        entryName: 'com/acme/billing/InvoiceService.class',
+        engine: DecompilerEngine.vineflower,
+        source: [
+          'package com.acme.billing;',
+          'public class InvoiceService {',
+          '   public InvoiceService(InvoiceRepository repository) {',
+          '   }',
+          for (var i = 0; i < 300; i++) '   // filler $i',
+          '   public Invoice finalize(long id) {',
+          '      return null;',
+          '   }',
+          '}',
+        ].join('\n'),
+        decompiledAt: DateTime.utc(2026, 12, 16),
+      );
+      await pumpDashboard(tester);
+      await openAcme(tester);
+      await tapAndSettle(tester, find.byKey(const Key('largestArchives.${FakeInspectionRepo.coreSha}')));
+      await tapAndSettle(tester, find.byKey(const Key('archive.tab.classes')));
+      await tapAndSettle(tester, find.byKey(const Key('archive.classes.p::com.acme.billing')));
+      await tapAndSettle(tester, find.byKey(const Key('archive.classes.e:3')));
+      expect(find.byKey(const Key('classView.outline')), findsOneWidget);
+
+      ScrollController controller() =>
+          tester.widget<SingleChildScrollView>(find.byKey(const Key('source.scroll'))).controller!;
+      await tapAndSettle(tester, find.byKey(const Key(r'classView.member.finalize(J)Lcom/acme/billing/Invoice;')));
+      expect(controller().offset, greaterThan(1000));
+      // Already on the Source tab: finding the constructor is a step of its own.
+      await tapAndSettle(
+        tester,
+        find.byKey(const Key(r'classView.member.<init>(Lcom/acme/billing/InvoiceRepository;)V')),
+      );
+      expect(controller().offset, lessThan(100));
+
+      await mouseButton(tester, kBackMouseButton);
+      expect(controller().offset, greaterThan(1000));
+      await mouseButton(tester, kBackMouseButton);
+      expect(find.byKey(const Key('classView.outline')), findsOneWidget);
+      await mouseButton(tester, kForwardMouseButton);
+      expect(controller().offset, greaterThan(1000));
+      await mouseButton(tester, kForwardMouseButton);
+      expect(controller().offset, lessThan(100));
+      expect(tester.takeException(), isNull);
+    });
+
     for (final (tab, scrollKey) in const [('source', 'source.scroll'), ('bytecode', 'bytecode.scroll')]) {
       testWidgets('$tab: Ctrl+G jumps to a line as a navigation; back returns to where the view was', (tester) async {
         final lines = [for (var i = 1; i <= 400; i++) '   // line $i'].join('\n');
@@ -1230,7 +1295,9 @@ void main() {
       await tapAndSettle(tester, find.byKey(const Key('archive.tab.classes')));
       await tapAndSettle(tester, find.byKey(const Key('archive.classes.p::com.acme.billing')));
       await tapAndSettle(tester, find.byKey(const Key('archive.classes.e:3')));
-      await tapAndSettle(tester, find.byKey(const Key(r'classView.member.finalize(J)Lcom/acme/billing/Invoice;')));
+      await tapAndSettle(tester, find.byKey(const Key('classView.sub.usages')));
+      await tapAndSettle(tester, find.byKey(const Key('usages.target')));
+      await tapAndSettle(tester, find.byKey(const Key('usages.target.4')).last);
       // Not ensureVisible: it would page the class view's TabBarView.
       await tester.tap(find.byKey(const Key('dependencyView.list')), warnIfMissed: false);
       await tester.pumpAndSettle();

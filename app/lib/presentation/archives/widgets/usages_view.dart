@@ -16,6 +16,7 @@ import 'package:seclous_jdecompiler/core/xref/domain/class_usage_entity.dart';
 import 'package:seclous_jdecompiler/core/xref/state/xref_provider.dart';
 import 'package:seclous_jdecompiler/presentation/archives/archives_route.dart';
 import 'package:seclous_jdecompiler/presentation/common/errors/app_error_view.dart';
+import 'package:seclous_jdecompiler/presentation/common/errors/app_exception_message.dart';
 import 'package:seclous_jdecompiler/presentation/common/format/formatters.dart';
 import 'package:seclous_jdecompiler/presentation/common/l10n/l10n_extension.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/build_index_button.dart';
@@ -531,8 +532,9 @@ final class _UsesList extends ConsumerWidget {
 
 /// Graph of the *Usages* tab: classes using the class (or member) on the left, the classes it uses on the
 /// right (class targets only), JDK classes as one node. Node keys `usages.graph.usedBy.<i>`,
-/// `usages.graph.uses.<i>`, `usages.graph.platform`, `usages.graph.focus`.
-final class _UsagesGraph extends ConsumerWidget {
+/// `usages.graph.uses.<i>`, `usages.graph.platform`, `usages.graph.focus`. A user node expands like its list row
+/// (`usages.graph.usedBy.<i>.expand`) into its individual uses below it (`usages.graph.usedBy.<i>.site.<j>`).
+final class _UsagesGraph extends ConsumerStatefulWidget {
   final String sha256;
   final String entryName;
   final ClassInfoEntity info;
@@ -554,10 +556,32 @@ final class _UsagesGraph extends ConsumerWidget {
   static const _id = 'usages.graph';
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_UsagesGraph> createState() => _UsagesGraphState();
+}
+
+final class _UsagesGraphState extends ConsumerState<_UsagesGraph> {
+  static const _id = _UsagesGraph._id;
+
+  /// Expanded user nodes, by archive and entry (survives a reload of the graph).
+  final _expanded = <(String, String)>{};
+
+  @override
+  void didUpdateWidget(_UsagesGraph oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.target != widget.target) _expanded.clear();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sha256 = widget.sha256;
+    final entryName = widget.entryName;
+    final info = widget.info;
+    final target = widget.target;
+    final onOpenClass = widget.onOpenClass;
+    final onOpenUsage = widget.onOpenUsage;
     final l10n = context.l10n;
     final locale = Localizations.localeOf(context).toLanguageTag();
-    final member = this.member;
+    final member = widget.member;
     final usedByState = ref.watch(classUsagesProvider(target));
     final key = (sha256: sha256, entryName: entryName);
     final usesState = member == null ? ref.watch(classDependenciesProvider(key)) : null;
@@ -575,20 +599,31 @@ final class _UsagesGraph extends ConsumerWidget {
     String packageOf(String name) => name.contains('.') ? name.substring(0, name.lastIndexOf('.')) : '';
     String simpleOf(String name) => name.substring(name.lastIndexOf('.') + 1);
 
-    final incoming = [
-      for (final (i, u) in usedBy.indexed)
-        GraphNode(
-          key: Key('$_id.usedBy.$i'),
-          label: simpleOf(u.name),
-          detail: [
-            if (u.useCount > 1) l10n.usagesUseCount(u.useCount),
-            u.archiveSha256 == sha256 ? packageOf(u.name) : ArchivesRoute.nameOf(u.archivePath),
-          ].where((s) => s.isNotEmpty).join(' · '),
-          tooltip: '${u.archivePath}!/${u.entryName}',
-          weight: u.useCount,
-          onTap: () => onOpenUsage(u.archiveSha256, u.archivePath, u.entryName, target),
-        ),
-    ];
+    GraphNode userNode(int i, ClassUsageEntity u) {
+      final id = (u.archiveSha256, u.entryName);
+      final expanded = _expanded.contains(id);
+      final sites = usageSitesProvider((sha256: u.archiveSha256, entryName: u.entryName, target: target));
+      return GraphNode(
+        key: Key('$_id.usedBy.$i'),
+        label: simpleOf(u.name),
+        detail: [
+          if (u.useCount > 1) l10n.usagesUseCount(u.useCount),
+          u.archiveSha256 == sha256 ? packageOf(u.name) : ArchivesRoute.nameOf(u.archivePath),
+        ].where((s) => s.isNotEmpty).join(' · '),
+        tooltip: '${u.archivePath}!/${u.entryName}',
+        weight: u.useCount,
+        onTap: () => onOpenUsage(u.archiveSha256, u.archivePath, u.entryName, target),
+        expanded: expanded,
+        toggleTooltip: expanded ? l10n.usagesHideUses : l10n.usagesShowUses,
+        onToggle: () => setState(() => expanded ? _expanded.remove(id) : _expanded.add(id)),
+        expansion: expanded
+            ? _GraphUseSites(usage: u, target: target, keyPrefix: '$_id.usedBy.$i.site', onOpenUsage: onOpenUsage)
+            : null,
+        expansionHeight: expanded ? _GraphUseSites.heightOf(ref.watch(sites)) : 0,
+      );
+    }
+
+    final incoming = [for (final (i, u) in usedBy.indexed) userNode(i, u)];
 
     final outgoing = <GraphNode>[];
     if (uses != null) {
@@ -648,6 +683,95 @@ final class _UsagesGraph extends ConsumerWidget {
       outgoing: outgoing,
       moreLabel: l10n.dependencyGraphMore,
       onMore: showList,
+    );
+  }
+}
+
+/// The individual uses of [target] in the class of [usage] below its graph node: fixed-height rows (the graph
+/// lays its nodes out by [heightOf]) of line number and line text, each opening the class at that use.
+final class _GraphUseSites extends ConsumerWidget {
+  static const rowHeight = 24.0;
+
+  final ClassUsageEntity usage;
+  final XrefTarget target;
+  final String keyPrefix;
+  final OpenUsageCallback onOpenUsage;
+
+  const _GraphUseSites({required this.usage, required this.target, required this.keyPrefix, required this.onOpenUsage});
+
+  /// Height for [sites]: one row per use; one row while loading, on an error or without a use.
+  static double heightOf(AsyncValue<List<UsageSite>> sites) => switch (sites) {
+    AsyncData(:final value) when value.isNotEmpty => value.length * rowHeight,
+    _ => rowHeight,
+  };
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodySmall?.copyWith(fontSize: 11, color: theme.colorScheme.onSurfaceVariant);
+    final mono = theme.extension<CodeTheme>()!.textStyle.copyWith(fontSize: 11);
+    final provider = usageSitesProvider((sha256: usage.archiveSha256, entryName: usage.entryName, target: target));
+    Widget row({required Widget child, Key? key, VoidCallback? onTap}) => SizedBox(
+      height: rowHeight,
+      child: InkWell(
+        key: key,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Spacing.s),
+          child: Align(alignment: Alignment.centerLeft, child: child),
+        ),
+      ),
+    );
+    final rows = switch (ref.watch(provider)) {
+      AsyncData(value: final List<UsageSite> sites) when sites.isEmpty => [
+        row(
+          child: Text(l10n.usagesSitesNone, style: muted, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
+      ],
+      AsyncData(value: final List<UsageSite> sites) => [
+        for (final (j, site) in sites.indexed)
+          row(
+            key: Key('$keyPrefix.$j'),
+            onTap: () => onOpenUsage(usage.archiveSha256, usage.archivePath, usage.entryName, target, at: site.range),
+            child: Row(
+              children: [
+                SizedBox(width: 56, child: Text(l10n.usagesSiteLine(site.line), style: muted, maxLines: 1)),
+                Expanded(
+                  child: Text(site.lineText, style: mono, maxLines: 1, overflow: TextOverflow.ellipsis),
+                ),
+              ],
+            ),
+          ),
+      ],
+      AsyncError(:final error) => [
+        row(
+          key: Key('$keyPrefix.error'),
+          onTap: () => ref.invalidate(provider),
+          child: Row(
+            children: [
+              Icon(Icons.error_outline, size: 14, color: theme.colorScheme.error),
+              const SizedBox(width: Spacing.xs),
+              Expanded(
+                child: Text(
+                  '${appExceptionMessage(error, l10n)} · ${l10n.commonRetry}',
+                  style: muted?.copyWith(color: theme.colorScheme.error),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+      _ => [row(child: const LinearProgressIndicator())],
+    };
+    return Material(
+      key: Key(keyPrefix),
+      color: theme.colorScheme.surfaceContainerHighest,
+      borderRadius: BorderRadius.circular(6),
+      clipBehavior: Clip.antiAlias,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows),
     );
   }
 }

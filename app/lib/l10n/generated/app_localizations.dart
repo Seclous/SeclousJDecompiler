@@ -1731,6 +1731,12 @@ abstract class AppLocalizations {
   /// **'(default package)'**
   String get classViewDefaultPackage;
 
+  /// Tooltip of the button above the class view's package tree that expands, scrolls to and highlights the active class.
+  ///
+  /// In en, this message translates to:
+  /// **'Select opened class'**
+  String get classViewTreeLocate;
+
   /// Package of a multi-release version folder.
   ///
   /// In en, this message translates to:

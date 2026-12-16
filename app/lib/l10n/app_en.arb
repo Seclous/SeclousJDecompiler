@@ -759,6 +759,8 @@
   "@archiveNoNested": { "description": "Nested tab: empty." },
   "classViewDefaultPackage": "(default package)",
   "@classViewDefaultPackage": { "description": "Classes without a package." },
+  "classViewTreeLocate": "Select opened class",
+  "@classViewTreeLocate": { "description": "Tooltip of the button above the class view's package tree that expands, scrolls to and highlights the active class." },
   "classViewReleasePackage": "{package} (Java {release})",
   "@classViewReleasePackage": {
     "description": "Package of a multi-release version folder.",
