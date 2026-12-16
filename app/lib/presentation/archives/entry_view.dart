@@ -21,7 +21,21 @@ final class EntryView extends ConsumerStatefulWidget {
   final VoidCallback onOpenRoot;
   final VoidCallback? Function(String prefix) onOpenPrefix;
 
-  const EntryView({required this.route, required this.onOpenRoot, required this.onOpenPrefix, super.key});
+  /// Mode to show (navigation history); `null` = text for text entries, hex otherwise. Applied unless it is the one the
+  /// view last reported through [onLocationChanged].
+  final EntryLocation? location;
+
+  /// Reports a switch between hex and text: a navigation.
+  final ValueChanged<EntryLocation>? onLocationChanged;
+
+  const EntryView({
+    required this.route,
+    required this.onOpenRoot,
+    required this.onOpenPrefix,
+    this.location,
+    this.onLocationChanged,
+    super.key,
+  });
 
   @override
   ConsumerState<EntryView> createState() => _EntryViewState();
@@ -29,7 +43,26 @@ final class EntryView extends ConsumerStatefulWidget {
 
 final class _EntryViewState extends ConsumerState<EntryView> {
   /// `null` until chosen: text for text entries, hex otherwise.
-  bool? _hex;
+  late bool? _hex = widget.location?.hex;
+
+  /// Last location reported to or applied from the parent.
+  late EntryLocation? _reported = widget.location;
+
+  @override
+  void didUpdateWidget(EntryView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final location = widget.location;
+    if (identical(location, oldWidget.location) || (location != null && identical(location, _reported))) return;
+    _reported = location;
+    _hex = location?.hex;
+  }
+
+  void _select(bool hex) {
+    setState(() => _hex = hex);
+    final location = EntryLocation(hex: hex);
+    _reported = location;
+    widget.onLocationChanged?.call(location);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -87,7 +120,7 @@ final class _EntryViewState extends ConsumerState<EntryView> {
                 ButtonSegment(value: true, label: Text(l10n.classViewHex, key: const Key('entry.hex'))),
               ],
               selected: {hex},
-              onSelectionChanged: (s) => setState(() => _hex = s.single),
+              onSelectionChanged: (s) => _select(s.single),
             ),
             const SizedBox(width: Spacing.m),
             if (content != null && content.truncated)

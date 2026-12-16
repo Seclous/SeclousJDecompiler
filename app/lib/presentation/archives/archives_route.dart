@@ -1,5 +1,6 @@
 import 'package:seclous_jdecompiler/core/code_view/domain/java_tokenizer.dart';
 import 'package:seclous_jdecompiler/core/inspection/domain/archive_content_entity.dart';
+import 'package:seclous_jdecompiler/core/inspection/domain/archive_list_query.dart';
 import 'package:seclous_jdecompiler/core/xref/domain/class_usage_entity.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/highlighted_code_view.dart';
 
@@ -80,17 +81,47 @@ sealed class ArchivesViewLocation {
   const ArchivesViewLocation();
 }
 
-/// Selected sub-tab of the archive detail.
+/// The archives list (empty stack): filter, facets, sort and the expanded locations of the nested
+/// view (`null` = the roots, the default).
+final class ArchiveListLocation extends ArchivesViewLocation {
+  final ArchiveListQuery query;
+  final ArchiveSortColumn sort;
+  final bool ascending;
+  final Set<int>? expanded;
+
+  const ArchiveListLocation({
+    this.query = const ArchiveListQuery(),
+    this.sort = ArchiveSortColumn.name,
+    this.ascending = true,
+    this.expanded,
+  });
+}
+
+/// Selected sub-tab of the archive detail and the package last opened in its *Classes* tree (`null` = none).
 final class ArchiveDetailLocation extends ArchivesViewLocation {
   final int tab;
+  final String? package;
 
-  const ArchiveDetailLocation(this.tab);
-
-  @override
-  bool operator ==(Object other) => other is ArchiveDetailLocation && other.tab == tab;
+  const ArchiveDetailLocation(this.tab, {this.package});
 
   @override
-  int get hashCode => tab.hashCode;
+  bool operator ==(Object other) => other is ArchiveDetailLocation && other.tab == tab && other.package == package;
+
+  @override
+  int get hashCode => Object.hash(tab, package);
+}
+
+/// The entry view's mode: hex or text.
+final class EntryLocation extends ArchivesViewLocation {
+  final bool hex;
+
+  const EntryLocation({required this.hex});
+
+  @override
+  bool operator ==(Object other) => other is EntryLocation && other.hex == hex;
+
+  @override
+  int get hashCode => hex.hashCode;
 }
 
 /// Sub-tabs of the class view.

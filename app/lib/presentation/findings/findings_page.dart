@@ -24,13 +24,35 @@ typedef OpenFindingArchive = void Function(String sha256, String path);
 /// Opens the class [entryName] of the archive [sha256] in the Archives tab's class view.
 typedef OpenFindingClass = void Function(String sha256, String path, String entryName);
 
+/// State of the Findings tab the navigation history restores (back / forward): filters and the selected finding.
+final class FindingsLocation {
+  final FindingQuery query;
+  final int? selectedId;
+
+  const FindingsLocation({this.query = const FindingQuery(), this.selectedId});
+}
+
 /// Findings tab (`mockups/d6-findings.html`, UI guidelines §9): all findings of every job, filtered by severity,
 /// type and text, with a detail panel for the selected one.
 final class FindingsPage extends ConsumerStatefulWidget {
   final OpenFindingArchive onOpenArchive;
   final OpenFindingClass onOpenClass;
 
-  const FindingsPage({required this.onOpenArchive, required this.onOpenClass, super.key});
+  /// State to show (navigation history); `null` = no filter, nothing selected. Applied unless it is the one the page
+  /// last reported through [onLocationChanged].
+  final FindingsLocation? location;
+
+  /// Reports a new state: a navigation when `navigation` is set (severity / type, selection, the first change of the
+  /// text filter), otherwise an update of the current entry (further typing).
+  final void Function(FindingsLocation location, {required bool navigation})? onLocationChanged;
+
+  const FindingsPage({
+    required this.onOpenArchive,
+    required this.onOpenClass,
+    this.location,
+    this.onLocationChanged,
+    super.key,
+  });
 
   /// Below this width the detail panel goes below the table instead of beside it.
   static const sidePanelMinWidth = 760.0;
@@ -47,17 +69,68 @@ final class _FindingsPageState extends ConsumerState<FindingsPage> {
   var _query = const FindingQuery();
   int? _selectedId;
 
+  /// Last location reported to or applied from the parent.
+  FindingsLocation? _reported;
+
+  /// The last change was typing in the filter: further typing updates that history entry instead of adding one.
+  var _typing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _apply(widget.location);
+  }
+
+  @override
+  void didUpdateWidget(FindingsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final location = widget.location;
+    if (identical(location, oldWidget.location) || (location != null && identical(location, _reported))) return;
+    // Back / forward within the tab.
+    _apply(location);
+  }
+
+  /// Shows [location] (no setState: called from initState / didUpdateWidget).
+  void _apply(FindingsLocation? location) {
+    _query = location?.query ?? const FindingQuery();
+    _selectedId = location?.selectedId;
+    if (_filter.text != _query.text) _filter.text = _query.text;
+    _reported = location;
+    _typing = false;
+  }
+
+  void _report({required bool navigation}) {
+    final location = FindingsLocation(query: _query, selectedId: _selectedId);
+    _reported = location;
+    widget.onLocationChanged?.call(location, navigation: navigation);
+  }
+
   @override
   void dispose() {
     _filter.dispose();
     super.dispose();
   }
 
-  void _setQuery(FindingQuery query) => setState(() => _query = query);
+  /// Another filter: a navigation; typing in the text filter is one per run of typing.
+  void _setQuery(FindingQuery query) {
+    final typing = query.text != _query.text && query.severity == _query.severity && query.type == _query.type;
+    setState(() => _query = query);
+    _report(navigation: !(typing && _typing));
+    _typing = typing;
+  }
+
+  void _select(int id) {
+    if (id == _selectedId) return;
+    setState(() => _selectedId = id);
+    _typing = false;
+    _report(navigation: true);
+  }
 
   void _clearFilter() {
     _filter.clear();
-    _setQuery(const FindingQuery());
+    setState(() => _query = const FindingQuery());
+    _typing = false;
+    _report(navigation: true);
   }
 
   @override
@@ -90,7 +163,7 @@ final class _FindingsPageState extends ConsumerState<FindingsPage> {
       items: shown,
       total: items.length,
       selectedId: selected?.id,
-      onSelect: (item) => setState(() => _selectedId = item.id),
+      onSelect: (item) => _select(item.id),
       onClearFilter: _clearFilter,
     );
     final detail = _FindingDetail(item: selected, onOpenArchive: widget.onOpenArchive, onOpenClass: widget.onOpenClass);

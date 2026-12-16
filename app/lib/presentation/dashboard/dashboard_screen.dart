@@ -64,42 +64,73 @@ final class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   final _searchFocusNode = FocusNode(debugLabel: 'dashboard.search');
 
-  /// Back / forward history of the selected tab and the Archives tab's drill-down (stack + top view state);
-  /// reset when the workspace or its inventory changes (the routes point at archives of the inventory).
-  var _history = NavigationHistory<_Location>(const (tab: DashboardTab.overview, stack: [], view: null));
+  /// Back / forward history of every view change: the selected tab, the Archives tab's drill-down (stack + top view
+  /// state) and the Findings tab's filters / selection; reset when the workspace or its
+  /// inventory changes (the routes point at archives of the inventory).
+  var _history = NavigationHistory<_Location>(const (
+    tab: DashboardTab.overview,
+    stack: [],
+    view: null,
+    findings: null,
+  ));
 
   DashboardTab get _selectedTab => _history.current.tab;
 
   List<ArchivesRoute> get _archivesStack => _history.current.stack;
 
+  /// The current entry with the given parts changed.
+  _Location _current({
+    DashboardTab? tab,
+    List<ArchivesRoute>? stack,
+    ArchivesViewLocation? Function()? view,
+    FindingsLocation? findings,
+  }) {
+    final c = _history.current;
+    return (
+      tab: tab ?? c.tab,
+      stack: stack ?? c.stack,
+      view: view == null ? c.view : view(),
+      findings: findings ?? c.findings,
+    );
+  }
+
   /// Records a navigation to [tab] and/or [stack]. A new stack's top view starts as its route says, or — when it
-  /// was shown before (back link, breadcrumb) — as it was last left (sub-tab, open classes).
+  /// was shown before (breadcrumb) — as it was last left (sub-tab, open classes).
   void _navigate({DashboardTab? tab, List<ArchivesRoute>? stack}) {
     final current = _history.current;
     final top = stack?.lastOrNull;
-    final view = stack == null
-        ? current.view
-        : top == null
-        ? null
-        : [current, ..._history.past].where((l) => identical(l.stack.lastOrNull, top)).firstOrNull?.view;
-    final next = (tab: tab ?? current.tab, stack: stack ?? current.stack, view: view);
+    final next = _current(
+      tab: tab,
+      stack: stack,
+      view: stack == null
+          ? null
+          : () => top == null
+                ? null
+                : [current, ..._history.past].where((l) => identical(l.stack.lastOrNull, top)).firstOrNull?.view,
+    );
     if (next.tab == current.tab && identical(next.stack, current.stack)) return;
     setState(() => _history.push(next));
   }
 
   /// The Archives tab's top view reports its state: a navigation of its own, or an update of the current entry.
-  void _onViewLocationChanged(ArchivesViewLocation view, {required bool navigation}) {
-    final current = _history.current;
-    final next = (tab: current.tab, stack: current.stack, view: view);
-    setState(() => navigation ? _history.push(next) : _history.replace(next));
-  }
+  void _onViewLocationChanged(ArchivesViewLocation view, {required bool navigation}) =>
+      _record(_current(view: () => view), navigation: navigation);
+
+  /// The Findings tab reports its state: a navigation of its own, or an update of the current entry.
+  void _onFindingsLocationChanged(FindingsLocation findings, {required bool navigation}) =>
+      _record(_current(findings: findings), navigation: navigation);
+
+  void _record(_Location next, {required bool navigation}) =>
+      setState(() => navigation ? _history.push(next) : _history.replace(next));
 
   void _back() {
-    if (_history.canGoBack) setState(_history.back);
+    if (!_history.canGoBack) return;
+    setState(_history.back);
   }
 
   void _forward() {
-    if (_history.canGoForward) setState(_history.forward);
+    if (!_history.canGoForward) return;
+    setState(_history.forward);
   }
 
   /// Mouse buttons 4 / 5 (back / forward) anywhere in the window.
@@ -113,7 +144,7 @@ final class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   }
 
   void _resetHistory() =>
-      setState(() => _history = NavigationHistory((tab: _selectedTab, stack: const [], view: null)));
+      setState(() => _history = NavigationHistory((tab: _selectedTab, stack: const [], view: null, findings: null)));
 
   void _openArchive(ArchiveSummaryEntity archive) => _navigate(
     tab: DashboardTab.archives,
@@ -560,6 +591,8 @@ final class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                               (_, DashboardTab.findings) when summary?.isScanned ?? false => FindingsPage(
                                 onOpenArchive: _openFindingArchive,
                                 onOpenClass: _openFindingClass,
+                                location: _history.current.findings,
+                                onLocationChanged: _onFindingsLocationChanged,
                               ),
                               (_, _) => EmptyStateView(
                                 icon: tab.icon,
@@ -650,5 +683,10 @@ final class _ScrollableIfEmptyState extends StatelessWidget {
 }
 
 /// One entry of the navigation history: the selected tab, the Archives tab's drill-down stack and the state of
-/// its top view (`null` = what the route says).
-typedef _Location = ({DashboardTab tab, List<ArchivesRoute> stack, ArchivesViewLocation? view});
+/// its top view (`null` = what the route says) and the Findings tab's state (`null` = the default).
+typedef _Location = ({
+  DashboardTab tab,
+  List<ArchivesRoute> stack,
+  ArchivesViewLocation? view,
+  FindingsLocation? findings,
+});

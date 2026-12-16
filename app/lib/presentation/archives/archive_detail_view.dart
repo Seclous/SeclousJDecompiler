@@ -43,7 +43,7 @@ final class ArchiveDetailView extends ConsumerStatefulWidget {
   /// one the view last reported through [onLocationChanged].
   final ArchiveDetailLocation? location;
 
-  /// Reports the selected sub-tab (an update of the current location, not a navigation).
+  /// Reports another sub-tab or an opened package: a navigation (back / forward returns to it).
   final ValueChanged<ArchiveDetailLocation>? onLocationChanged;
 
   const ArchiveDetailView({
@@ -71,7 +71,10 @@ final class _ArchiveDetailViewState extends ConsumerState<ArchiveDetailView> wit
   late ArchiveDetailLocation? _reported = widget.location;
 
   /// Package last opened from the overview card or the *Packages* tab, revealed in the *Classes* tree.
-  EntryTreeReveal? _package;
+  late EntryTreeReveal? _package = _revealOf(widget.location?.package);
+
+  static EntryTreeReveal? _revealOf(String? package) =>
+      package == null ? null : EntryTreeReveal(EntryTree.packageKey(package));
 
   @override
   void initState() {
@@ -84,14 +87,19 @@ final class _ArchiveDetailViewState extends ConsumerState<ArchiveDetailView> wit
     super.didUpdateWidget(oldWidget);
     final location = widget.location;
     if (identical(location, oldWidget.location) || (location != null && identical(location, _reported))) return;
-    // Back / forward within this view.
+    // Back / forward within this view: the sub-tab, and the package revealed again.
     _reported = location;
+    _package = _revealOf(location?.package);
     _tabs.index = location?.tab ?? 0;
   }
 
+  /// Another sub-tab (tab bar, swipe, links between the tabs) is a navigation; the package stays only on *Classes*.
   void _reportTab() {
     if (_tabs.indexIsChanging || _tabs.index == (_reported?.tab ?? 0)) return;
-    final location = ArchiveDetailLocation(_tabs.index);
+    _report(ArchiveDetailLocation(_tabs.index, package: _tabs.index == _classesTab ? _reported?.package : null));
+  }
+
+  void _report(ArchiveDetailLocation location) {
     _reported = location;
     widget.onLocationChanged?.call(location);
   }
@@ -102,10 +110,15 @@ final class _ArchiveDetailViewState extends ConsumerState<ArchiveDetailView> wit
     super.dispose();
   }
 
+  static final _classesTab = _tabKeys.indexOf('classes');
+
   void _showTab(String key) => _tabs.animateTo(_tabKeys.indexOf(key));
 
+  /// The *Classes* tab with [name] revealed: one navigation (reported before the tab switch, which then is no
+  /// change of its own).
   void _openPackage(String name) {
-    setState(() => _package = EntryTreeReveal(EntryTree.packageKey(name)));
+    setState(() => _package = _revealOf(name));
+    _report(ArchiveDetailLocation(_classesTab, package: name));
     _showTab('classes');
   }
 
