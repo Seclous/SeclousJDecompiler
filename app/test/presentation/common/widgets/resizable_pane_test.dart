@@ -100,4 +100,42 @@ void main() {
     await tester.pump();
     expect(paneWidth(tester), 200);
   });
+
+  testWidgets('bottom pane: dragging up grows its height, ↑/↓ resize the focused handle', (tester) async {
+    await tester.pumpScreen(
+      const Scaffold(
+        body: Column(
+          children: [
+            Expanded(child: SizedBox()),
+            ResizablePane(
+              id: 'test',
+              side: PaneSide.bottom,
+              defaultWidth: 200,
+              minWidth: 100,
+              maxWidth: 400,
+              child: ColoredBox(color: Colors.red),
+            ),
+          ],
+        ),
+      ),
+      overrides: await defaultTestOverrides(),
+    );
+    double height() => tester.getSize(find.byKey(const Key('pane.test'))).height;
+    expect(height(), 200);
+
+    await tester.drag(handle, const Offset(0, -60), touchSlopY: 0);
+    await tester.pumpAndSettle();
+    expect(height(), 260);
+    expect(saved(tester), {'test': 260.0});
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    expect(height(), 260 - ResizablePane.keyboardStep);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pump();
+    expect(height(), 260 + ResizablePane.keyboardStep);
+  });
 }

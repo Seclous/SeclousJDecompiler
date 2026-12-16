@@ -23,6 +23,37 @@ final class SearchService {
 
   WorkspaceDatabase _database() => _workspaces.database ?? (throw StateError('No workspace is open'));
 
+  /// `workspace_meta` key of the recent Search Everywhere queries (JSON list of strings, most recent first).
+  static const historyKey = 'searchHistory';
+
+  /// The recent queries of the open workspace; malformed data counts as none.
+  Future<List<String>> searchHistory() async {
+    final database = _database();
+    final row = await (database.select(
+      database.workspaceMeta,
+    )..where((t) => t.key.equals(historyKey))).getSingleOrNull();
+    if (row == null) return const [];
+    try {
+      final decoded = jsonDecode(row.value);
+      return decoded is List
+          ? [
+              for (final q in decoded)
+                if (q is String) q,
+            ]
+          : const [];
+    } on FormatException {
+      return const [];
+    }
+  }
+
+  /// Replaces the recent queries of the open workspace.
+  Future<void> saveSearchHistory(List<String> queries) async {
+    final database = _database();
+    await database
+        .into(database.workspaceMeta)
+        .insertOnConflictUpdate(WorkspaceMetaCompanion.insert(key: historyKey, value: jsonEncode(queries)));
+  }
+
   /// An FTS5 query requiring every fragment (≥ 3 characters each) in [column], or `null` without fragments.
   static String? ftsQuery(Iterable<String> fragments, {String? column}) {
     final phrases = [

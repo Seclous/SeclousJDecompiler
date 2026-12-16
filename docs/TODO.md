@@ -84,7 +84,9 @@
 - [ ] Measure the trigram index (size, Index run time, name search ≤ 200 ms) at 5k archives / 1M classes (arc42 R8)
 - [ ] Search Everywhere filters (mask, archive) are kept for the session only (not persisted)
 - [ ] Path globs in masks: `*` stays within one folder, no `**`
-- [ ] Search Everywhere has no *Text* tab (full-text search has no UI since the Find in Files dialog was removed) and no history of recent queries
+- [ ] Search Everywhere has no *Text* tab (full-text search has no UI since the Find in Files dialog was removed)
+- [x] Recent queries (issue #9): latest query prefilled, last 10 per workspace in a history menu; pinned results panel (2026-12-16)
+- [ ] Pinned results panel: no "edit search" from a tab, tabs scroll instead of collapsing into a menu, not kept across restarts, no real OS window (Flutter stable has no multi-window API)
 - [ ] Masks filter archives by their file name too: a mask like `*.java` hides archive hits on *All*
 
 ### Follow-ups from the navigation history

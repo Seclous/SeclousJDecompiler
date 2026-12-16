@@ -12,6 +12,7 @@ import 'package:seclous_jdecompiler/core/inspection/state/inspection_provider.da
 import 'package:seclous_jdecompiler/core/scan/domain/archive_summary_entity.dart';
 import 'package:seclous_jdecompiler/core/scan/state/scan_provider.dart';
 import 'package:seclous_jdecompiler/core/search/domain/search_entities.dart';
+import 'package:seclous_jdecompiler/core/search/state/search_provider.dart';
 import 'package:seclous_jdecompiler/core/workspace/domain/recent_workspace_entity.dart';
 import 'package:seclous_jdecompiler/core/workspace/domain/workspace_entity.dart';
 import 'package:seclous_jdecompiler/core/workspace/state/workspace_provider.dart';
@@ -25,6 +26,7 @@ import 'package:seclous_jdecompiler/presentation/common/pickers/path_picker.dart
 import 'package:seclous_jdecompiler/presentation/common/widgets/app_backdrop.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/empty_state_view.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/popup_owner.dart';
+import 'package:seclous_jdecompiler/presentation/common/widgets/resizable_pane.dart';
 import 'package:seclous_jdecompiler/presentation/dashboard/dashboard_tab.dart';
 import 'package:seclous_jdecompiler/presentation/dashboard/widgets/dashboard_status_bar.dart';
 import 'package:seclous_jdecompiler/presentation/dashboard/widgets/dashboard_top_bar.dart';
@@ -32,6 +34,7 @@ import 'package:seclous_jdecompiler/presentation/dashboard/widgets/no_workspace_
 import 'package:seclous_jdecompiler/presentation/dashboard/widgets/workspace_overview.dart';
 import 'package:seclous_jdecompiler/presentation/findings/findings_page.dart';
 import 'package:seclous_jdecompiler/presentation/search/search_everywhere_dialog.dart';
+import 'package:seclous_jdecompiler/presentation/search/search_results_panel.dart';
 import 'package:seclous_jdecompiler/presentation/search/search_target.dart';
 import 'package:seclous_jdecompiler/presentation/workspace/create_workspace_dialog.dart';
 
@@ -140,6 +143,28 @@ final class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   /// A popup is open: shortcuts don't open another one.
   var _searchOpen = false;
 
+  /// Searches whose results are pinned in the panel below the pages (one tab each, no duplicates) and the shown
+  /// one; empty = no panel. Cleared on a workspace switch.
+  var _pinnedSearches = const <NameSearchRequest>[];
+  var _activePin = 0;
+
+  /// Pins [request] as a new tab, or shows its tab when it is pinned already.
+  void _pin(NameSearchRequest request) => setState(() {
+    final existing = _pinnedSearches.indexOf(request);
+    if (existing >= 0) {
+      _activePin = existing;
+    } else {
+      _pinnedSearches = [..._pinnedSearches, request];
+      _activePin = _pinnedSearches.length - 1;
+    }
+  });
+
+  /// Closes the tab at [index]; the tab after it (else before it) is shown when it was the shown one.
+  void _unpin(int index) => setState(() {
+    _pinnedSearches = [..._pinnedSearches]..removeAt(index);
+    if (index < _activePin || _activePin >= _pinnedSearches.length) _activePin = _activePin > 0 ? _activePin - 1 : 0;
+  });
+
   /// When the last lone Shift was released (double Shift).
   DateTime? _lastShift;
 
@@ -194,7 +219,7 @@ final class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   Future<void> _openSearchEverywhere([NameSearchTab tab = NameSearchTab.all, ArchiveScope? archive]) async {
     if (_searchOpen || !_searchAvailable) return;
     _searchOpen = true;
-    final target = await showSearchEverywhere(context, tab: tab, archive: archive);
+    final target = await showSearchEverywhere(context, tab: tab, archive: archive, onPin: _pin);
     _searchOpen = false;
     if (target != null && mounted) await _openSearchTarget(target);
   }
@@ -424,7 +449,13 @@ final class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final xrefJob = ref.watch(xrefJobProvider);
     // Routes point at archives of the current inventory; a switch or rescan invalidates them.
     ref
-      ..listen(workspaceProvider.select((s) => s.value?.path), (_, _) => _resetHistory())
+      ..listen(workspaceProvider.select((s) => s.value?.path), (_, _) {
+        _resetHistory();
+        setState(() {
+          _pinnedSearches = const [];
+          _activePin = 0;
+        });
+      })
       ..listen(scanSummaryProvider.select((s) => s.value?.lastScanAt), (previous, next) {
         if (previous != null && previous != next) _resetHistory();
       });
@@ -540,6 +571,21 @@ final class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       ],
                     ),
                   ),
+                  if (_pinnedSearches.isNotEmpty && workspace != null)
+                    ResizablePane(
+                      id: 'search.results',
+                      side: PaneSide.bottom,
+                      defaultWidth: 240,
+                      minWidth: 96,
+                      maxWidth: MediaQuery.sizeOf(context).height * 0.6,
+                      child: SearchResultsPanel(
+                        pinned: _pinnedSearches,
+                        active: _activePin,
+                        onSelect: (index) => setState(() => _activePin = index),
+                        onClose: _unpin,
+                        onOpen: (target) => unawaited(_openSearchTarget(target)),
+                      ),
+                    ),
                   DashboardStatusBar(workspacePath: workspace?.path),
                 ],
               ),

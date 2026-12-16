@@ -312,3 +312,60 @@ final class LoadSearchDocTextUseCase {
 
   Future<String> call(int docId) async => (await _repo.docTexts([docId]))[docId] ?? '';
 }
+
+/// Recent Search Everywhere queries of the open workspace, most recent first.
+final class LoadSearchHistoryUseCase {
+  final SearchRepo _repo;
+  const LoadSearchHistoryUseCase(this._repo);
+
+  Future<List<String>> call() async => SearchHistory.normalize(await _repo.searchHistory());
+}
+
+/// Puts a query at the top of the recent queries and stores them; returns the new list.
+final class RecordSearchUseCase {
+  final SearchRepo _repo;
+  const RecordSearchUseCase(this._repo);
+
+  Future<List<String>> call(List<String> history, String query) async {
+    final next = SearchHistory.add(history, query);
+    if (!_sameList(next, history)) await _repo.saveSearchHistory(next);
+    return next;
+  }
+
+  static bool _sameList(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+}
+
+/// Forgets the recent queries of the open workspace.
+final class ClearSearchHistoryUseCase {
+  final SearchRepo _repo;
+  const ClearSearchHistoryUseCase(this._repo);
+
+  Future<void> call() => _repo.saveSearchHistory(const []);
+}
+
+/// Rules of the recent Search Everywhere queries: at most [limit], most recent first, no blanks, no duplicates.
+abstract final class SearchHistory {
+  static const limit = 10;
+
+  /// [history] with [query] (trimmed) moved or added to the top; blank queries leave it unchanged.
+  static List<String> add(List<String> history, String query) {
+    final q = query.trim();
+    if (q.isEmpty) return history;
+    return normalize([q, ...history]);
+  }
+
+  /// Trimmed, without blanks and duplicates (the first one wins), at most [limit].
+  static List<String> normalize(Iterable<String> queries) {
+    final seen = <String>{};
+    return [
+      for (final q in queries.map((q) => q.trim()))
+        if (q.isNotEmpty && seen.add(q)) q,
+    ].take(limit).toList();
+  }
+}

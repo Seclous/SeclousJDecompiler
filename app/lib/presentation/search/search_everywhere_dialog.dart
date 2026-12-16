@@ -6,38 +6,45 @@ import 'package:material_ui/material_ui.dart';
 import 'package:seclous_jdecompiler/config/constants.dart';
 import 'package:seclous_jdecompiler/config/theme.dart';
 import 'package:seclous_jdecompiler/core/search/domain/search_entities.dart';
+import 'package:seclous_jdecompiler/core/search/domain/text_matcher.dart';
 import 'package:seclous_jdecompiler/core/search/state/search_provider.dart';
 import 'package:seclous_jdecompiler/core/xref/state/xref_provider.dart';
 import 'package:seclous_jdecompiler/l10n/generated/app_localizations.dart';
 import 'package:seclous_jdecompiler/presentation/common/errors/app_error_view.dart';
 import 'package:seclous_jdecompiler/presentation/common/l10n/l10n_extension.dart';
-import 'package:seclous_jdecompiler/presentation/common/widgets/highlighted_code_view.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/popup_owner.dart';
 import 'package:seclous_jdecompiler/presentation/search/search_target.dart';
 
 /// Opens Search Everywhere (F7.1) on [tab] — Go to File is the *Files* tab — and returns what to open. [archive]
-/// replaces the archive filter (the mask stays).
+/// replaces the archive filter (the mask stays). [onPin] receives the search when the user pins its results.
 Future<SearchTarget?> showSearchEverywhere(
   BuildContext context, {
   NameSearchTab tab = NameSearchTab.all,
   ArchiveScope? archive,
+  ValueChanged<NameSearchRequest>? onPin,
 }) => showDialog<SearchTarget>(
   context: context,
   barrierColor: Colors.black26,
-  builder: (_) => SearchEverywhereDialog(initialTab: tab, archive: archive),
+  builder: (_) => SearchEverywhereDialog(initialTab: tab, archive: archive, onPin: onPin),
 );
 
 /// Search Everywhere / Go to File, like the JetBrains popup: tabs *All · Classes · Members · Files · Archives*
 /// (Tab / Shift+Tab switch, Ctrl+Shift+F = *All*, Ctrl+Shift+N = *Files*), live results while typing, ↑↓ select,
 /// Enter opens, Esc closes. `Foo:42` opens at line 42. Every tab can be filtered by a file mask and an archive
 /// (with or without its nested archives); the filters are kept for the session.
+///
+/// It opens with the workspace's latest query (selected, so typing replaces it); the last 10 queries are in the
+/// history menu next to the field (Alt+↓). Every non-blank query the popup closes with is recorded. With [onPin],
+/// *Pin results* (Ctrl+Enter) closes the popup and hands the search to the results panel.
 final class SearchEverywhereDialog extends ConsumerStatefulWidget {
   final NameSearchTab initialTab;
 
   /// Archive filter to start with instead of the session's.
   final ArchiveScope? archive;
 
-  const SearchEverywhereDialog({this.initialTab = NameSearchTab.all, this.archive, super.key});
+  final ValueChanged<NameSearchRequest>? onPin;
+
+  const SearchEverywhereDialog({this.initialTab = NameSearchTab.all, this.archive, this.onPin, super.key});
 
   static const debounce = Duration(milliseconds: 120);
 
@@ -64,6 +71,12 @@ final class _SearchEverywhereDialogState extends ConsumerState<SearchEverywhereD
   /// Last hits shown, kept while the next query loads.
   List<NameHitEntity> _shown = const [];
 
+  final _field = FocusNode(debugLabel: 'searchEverywhere.field');
+  final _historyMenu = MenuController();
+
+  /// The user typed or picked a query: a history that loads late doesn't replace it.
+  var _edited = false;
+
   @override
   void initState() {
     super.initState();
@@ -75,7 +88,25 @@ final class _SearchEverywhereDialogState extends ConsumerState<SearchEverywhereD
         if (mounted) ref.read(nameSearchFilterProvider.notifier).set(_filter);
       });
     }
+    // Start with the latest query, selected (typing replaces it); the history may still be loading.
+    ref.listenManual(searchHistoryProvider, fireImmediately: true, (_, next) {
+      final latest = next.value?.firstOrNull;
+      if (latest == null || _edited || _text.text.isNotEmpty) return;
+      _text.value = TextEditingValue(
+        text: latest,
+        selection: TextSelection(baseOffset: 0, extentOffset: latest.length),
+      );
+      // Fired immediately: still in initState, the first build picks it up.
+      if (_initialized) {
+        setState(() => _query = latest);
+      } else {
+        _query = latest;
+      }
+    });
+    _initialized = true;
   }
+
+  var _initialized = false;
 
   @override
   void dispose() {
@@ -84,7 +115,41 @@ final class _SearchEverywhereDialogState extends ConsumerState<SearchEverywhereD
     _text.dispose();
     _mask.dispose();
     _scroll.dispose();
+    _field.dispose();
     super.dispose();
+  }
+
+  /// Every way out of the popup (a hit, pin, Esc, a click outside) records the query.
+  void _recordQuery() => unawaited(ref.read(searchHistoryProvider.notifier).record(_text.text));
+
+  /// A query from the history menu: searched at once, cursor at the end.
+  void _pickHistory(String query) {
+    _debounce?.cancel();
+    _edited = true;
+    _text.value = TextEditingValue(
+      text: query,
+      selection: TextSelection.collapsed(offset: query.length),
+    );
+    setState(() {
+      _query = query;
+      _selected = 0;
+    });
+    _field.requestFocus();
+  }
+
+  void _toggleHistory() {
+    if ((ref.read(searchHistoryProvider).value ?? const []).isEmpty) return;
+    _historyMenu.isOpen ? _historyMenu.close() : _historyMenu.open();
+  }
+
+  bool get _canPin => widget.onPin != null && _text.text.trim().isNotEmpty;
+
+  /// Hands the current search to the results panel and closes the popup.
+  void _pin() {
+    if (!_canPin) return;
+    _debounce?.cancel();
+    widget.onPin!((query: _text.text.trim(), tab: _tab, filter: _filter));
+    Navigator.of(context).pop();
   }
 
   void _setFilter(NameSearchFilter filter) {
@@ -109,6 +174,7 @@ final class _SearchEverywhereDialogState extends ConsumerState<SearchEverywhereD
   }
 
   void _onChanged(String text) {
+    _edited = true;
     _debounce?.cancel();
     _debounce = Timer(SearchEverywhereDialog.debounce, () {
       if (mounted) {
@@ -147,7 +213,7 @@ final class _SearchEverywhereDialogState extends ConsumerState<SearchEverywhereD
 
   void _ensureVisible() {
     if (!_scroll.hasClients) return;
-    const row = _HitRow.height;
+    const row = SearchHitRow.height;
     final top = _selected * row;
     final position = _scroll.position;
     if (top < position.pixels) {
@@ -160,24 +226,7 @@ final class _SearchEverywhereDialogState extends ConsumerState<SearchEverywhereD
   void _open([int? index]) {
     final i = index ?? _selected;
     if (i < 0 || i >= _shown.length) return;
-    final hit = _shown[i];
-    final line = NameQuery.parse(_text.text).line;
-    final entryName = hit.entryName;
-    Navigator.of(context).pop(switch (hit.kind) {
-      NameHitKind.archive => OpenArchiveTarget(sha256: hit.archiveSha256, archivePath: hit.archivePath),
-      NameHitKind.field || NameHitKind.method => OpenFileTarget(
-        sha256: hit.archiveSha256,
-        archivePath: hit.archivePath,
-        entryName: entryName!,
-        declaration: (name: hit.memberName!, descriptor: hit.descriptor!, isMethod: hit.kind == NameHitKind.method),
-      ),
-      NameHitKind.classType || NameHitKind.file => OpenFileTarget(
-        sha256: hit.archiveSha256,
-        archivePath: hit.archivePath,
-        entryName: entryName!,
-        find: line == null ? null : CodeFind(line: line),
-      ),
-    });
+    Navigator.of(context).pop(searchTargetOf(_shown[i], line: NameQuery.parse(_text.text).line));
   }
 
   @override
@@ -194,122 +243,168 @@ final class _SearchEverywhereDialogState extends ConsumerState<SearchEverywhereD
     if (_selected >= _shown.length) _selected = _shown.isEmpty ? 0 : _shown.length - 1;
     final indexed = ref.watch(xrefSummaryProvider).value?.indexedArchiveCount ?? 0;
     final size = MediaQuery.sizeOf(context);
+    final history = ref.watch(searchHistoryProvider).value ?? const <String>[];
+    final loading = state?.isLoading ?? false;
 
-    return Align(
-      alignment: const Alignment(0, -0.6),
-      child: Material(
-        type: MaterialType.transparency,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: 760, maxHeight: size.height * 0.7),
-          child: Card(
-            key: const Key('searchEverywhere'),
-            margin: const EdgeInsets.all(Spacing.l),
-            clipBehavior: Clip.antiAlias,
-            elevation: 8,
-            child: CallbackShortcuts(
-              bindings: {
-                const SingleActivator(LogicalKeyboardKey.arrowDown): () => _move(1),
-                const SingleActivator(LogicalKeyboardKey.arrowUp): () => _move(-1),
-                const SingleActivator(LogicalKeyboardKey.pageDown): () => _move(8),
-                const SingleActivator(LogicalKeyboardKey.pageUp): () => _move(-8),
-                const SingleActivator(LogicalKeyboardKey.enter): _open,
-                const SingleActivator(LogicalKeyboardKey.numpadEnter): _open,
-                const SingleActivator(LogicalKeyboardKey.tab): () => _cycleTab(1),
-                const SingleActivator(LogicalKeyboardKey.tab, shift: true): () => _cycleTab(-1),
-                const SingleActivator(LogicalKeyboardKey.keyF, control: true, shift: true): () =>
-                    _selectTab(NameSearchTab.all),
-                const SingleActivator(LogicalKeyboardKey.keyN, control: true, shift: true): () =>
-                    _selectTab(NameSearchTab.files),
-              },
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(Spacing.m, Spacing.s, Spacing.m, 0),
-                    child: Wrap(
-                      spacing: Spacing.xs,
-                      children: [
-                        for (final tab in NameSearchTab.values)
-                          ChoiceChip(
-                            key: Key('searchEverywhere.tab.${tab.name}'),
-                            label: Text(_tabLabel(tab, l10n)),
-                            selected: tab == _tab,
-                            showCheckmark: false,
-                            visualDensity: VisualDensity.compact,
-                            onSelected: (_) => _selectTab(tab),
-                          ),
-                      ],
-                    ),
-                  ),
-                  _FilterBar(
-                    filter: _filter,
-                    mask: _mask,
-                    onMaskChanged: _onMaskChanged,
-                    onChanged: _setFilter,
-                    onClear: _clearFilters,
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.all(Spacing.m),
-                    child: TextField(
-                      key: const Key('searchEverywhere.field'),
-                      controller: _text,
-                      autofocus: true,
-                      onChanged: _onChanged,
-                      style: theme.textTheme.bodyLarge,
-                      decoration: InputDecoration(
-                        isDense: true,
-                        prefixIcon: const Icon(Icons.search, size: 20),
-                        hintText: _tab == NameSearchTab.files ? l10n.searchGoToFileHint : l10n.searchEverywhereHint,
-                        border: const OutlineInputBorder(),
-                        suffixIcon: state?.isLoading ?? false
-                            ? const Padding(
-                                padding: EdgeInsets.all(Spacing.s),
-                                child: SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2)),
-                              )
-                            : null,
+    return PopScope(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) _recordQuery();
+      },
+      child: Align(
+        alignment: const Alignment(0, -0.6),
+        child: Material(
+          type: MaterialType.transparency,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: 760, maxHeight: size.height * 0.7),
+            child: Card(
+              key: const Key('searchEverywhere'),
+              margin: const EdgeInsets.all(Spacing.l),
+              clipBehavior: Clip.antiAlias,
+              elevation: 8,
+              child: CallbackShortcuts(
+                bindings: {
+                  const SingleActivator(LogicalKeyboardKey.arrowDown): () => _move(1),
+                  const SingleActivator(LogicalKeyboardKey.arrowUp): () => _move(-1),
+                  const SingleActivator(LogicalKeyboardKey.pageDown): () => _move(8),
+                  const SingleActivator(LogicalKeyboardKey.pageUp): () => _move(-8),
+                  const SingleActivator(LogicalKeyboardKey.enter): _open,
+                  const SingleActivator(LogicalKeyboardKey.numpadEnter): _open,
+                  const SingleActivator(LogicalKeyboardKey.tab): () => _cycleTab(1),
+                  const SingleActivator(LogicalKeyboardKey.tab, shift: true): () => _cycleTab(-1),
+                  const SingleActivator(LogicalKeyboardKey.keyF, control: true, shift: true): () =>
+                      _selectTab(NameSearchTab.all),
+                  const SingleActivator(LogicalKeyboardKey.keyN, control: true, shift: true): () =>
+                      _selectTab(NameSearchTab.files),
+                  const SingleActivator(LogicalKeyboardKey.arrowDown, alt: true): _toggleHistory,
+                  const SingleActivator(LogicalKeyboardKey.enter, control: true): _pin,
+                },
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(Spacing.m, Spacing.s, Spacing.m, 0),
+                      child: Wrap(
+                        spacing: Spacing.xs,
+                        children: [
+                          for (final tab in NameSearchTab.values)
+                            ChoiceChip(
+                              key: Key('searchEverywhere.tab.${tab.name}'),
+                              label: Text(searchTabLabel(tab, l10n)),
+                              selected: tab == _tab,
+                              showCheckmark: false,
+                              visualDensity: VisualDensity.compact,
+                              onSelected: (_) => _selectTab(tab),
+                            ),
+                        ],
                       ),
                     ),
-                  ),
-                  const Divider(height: 1),
-                  Flexible(
-                    child: switch (state) {
-                      AsyncValue(:final error?) when !state.isLoading => AppErrorView(error: error),
-                      _ when query.isEmpty => _Hint(
-                        text: indexed == 0 ? l10n.searchNeedsIndex : l10n.searchEverywhereEmpty,
-                        warning: indexed == 0,
+                    _FilterBar(
+                      filter: _filter,
+                      mask: _mask,
+                      onMaskChanged: _onMaskChanged,
+                      onChanged: _setFilter,
+                      onClear: _clearFilters,
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.all(Spacing.m),
+                      child: TextField(
+                        key: const Key('searchEverywhere.field'),
+                        controller: _text,
+                        focusNode: _field,
+                        autofocus: true,
+                        onChanged: _onChanged,
+                        style: theme.textTheme.bodyLarge,
+                        decoration: InputDecoration(
+                          isDense: true,
+                          prefixIcon: const Icon(Icons.search, size: 20),
+                          hintText: _tab == NameSearchTab.files ? l10n.searchGoToFileHint : l10n.searchEverywhereHint,
+                          border: const OutlineInputBorder(),
+                          suffixIcon: !loading && history.isEmpty
+                              ? null
+                              : Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (loading)
+                                      const Padding(
+                                        padding: EdgeInsets.all(Spacing.s),
+                                        child: SizedBox.square(
+                                          dimension: 16,
+                                          child: CircularProgressIndicator(strokeWidth: 2),
+                                        ),
+                                      ),
+                                    if (history.isNotEmpty)
+                                      _HistoryButton(
+                                        controller: _historyMenu,
+                                        history: history,
+                                        onPick: _pickHistory,
+                                        onClear: () => unawaited(ref.read(searchHistoryProvider.notifier).clear()),
+                                      ),
+                                  ],
+                                ),
+                        ),
                       ),
-                      _ when _shown.isEmpty && !(state?.isLoading ?? true) => _Hint(
-                        text: indexed == 0 ? l10n.searchNeedsIndex : l10n.searchNothingFound,
-                        warning: indexed == 0,
+                    ),
+                    const Divider(height: 1),
+                    Flexible(
+                      child: switch (state) {
+                        AsyncValue(:final error?) when !state.isLoading => AppErrorView(error: error),
+                        _ when query.isEmpty => _Hint(
+                          text: indexed == 0 ? l10n.searchNeedsIndex : l10n.searchEverywhereEmpty,
+                          warning: indexed == 0,
+                        ),
+                        _ when _shown.isEmpty && !(state?.isLoading ?? true) => _Hint(
+                          text: indexed == 0 ? l10n.searchNeedsIndex : l10n.searchNothingFound,
+                          warning: indexed == 0,
+                        ),
+                        _ => ListView.builder(
+                          key: const Key('searchEverywhere.results'),
+                          controller: _scroll,
+                          shrinkWrap: true,
+                          itemExtent: SearchHitRow.height,
+                          itemCount: _shown.length,
+                          itemBuilder: (context, index) {
+                            final hit = _shown[index];
+                            final section =
+                                _tab == NameSearchTab.all && (index == 0 || _shown[index - 1].kind != hit.kind);
+                            return SearchHitRow(
+                              key: Key('searchEverywhere.hit.$index'),
+                              hit: hit,
+                              section: section ? searchKindLabel(hit.kind, l10n) : null,
+                              selected: index == _selected,
+                              onTap: () => _open(index),
+                            );
+                          },
+                        ),
+                      },
+                    ),
+                    Container(
+                      color: theme.colorScheme.surfaceContainerHighest,
+                      padding: const EdgeInsets.symmetric(horizontal: Spacing.m, vertical: Spacing.xs),
+                      child: Row(
+                        children: [
+                          Expanded(child: Text(l10n.searchEverywhereFooter, style: theme.textTheme.bodySmall)),
+                          if (widget.onPin != null)
+                            PopupOwner(
+                              child: AppTooltip(
+                                message: l10n.searchPinTooltip,
+                                child: TextButton.icon(
+                                  key: const Key('searchEverywhere.pin'),
+                                  style: TextButton.styleFrom(
+                                    visualDensity: VisualDensity.compact,
+                                    textStyle: theme.textTheme.bodySmall,
+                                  ),
+                                  icon: const Icon(Icons.push_pin_outlined, size: 14),
+                                  label: Text(l10n.searchPin),
+                                  onPressed: _canPin ? _pin : null,
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
-                      _ => ListView.builder(
-                        key: const Key('searchEverywhere.results'),
-                        controller: _scroll,
-                        shrinkWrap: true,
-                        itemExtent: _HitRow.height,
-                        itemCount: _shown.length,
-                        itemBuilder: (context, index) {
-                          final hit = _shown[index];
-                          final section =
-                              _tab == NameSearchTab.all && (index == 0 || _shown[index - 1].kind != hit.kind);
-                          return _HitRow(
-                            key: Key('searchEverywhere.hit.$index'),
-                            hit: hit,
-                            section: section ? _kindLabel(hit.kind, l10n) : null,
-                            selected: index == _selected,
-                            onTap: () => _open(index),
-                          );
-                        },
-                      ),
-                    },
-                  ),
-                  Container(
-                    color: theme.colorScheme.surfaceContainerHighest,
-                    padding: const EdgeInsets.symmetric(horizontal: Spacing.m, vertical: Spacing.xs),
-                    child: Text(l10n.searchEverywhereFooter, style: theme.textTheme.bodySmall),
-                  ),
-                ],
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -317,21 +412,76 @@ final class _SearchEverywhereDialogState extends ConsumerState<SearchEverywhereD
       ),
     );
   }
+}
 
-  static String _tabLabel(NameSearchTab tab, AppLocalizations l10n) => switch (tab) {
-    NameSearchTab.all => l10n.searchTabAll,
-    NameSearchTab.classes => l10n.searchTabClasses,
-    NameSearchTab.members => l10n.searchTabMembers,
-    NameSearchTab.files => l10n.searchTabFiles,
-    NameSearchTab.archives => l10n.searchTabArchives,
-  };
+/// Label of a Search Everywhere tab.
+String searchTabLabel(NameSearchTab tab, AppLocalizations l10n) => switch (tab) {
+  NameSearchTab.all => l10n.searchTabAll,
+  NameSearchTab.classes => l10n.searchTabClasses,
+  NameSearchTab.members => l10n.searchTabMembers,
+  NameSearchTab.files => l10n.searchTabFiles,
+  NameSearchTab.archives => l10n.searchTabArchives,
+};
 
-  static String _kindLabel(NameHitKind kind, AppLocalizations l10n) => switch (kind) {
-    NameHitKind.classType => l10n.searchTabClasses,
-    NameHitKind.field || NameHitKind.method => l10n.searchTabMembers,
-    NameHitKind.file => l10n.searchTabFiles,
-    NameHitKind.archive => l10n.searchTabArchives,
-  };
+/// Section label of a hit kind (*All* tab, results panel).
+String searchKindLabel(NameHitKind kind, AppLocalizations l10n) => switch (kind) {
+  NameHitKind.classType => l10n.searchTabClasses,
+  NameHitKind.field || NameHitKind.method => l10n.searchTabMembers,
+  NameHitKind.file => l10n.searchTabFiles,
+  NameHitKind.archive => l10n.searchTabArchives,
+};
+
+/// Recent queries of Search Everywhere: a small history icon next to the field that opens a menu of the last
+/// queries (Alt+↓ opens it too) and *Clear recent searches*.
+final class _HistoryButton extends StatelessWidget {
+  final MenuController controller;
+  final List<String> history;
+  final ValueChanged<String> onPick;
+  final VoidCallback onClear;
+
+  const _HistoryButton({required this.controller, required this.history, required this.onPick, required this.onClear});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final mono = theme.extension<CodeTheme>()!.textStyle;
+    return PopupOwner(
+      child: MenuAnchor(
+        controller: controller,
+        menuChildren: [
+          for (final (i, q) in history.indexed)
+            MenuItemButton(
+              key: Key('searchEverywhere.history.$i'),
+              leadingIcon: Icon(Icons.history, size: 16, color: theme.colorScheme.onSurfaceVariant),
+              onPressed: () => onPick(q),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: Text(q, maxLines: 1, overflow: TextOverflow.ellipsis, style: mono),
+              ),
+            ),
+          const Divider(height: 1),
+          MenuItemButton(
+            key: const Key('searchEverywhere.history.clear'),
+            leadingIcon: const Icon(Icons.delete_sweep_outlined, size: 16),
+            onPressed: onClear,
+            child: Text(l10n.searchHistoryClear, style: theme.textTheme.bodySmall),
+          ),
+        ],
+        builder: (context, controller, _) => PopupOwner(
+          child: IconButton(
+            key: const Key('searchEverywhere.history'),
+            tooltip: l10n.searchHistoryTooltip,
+            iconSize: 18,
+            visualDensity: VisualDensity.compact,
+            color: theme.colorScheme.onSurfaceVariant,
+            icon: const Icon(Icons.history),
+            onPressed: () => controller.isOpen ? controller.close() : controller.open(),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// File mask + archive filter of Search Everywhere (applies to every tab).
@@ -672,7 +822,7 @@ final class _Hint extends StatelessWidget {
   }
 }
 
-final class _HitRow extends StatelessWidget {
+final class SearchHitRow extends StatelessWidget {
   static const height = 36.0;
 
   final NameHitEntity hit;
@@ -682,7 +832,26 @@ final class _HitRow extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
 
-  const _HitRow({required this.hit, required this.section, required this.selected, required this.onTap, super.key});
+  /// A find bar's query (pinned results): its matches are highlighted instead of the search's.
+  final TextMatcher? find;
+
+  const SearchHitRow({
+    required this.hit,
+    required this.section,
+    required this.selected,
+    required this.onTap,
+    this.find,
+    super.key,
+  });
+
+  /// The texts a row shows (name, detail, archive file name): what a find bar searches.
+  static List<String> textsOf(NameHitEntity hit) => [hit.name, hit.detail, archiveNameOf(hit.archivePath)];
+
+  /// Matches of [find] in [text].
+  static List<(int, int)> findRanges(TextMatcher find, String text) => [
+    for (final m in find.regExp.allMatches(text))
+      if (m.end > m.start) (m.start, m.end),
+  ];
 
   static IconData iconOf(NameHitKind kind) => switch (kind) {
     NameHitKind.classType => Icons.data_object,
@@ -715,17 +884,25 @@ final class _HitRow extends StatelessWidget {
               const SizedBox(width: Spacing.s),
               Flexible(
                 flex: 3,
-                child: HighlightedName(name: hit.name, ranges: hit.ranges, style: theme.textTheme.bodyMedium),
+                child: HighlightedName(
+                  name: hit.name,
+                  ranges: find == null ? hit.ranges : findRanges(find!, hit.name),
+                  style: theme.textTheme.bodyMedium,
+                ),
               ),
               const SizedBox(width: Spacing.s),
               Flexible(
                 flex: 3,
-                child: Text(hit.detail, style: muted, overflow: TextOverflow.ellipsis, maxLines: 1),
+                child: find == null
+                    ? Text(hit.detail, style: muted, overflow: TextOverflow.ellipsis, maxLines: 1)
+                    : HighlightedName(name: hit.detail, ranges: findRanges(find!, hit.detail), style: muted),
               ),
               const Spacer(),
               Flexible(
                 flex: 2,
-                child: Text(archive, style: muted, overflow: TextOverflow.ellipsis, maxLines: 1),
+                child: find == null
+                    ? Text(archive, style: muted, overflow: TextOverflow.ellipsis, maxLines: 1)
+                    : HighlightedName(name: archive, ranges: findRanges(find!, archive), style: muted),
               ),
             ],
           ),

@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:seclous_jdecompiler/core/search/domain/file_mask.dart';
 import 'package:seclous_jdecompiler/core/search/domain/name_matcher.dart';
 import 'package:seclous_jdecompiler/core/search/domain/search_entities.dart';
+import 'package:seclous_jdecompiler/core/search/domain/search_usecases.dart';
 import 'package:seclous_jdecompiler/core/search/domain/text_matcher.dart';
 
 void main() {
@@ -157,6 +158,18 @@ void main() {
         entryName: 'Foo.CLASS',
       );
       expect(hit.isClassFile, isTrue);
+    });
+  });
+
+  group('SearchHistory', () {
+    test('adds to the top, moves duplicates up, trims, ignores blanks, keeps 10', () {
+      expect(SearchHistory.add(const [], '  Foo '), ['Foo']);
+      expect(SearchHistory.add(const ['A', 'B', 'C'], 'B'), ['B', 'A', 'C']);
+      const history = ['A'];
+      expect(SearchHistory.add(history, '   '), same(history));
+      final full = [for (var i = 0; i < 10; i++) 'q$i'];
+      expect(SearchHistory.add(full, 'new'), ['new', ...full.take(9)]);
+      expect(SearchHistory.normalize(const ['a', ' ', 'a ', 'b']), ['a', 'b']);
     });
   });
 }

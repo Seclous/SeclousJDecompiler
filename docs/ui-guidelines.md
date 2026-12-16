@@ -107,6 +107,12 @@
     Archives, live results (name + muted archive and path), ↑↓ select, Enter open, Esc close. A filter row on every
     tab: file mask, archive (button opening a searchable, virtualized archive list; *All archives* by default) with
     "include nested", and a clear button. The archive detail's *Search in archive* opens it limited to that archive.
+    It opens with the workspace's latest query (selected, so typing replaces it); a subtle history icon in the field
+    (`Alt+↓`) lists the last 10 queries + *Clear recent searches*. *Pin results* (footer, `Ctrl+Enter`) moves the
+    results into a resizable panel below the pages that stays while browsing: one tab per pinned search (query + × in
+    the tab; the same search is never pinned twice, its tab is shown instead), a toolbar under the tabs with a find
+    toggle on the left and the search's tab · filters · count, and a find bar like the code viewer's (`Ctrl+F`,
+    Enter / `F3`, Esc) that highlights matches in the results and steps through the matching rows.
   - **Diagnostics** (the findings of all jobs; "Diagnosen" in German): counts per type, filter by type/severity/path, detail panel with localized message, impact,
     expandable technical details and actions (open archive, copy path, show in file manager, retry decompile).
     A decompiler or class-file finding also opens its class. The overview's *Latest diagnostics* links here (*Show all*).

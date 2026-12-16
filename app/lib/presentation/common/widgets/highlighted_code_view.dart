@@ -629,7 +629,7 @@ final class _HighlightedCodeViewState extends State<HighlightedCodeView> with Si
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (_findOpen && widget.showFindBar) ...[
-            _FindBar(
+            FindBar(
               controller: _findText,
               focusNode: _findFocus,
               query: _query,
@@ -754,8 +754,10 @@ final class _GoToLineBar extends StatelessWidget {
   }
 }
 
-/// Find bar of a code view: query, match case · whole words · regex toggles, "3 / 12", previous / next, close.
-final class _FindBar extends StatelessWidget {
+/// Find bar of a code view (also of the pinned search results): query, match case · whole words · regex toggles,
+/// "3 / 12", previous / next, close. Keys `<keyPrefix>`, `.field`, `.case` / `.words` / `.regex`, `.count`, `.previous`,
+/// `.next`, `.close`.
+final class FindBar extends StatelessWidget {
   final TextEditingController controller;
   final FocusNode focusNode;
   final TextQuery query;
@@ -766,7 +768,10 @@ final class _FindBar extends StatelessWidget {
   final ValueChanged<int> onStep;
   final VoidCallback onClose;
 
-  const _FindBar({
+  /// Prefix of the widget keys.
+  final String keyPrefix;
+
+  const FindBar({
     required this.controller,
     required this.focusNode,
     required this.query,
@@ -776,6 +781,8 @@ final class _FindBar extends StatelessWidget {
     required this.onChanged,
     required this.onStep,
     required this.onClose,
+    this.keyPrefix = 'codeView.find',
+    super.key,
   });
 
   @override
@@ -791,7 +798,7 @@ final class _FindBar extends StatelessWidget {
         : l10n.findPosition(current + 1, matchCount);
 
     return Container(
-      key: const Key('codeView.find'),
+      key: Key(keyPrefix),
       color: theme.colorScheme.surfaceContainerHighest,
       padding: const EdgeInsets.symmetric(horizontal: Spacing.s, vertical: Spacing.xs),
       child: Row(
@@ -806,7 +813,7 @@ final class _FindBar extends StatelessWidget {
               child: SizedBox(
                 height: 30,
                 child: TextField(
-                  key: const Key('codeView.find.field'),
+                  key: Key('$keyPrefix.field'),
                   controller: controller,
                   focusNode: focusNode,
                   autofocus: true,
@@ -825,21 +832,21 @@ final class _FindBar extends StatelessWidget {
             ),
           ),
           const SizedBox(width: Spacing.xs),
-          SearchOptionToggles(query: query, onChanged: onChanged, keyPrefix: 'codeView.find'),
+          SearchOptionToggles(query: query, onChanged: onChanged, keyPrefix: keyPrefix),
           const SizedBox(width: Spacing.s),
           ConstrainedBox(
             constraints: const BoxConstraints(minWidth: 72),
             child: Text(
               status,
-              key: const Key('codeView.find.count'),
+              key: Key('$keyPrefix.count'),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: error != null || (matchCount == 0 && query.text.isNotEmpty) ? theme.colorScheme.error : null,
               ),
             ),
           ),
-          _iconButton('codeView.find.previous', l10n.findPrevious, Icons.keyboard_arrow_up, () => onStep(-1)),
-          _iconButton('codeView.find.next', l10n.findNext, Icons.keyboard_arrow_down, () => onStep(1)),
-          _iconButton('codeView.find.close', l10n.findClose, Icons.close, onClose),
+          _iconButton('$keyPrefix.previous', l10n.findPrevious, Icons.keyboard_arrow_up, () => onStep(-1)),
+          _iconButton('$keyPrefix.next', l10n.findNext, Icons.keyboard_arrow_down, () => onStep(1)),
+          _iconButton('$keyPrefix.close', l10n.findClose, Icons.close, onClose),
         ],
       ),
     );

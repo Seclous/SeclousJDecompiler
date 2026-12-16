@@ -10,11 +10,23 @@ import 'package:seclous_jdecompiler/presentation/common/l10n/l10n_extension.dart
 import 'package:seclous_jdecompiler/presentation/common/widgets/popup_owner.dart';
 
 /// Which side of the main content a [ResizablePane] sits on (the drag handle faces the content).
-enum PaneSide { left, right }
+enum PaneSide {
+  left,
+  right,
+  top,
+  bottom;
 
-/// A side pane with a draggable divider towards the main content, for use as a child of a `Row`.
+  /// Top / bottom panes are resized vertically (their "width" is a height).
+  bool get isVertical => this == top || this == bottom;
+
+  /// `+1` when a positive pointer / arrow offset (right, down) grows the pane.
+  int get growSign => this == left || this == top ? 1 : -1;
+}
+
+/// A side pane with a draggable divider towards the main content, for use as a child of a `Row` (left / right) or a
+/// `Column` (top / bottom: every "width" is then a height).
 ///
-/// The handle replaces the usual `Spacing.m` gap. Drag (or focus + ←/→) to resize, double-click to
+/// The handle replaces the usual `Spacing.m` gap. Drag (or focus + ←/→, ↑/↓ for top / bottom) to resize, double-click to
 /// reset. Widths are remembered per [id] across restarts (`paneLayoutProvider`); a saved width is
 /// clamped to [minWidth]–[maxWidth] for display but not overwritten, so a narrower window doesn't
 /// lose it.
@@ -60,11 +72,11 @@ final class _ResizablePaneState extends ConsumerState<ResizablePane> {
 
   void _save(double? width) => ref.read(paneLayoutProvider.notifier).setWidth(widget.id, width);
 
-  /// Moves the divider by [dx] (positive = right). Reads the current state, not the last build, so
+  /// Moves the divider by [dx] (positive = right / down). Reads the current state, not the last build, so
   /// several key presses within one frame add up.
   void _step(double dx) {
     final width = _widthFrom(ref.read(paneLayoutProvider).value);
-    _save(_clamp(width + (widget.side == PaneSide.left ? dx : -dx)));
+    _save(_clamp(width + widget.side.growSign * dx));
   }
 
   @override
@@ -72,10 +84,11 @@ final class _ResizablePaneState extends ConsumerState<ResizablePane> {
     final width = _widthFrom(ref.watch(paneLayoutProvider).value);
     final handle = _ResizeHandle(
       key: Key('pane.${widget.id}.handle'),
+      vertical: widget.side.isVertical,
       dragging: _dragWidth != null,
       onDragStart: () => setState(() => _dragWidth = _dragStartWidth = width),
       onDragUpdate: (offset) => setState(() {
-        _dragWidth = _clamp(_dragStartWidth + (widget.side == PaneSide.left ? offset : -offset));
+        _dragWidth = _clamp(_dragStartWidth + widget.side.growSign * offset);
       }),
       onDragEnd: () {
         final result = _dragWidth;
@@ -85,28 +98,38 @@ final class _ResizablePaneState extends ConsumerState<ResizablePane> {
       onReset: () => _save(null),
       onStep: (direction) => _step(direction * ResizablePane.keyboardStep),
     );
-    final pane = SizedBox(key: Key('pane.${widget.id}'), width: width, child: widget.child);
-    return Row(
+    final vertical = widget.side.isVertical;
+    final pane = SizedBox(
+      key: Key('pane.${widget.id}'),
+      width: vertical ? null : width,
+      height: vertical ? width : null,
+      child: widget.child,
+    );
+    return Flex(
+      direction: vertical ? Axis.vertical : Axis.horizontal,
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: widget.side == PaneSide.left ? [pane, handle] : [handle, pane],
+      children: widget.side.growSign > 0 ? [pane, handle] : [handle, pane],
     );
   }
 }
 
 final class _ResizeHandle extends StatefulWidget {
+  /// Resizes along the vertical axis (top / bottom pane).
+  final bool vertical;
   final bool dragging;
   final VoidCallback onDragStart;
 
-  /// Horizontal pointer offset since the drag started (positive = right).
+  /// Pointer offset along the axis since the drag started (positive = right / down).
   final ValueChanged<double> onDragUpdate;
   final VoidCallback onDragEnd;
   final VoidCallback onReset;
 
-  /// `+1` = arrow right, `-1` = arrow left (screen direction, like a drag).
+  /// `+1` = arrow right / down, `-1` = arrow left / up (screen direction, like a drag).
   final ValueChanged<int> onStep;
 
   const _ResizeHandle({
+    required this.vertical,
     required this.dragging,
     required this.onDragStart,
     required this.onDragUpdate,
@@ -123,15 +146,16 @@ final class _ResizeHandle extends StatefulWidget {
 final class _ResizeHandleState extends State<_ResizeHandle> {
   bool _hovered = false;
   bool _focused = false;
-  double _dragStartX = 0;
+  double _dragStart = 0;
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) return KeyEventResult.ignored;
-    if (event.logicalKey == LogicalKeyboardKey.arrowLeft) {
+    final key = event.logicalKey;
+    if (key == (widget.vertical ? LogicalKeyboardKey.arrowUp : LogicalKeyboardKey.arrowLeft)) {
       widget.onStep(-1);
-    } else if (event.logicalKey == LogicalKeyboardKey.arrowRight) {
+    } else if (key == (widget.vertical ? LogicalKeyboardKey.arrowDown : LogicalKeyboardKey.arrowRight)) {
       widget.onStep(1);
-    } else if (event.logicalKey == LogicalKeyboardKey.home) {
+    } else if (key == LogicalKeyboardKey.home) {
       widget.onReset();
     } else {
       return KeyEventResult.ignored;
@@ -139,10 +163,28 @@ final class _ResizeHandleState extends State<_ResizeHandle> {
     return KeyEventResult.handled;
   }
 
+  double _along(Offset position) => widget.vertical ? position.dy : position.dx;
+
+  void _start(DragStartDetails details) {
+    _dragStart = _along(details.globalPosition);
+    widget.onDragStart();
+  }
+
+  void _update(DragUpdateDetails details) => widget.onDragUpdate(_along(details.globalPosition) - _dragStart);
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final active = _hovered || _focused || widget.dragging;
+    final vertical = widget.vertical;
+    final bar = Container(
+      width: vertical ? (active ? double.infinity : 32) : (active ? 2 : 4),
+      height: vertical ? (active ? 2 : 4) : (active ? double.infinity : 32),
+      decoration: BoxDecoration(
+        color: active ? scheme.primary : scheme.outlineVariant,
+        borderRadius: BorderRadius.circular(2),
+      ),
+    );
     return Semantics(
       label: context.l10n.commonResizePane,
       child: AppTooltip(
@@ -152,7 +194,7 @@ final class _ResizeHandleState extends State<_ResizeHandle> {
           onKeyEvent: _onKey,
           onFocusChange: (focused) => setState(() => _focused = focused),
           child: MouseRegion(
-            cursor: SystemMouseCursors.resizeColumn,
+            cursor: vertical ? SystemMouseCursors.resizeRow : SystemMouseCursors.resizeColumn,
             onEnter: (_) => setState(() => _hovered = true),
             onExit: (_) => setState(() => _hovered = false),
             child: GestureDetector(
@@ -160,26 +202,19 @@ final class _ResizeHandleState extends State<_ResizeHandle> {
               // `down`: offsets are measured from the pointer-down position, so the pane follows the
               // pointer exactly instead of losing the drag slop.
               dragStartBehavior: DragStartBehavior.down,
-              onHorizontalDragStart: (details) {
-                _dragStartX = details.globalPosition.dx;
-                widget.onDragStart();
-              },
-              onHorizontalDragUpdate: (details) => widget.onDragUpdate(details.globalPosition.dx - _dragStartX),
-              onHorizontalDragEnd: (_) => widget.onDragEnd(),
-              onHorizontalDragCancel: widget.onDragEnd,
+              onHorizontalDragStart: vertical ? null : _start,
+              onHorizontalDragUpdate: vertical ? null : _update,
+              onHorizontalDragEnd: vertical ? null : (_) => widget.onDragEnd(),
+              onHorizontalDragCancel: vertical ? null : widget.onDragEnd,
+              onVerticalDragStart: vertical ? _start : null,
+              onVerticalDragUpdate: vertical ? _update : null,
+              onVerticalDragEnd: vertical ? (_) => widget.onDragEnd() : null,
+              onVerticalDragCancel: vertical ? widget.onDragEnd : null,
               onDoubleTap: widget.onReset,
               child: SizedBox(
-                width: Spacing.m,
-                child: Center(
-                  child: Container(
-                    width: active ? 2 : 4,
-                    height: active ? double.infinity : 32,
-                    decoration: BoxDecoration(
-                      color: active ? scheme.primary : scheme.outlineVariant,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
+                width: vertical ? null : Spacing.m,
+                height: vertical ? Spacing.m : null,
+                child: Center(child: bar),
               ),
             ),
           ),

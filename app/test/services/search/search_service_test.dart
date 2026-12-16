@@ -295,4 +295,24 @@ void main() {
     final source = await find('StringUtils {}', scope: const AllScope());
     expect(source.files.single.kind, SearchedTextKind.source);
   });
+
+  test('recent searches are stored in the workspace and survive reopening it', () async {
+    expect(await repo.searchHistory(), isEmpty);
+    final history = await RecordSearchUseCase(repo).call(const [], 'InvoiceService');
+    await RecordSearchUseCase(repo).call(history, 'Foo:42');
+    expect(await LoadSearchHistoryUseCase(repo).call(), ['Foo:42', 'InvoiceService']);
+
+    await store.close();
+    await store.open(p.join(temp.path, 'ws'));
+    expect(await repo.searchHistory(), ['Foo:42', 'InvoiceService']);
+
+    await ClearSearchHistoryUseCase(repo).call();
+    expect(await repo.searchHistory(), isEmpty);
+
+    // Malformed data counts as no history.
+    await store.database!
+        .into(store.database!.workspaceMeta)
+        .insertOnConflictUpdate(WorkspaceMetaCompanion.insert(key: SearchService.historyKey, value: '{oops'));
+    expect(await repo.searchHistory(), isEmpty);
+  });
 }
