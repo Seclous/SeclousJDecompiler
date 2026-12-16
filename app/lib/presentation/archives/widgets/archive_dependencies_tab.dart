@@ -98,15 +98,16 @@ final class ArchiveDependenciesTab extends ConsumerWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(child: dependsOn),
-                  const SizedBox(width: Spacing.l),
+                  // Same sides as the graph: users left, used archives right.
                   Expanded(child: usedBy),
+                  const SizedBox(width: Spacing.l),
+                  Expanded(child: dependsOn),
                 ],
               )
             else ...[
-              dependsOn,
-              const SizedBox(height: Spacing.l),
               usedBy,
+              const SizedBox(height: Spacing.l),
+              dependsOn,
             ],
             const SizedBox(height: Spacing.l),
             UnresolvedCard(sha256: sha256),

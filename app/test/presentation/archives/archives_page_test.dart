@@ -1048,6 +1048,27 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('archive Dependencies list puts "used by" where the graph does (left / first)', (tester) async {
+      xref = indexedCore();
+      Offset topLeft(String id) => tester.getTopLeft(find.byKey(Key('archive.dependencies.$id')));
+
+      await pumpPage(tester, stack: const [_core]);
+      await tap(tester, find.byKey(const Key('archive.tab.dependencies')));
+      final graphUser = tester.getCenter(find.byKey(const Key('archive.dependencies.graph.usedBy.web')));
+      final graphFocus = tester.getCenter(find.byKey(const Key('archive.dependencies.graph.focus')));
+      expect(graphUser.dx, lessThan(graphFocus.dx));
+
+      await tapDirect(tester, find.byKey(const Key('dependencyView.list')));
+      expect(topLeft('usedBy').dx, lessThan(topLeft('dependsOn').dx));
+      expect(topLeft('usedBy').dy, topLeft('dependsOn').dy);
+
+      await pumpPage(tester, stack: const [_core], size: const Size(800, 900));
+      await tap(tester, find.byKey(const Key('archive.tab.dependencies')));
+      await tapDirect(tester, find.byKey(const Key('dependencyView.list')));
+      expect(topLeft('usedBy').dy, lessThan(topLeft('dependsOn').dy));
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('archive Dependencies tab shows a graph by default', (tester) async {
       xref = indexedCore();
       await pumpPage(tester, stack: const [_core]);
