@@ -28,6 +28,10 @@
 - F5 Code viewer: highlighted source with line numbers (F5.1), *Bytecode* tab via `javap -c -p`, only with a JDK (F5.2), clickable type names and method/field names (open their usages) resolved through the xref index (F5.3)
 - F7 Search: Search Everywhere / Go to File (Ctrl+Shift+F = *All*, Ctrl+Shift+N = *Files*, both global even inside code views and text fields; Shift Shift, top-bar search; F7.1) with a file-mask and archive filter (± nested) on every tab, kept for the session; class files searched by their decompiled source or, until decompiled, by their string constants + member names (F7.3, index only), find bar in code and text views (Ctrl+F, F3 / Shift+F3; F7.4). FTS5 trigram index (DB schema v9) filled by *Index* + decompilation. Find in Files dialog removed 2026-12-03 (text-search backend `SearchTextUseCase` + doc index kept, unused in the UI)
 - UI: Findings tab, labelled *Diagnostics* (d6, in progress): all findings of every job, severity / type / text filters with counts, virtualized table, detail panel (message, path, archive + SHA-256, job + time, technical details) with *Open archive* / *Open class*; overview *Latest findings → Show all*. The Classes tab (d4) was dropped by user decision 2026-12-04
+- F12 Connection finder: *Connections* top-level tab — every chain of class references from a start class to a target class (any archives) up to N hops (1–12, default 6), A → D only (swap button), nested classes merged into their outer class, at most 1,000 chains (shortest first, notice when cut), layered graph / chain list (Graph / List), hops expand into their uses in the source, classes open in the class view, inputs + selection in back / forward. Two-sided level-by-level SQL search over the xref index, no schema change
+- F12 connection types + filter (2026-12-21): explicit (inheritance, annotation, type use, field, method) and implicit (generic type arguments, reflection strings, configuration files `META-INF/services` / `ejb-jar.xml` / Spring XML, possible dispatch with a 200-subtype cap) connection types, *Connection types* filter menu (defaults: all but dispatch), type labels per hop, dashed implicit edges + edge hover in the graph, implicit hops expand into their source / config-file lines; DB schema v10 (re-index)
+- F12 both directions + dispatch on by default (2026-12-21): A → B and B → A sections, swap button and *Defaults* removed, pickers *Class A* / *Class B*. Then swap button back; the *Direction* menu was added and removed again.
+- F12 red flags (2026-12-21): flagged classes invalidate the chains through them (red, optional hide), stored per workspace. Then: only A → B shown (B → A counted, *Show* swaps), flagged chains never shown (no red marking / hide toggle). Docs (F12.1 / F12.4 / F12.8, UI §9) approved and applied.
 
 ## Open — MVP
 
@@ -57,6 +61,15 @@
 - [ ] Workspaces scanned before DB schema v4 show no GAV / multi-release / signed flags until rescanned
 
 ## Backlog
+
+### Follow-ups from F12
+
+- [ ] Measure the connection search on a large workspace (~1M classes, hub classes used by 100k+ classes); add a frontier limit / progress if needed
+- [ ] *Find connection…* from the class view (start = the open class) and from a Search Everywhere hit
+- [ ] Highlight a chain in the graph by clicking it (today: select it in the list)
+- [ ] Measure the typed search (dispatch, config links) on the SWHQ workspace after its v10 re-index
+- [ ] Reflection hops: the hop expansion finds uses by simple class name, so a qualified name inside a string literal may show "no use found"; locate string literals too
+- [ ] Config files that only name entry points (`web.xml` servlets / filters / listeners, `.properties`) give no hops; would need a config file as start point
 
 - [ ] B1 Archive diff
 - [x] B3 CI/CD pipeline and release automation — GitHub Actions `ci.yml` (PRs) + `release.yml` (tags), 2026-12-04; not yet run on GitHub

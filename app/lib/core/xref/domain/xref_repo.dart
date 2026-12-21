@@ -1,4 +1,5 @@
 import 'package:seclous_jdecompiler/core/xref/domain/class_usage_entity.dart';
+import 'package:seclous_jdecompiler/core/xref/domain/connection.dart';
 import 'package:seclous_jdecompiler/core/xref/domain/dependency_graph.dart';
 import 'package:seclous_jdecompiler/core/xref/domain/xref_summary_entity.dart';
 
@@ -31,4 +32,17 @@ abstract interface class XrefRepo {
 
   /// Unresolved classes (F6.4) of the archive [sha256], or of the whole workspace; most referenced first.
   Future<List<UnresolvedClassEntity>> loadUnresolved({String? sha256});
+
+  /// Every chain of class references from the query's start class to its target (F12), shortest first. Stops early
+  /// (returning what it has) when [cancel] completes.
+  Future<ConnectionResultEntity> findConnections(ConnectionQuery query, {Future<void>? cancel});
+
+  /// Configuration-file lines that link [from] to [to] (F12.6), by file and line.
+  Future<List<ConfigLinkSiteEntity>> configLinkSites(ConnectionClassEntity from, ConnectionClassEntity to);
+
+  /// The red-flagged classes of the open workspace (F12.8), in the order they were flagged.
+  Future<List<ConnectionClassRef>> flaggedClasses();
+
+  /// Replaces the red-flagged classes of the open workspace.
+  Future<void> saveFlaggedClasses(List<ConnectionClassRef> classes);
 }

@@ -280,6 +280,8 @@ void main() {
       'DROP TABLE search_names_fts',
       'DROP TABLE search_docs',
       'DROP TABLE search_docs_fts',
+      'DROP TABLE xref_config_links',
+      'ALTER TABLE xref_refs DROP COLUMN flags',
       'PRAGMA user_version = 8',
     ]) {
       await db.customStatement(statement);
@@ -291,7 +293,7 @@ void main() {
     final reopened = store.database!;
     final indexed = await reopened.customSelect('SELECT COUNT(*) AS n FROM indexed_archives').getSingle();
     expect(indexed.read<int>('n'), 0);
-    expect(WorkspaceDatabase.currentSchemaVersion, 9);
+    expect(WorkspaceDatabase.currentSchemaVersion, 10);
     final source = await find('StringUtils {}', scope: const AllScope());
     expect(source.files.single.kind, SearchedTextKind.source);
   });

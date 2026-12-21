@@ -6,6 +6,7 @@ import 'package:seclous_jdecompiler/services/extraction/long_path.dart';
 import 'package:seclous_jdecompiler/services/inspection/archive_opener.dart';
 import 'package:seclous_jdecompiler/services/search/search_data_builder.dart';
 import 'package:seclous_jdecompiler/services/workspace/finding_kind_in.dart';
+import 'package:seclous_jdecompiler/services/xref/config_links.dart';
 import 'package:seclous_jdecompiler/services/xref/platform_packages.dart';
 import 'package:seclous_jdecompiler/services/xref/xref_in.dart';
 import 'package:seclous_jdecompiler/services/zip/byte_source.dart';
@@ -156,6 +157,7 @@ final class ArchiveIndexer {
     final names = <List<Object>>[];
     final classes = <List<Object>>[];
     final refs = <List<int>>[];
+    final configLinks = <List<Object>>[];
     final findings = <IndexFindingIn>[];
     final search = SearchDataBuilder(reader.entries.where((e) => !e.isDirectory).map((e) => e.name));
 
@@ -172,7 +174,15 @@ final class ArchiveIndexer {
         if (entry.uncompressedSize > SearchDataBuilder.maxTextBytes) continue;
         await _checkpoint();
         try {
-          search.addText(entry.name, reader.readAll(entry));
+          final bytes = reader.readAll(entry);
+          search.addText(entry.name, bytes);
+          if (ConfigLinks.isConfigFile(entry.name)) {
+            if (SearchDataBuilder.decodeText(bytes) case final text?) {
+              for (final link in ConfigLinks.read(entry.name, text)) {
+                configLinks.add([entry.name, link.line, intern(link.from), intern(link.to)]);
+              }
+            }
+          }
         } on ZipFormatException {
           // Damaged entry: the scan reported it.
         }
@@ -201,9 +211,27 @@ final class ArchiveIndexer {
 
       final classIndex = classes.length;
       classes.add([entry.name, intern(parsed.thisClass), parsed.accessFlags, parsed.major]);
-      for (final type in parsed.types) {
-        refs.add([classIndex, 0, intern(type), -1, -1, 1]);
+      final implicit = <String, int>{};
+      for (final type in parsed.signatureTypes) {
+        implicit[type] = RefFlagsIn.generic;
       }
+      for (final string in parsed.strings) {
+        final type = ClassFileParser.classNameInString(string);
+        if (type == null || type == parsed.thisClass || parsed.types.contains(type)) continue;
+        implicit[type] = (implicit[type] ?? 0) | RefFlagsIn.reflection;
+      }
+      final named = {for (final string in parsed.strings) ?ClassFileParser.classNameInString(string)};
+      for (final type in parsed.types) {
+        final flags =
+            (parsed.supertypes.contains(type) ? RefFlagsIn.inheritance : 0) |
+            (parsed.annotationTypes.contains(type) ? RefFlagsIn.annotation : 0) |
+            (parsed.typeUses.contains(type) ? RefFlagsIn.typeUse : 0) |
+            (named.contains(type) ? RefFlagsIn.reflection : 0);
+        refs.add([classIndex, RefKindIn.type, intern(type), -1, -1, 1, flags]);
+      }
+      implicit.forEach((type, flags) {
+        refs.add([classIndex, RefKindIn.implicitType, intern(type), -1, -1, 1, flags]);
+      });
       for (final m in parsed.members) {
         refs.add([
           classIndex,
@@ -222,10 +250,11 @@ final class ArchiveIndexer {
       sha256: node.sha256,
       indexed: true,
       classCount: classes.length,
-      refCount: refs.length,
+      refCount: refs.where((r) => r[1] != RefKindIn.implicitType).length,
       namesJson: jsonEncode(names),
       classesJson: jsonEncode(classes),
       refsJson: jsonEncode(refs),
+      configLinksJson: jsonEncode(configLinks),
       searchNamesJson: jsonEncode(search.names),
       searchDocsJson: jsonEncode(search.docs),
       findings: findings,

@@ -45,6 +45,9 @@ final class GraphNode {
   final Widget? expansion;
   final double expansionHeight;
 
+  /// Shown at the node's end (e.g. a small icon button; has its own tap).
+  final Widget? trailing;
+
   const GraphNode({
     required this.key,
     required this.label,
@@ -58,6 +61,7 @@ final class GraphNode {
     this.toggleTooltip,
     this.expansion,
     this.expansionHeight = 0,
+    this.trailing,
   });
 
   /// Height of the node plus its shown expansion.
@@ -216,7 +220,7 @@ final class _StarGraphViewState extends State<StarGraphView> {
             child: MouseRegion(
               onEnter: (_) => setState(() => _hovered = id),
               onExit: (_) => setState(() => _hovered = _hovered == id ? null : _hovered),
-              child: _NodeBox(node: n, highlighted: _hovered == id),
+              child: GraphNodeBox(node: n, highlighted: _hovered == id),
             ),
           );
           if (n.expanded == true && n.expansion != null) {
@@ -250,7 +254,7 @@ final class _StarGraphViewState extends State<StarGraphView> {
                     top: focusY,
                     width: focusWidth,
                     height: StarGraphView.nodeHeight,
-                    child: _NodeBox(node: widget.focus, focus: true),
+                    child: GraphNodeBox(node: widget.focus, focus: true),
                   ),
                 ],
               ),
@@ -262,12 +266,13 @@ final class _StarGraphViewState extends State<StarGraphView> {
   }
 }
 
-final class _NodeBox extends StatelessWidget {
+/// The box of a [GraphNode] (also used by other graphs): label + detail, tone colours, optional expand toggle.
+final class GraphNodeBox extends StatelessWidget {
   final GraphNode node;
   final bool focus;
   final bool highlighted;
 
-  const _NodeBox({required this.node, this.focus = false, this.highlighted = false});
+  const GraphNodeBox({required this.node, this.focus = false, this.highlighted = false, super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -297,7 +302,10 @@ final class _NodeBox extends StatelessWidget {
       child: InkWell(
         onTap: node.onTap,
         child: Padding(
-          padding: EdgeInsets.only(left: node.expanded == null ? Spacing.s : 0, right: Spacing.s),
+          padding: EdgeInsets.only(
+            left: node.expanded == null ? Spacing.s : 0,
+            right: node.trailing == null ? Spacing.s : 0,
+          ),
           child: Row(
             children: [
               if (node.expanded case final expanded?)
@@ -342,6 +350,7 @@ final class _NodeBox extends StatelessWidget {
                   ],
                 ),
               ),
+              ?node.trailing,
             ],
           ),
         ),

@@ -27,6 +27,7 @@ the inventory of an application server or a fat jar.
 | F9 | **ProGuard/R8 mappings**: apply a `mapping.txt` to show deobfuscated names in tree, xrefs and decompiled output | Partly |
 | F10 | **Workspace persistence**: reopen a workspace without rescanning | No |
 | F11 | Dark/light/system theme; English + German UI | No |
+| F12 | **Connection finder**: every chain of class references between two classes up to N hops, in both directions, explicit (bytecode) and implicit (generics, reflection strings, configuration files, possible dispatch), filterable by connection type | No |
 
 **Backlog (not MVP):** archive diff.
 

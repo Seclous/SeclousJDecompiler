@@ -4604,8 +4604,18 @@ class $XrefRefsTable extends XrefRefs with TableInfo<$XrefRefsTable, XrefRefRow>
     requiredDuringInsert: false,
     defaultValue: const Constant(1),
   );
+  static const VerificationMeta _flagsMeta = const VerificationMeta('flags');
   @override
-  List<GeneratedColumn> get $columns => [classId, kind, ownerId, nameId, descriptorId, useCount];
+  late final GeneratedColumn<int> flags = GeneratedColumn<int>(
+    'flags',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [classId, kind, ownerId, nameId, descriptorId, useCount, flags];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -4643,6 +4653,9 @@ class $XrefRefsTable extends XrefRefs with TableInfo<$XrefRefsTable, XrefRefRow>
     if (data.containsKey('use_count')) {
       context.handle(_useCountMeta, useCount.isAcceptableOrUnknown(data['use_count']!, _useCountMeta));
     }
+    if (data.containsKey('flags')) {
+      context.handle(_flagsMeta, flags.isAcceptableOrUnknown(data['flags']!, _flagsMeta));
+    }
     return context;
   }
 
@@ -4658,6 +4671,7 @@ class $XrefRefsTable extends XrefRefs with TableInfo<$XrefRefsTable, XrefRefRow>
       nameId: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}name_id'])!,
       descriptorId: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}descriptor_id'])!,
       useCount: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}use_count'])!,
+      flags: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}flags'])!,
     );
   }
 
@@ -4676,6 +4690,10 @@ class XrefRefRow extends DataClass implements Insertable<XrefRefRow> {
 
   /// How often the class's bytecode uses the member (instructions + method-reference sites); 1 for class refs.
   final int useCount;
+
+  /// For class references (kinds 0 and 3): how the class names the target, bits of `XrefService.flag*`
+  /// (inheritance, annotation, type use, generic signature, reflection string); 0 when only members are used.
+  final int flags;
   const XrefRefRow({
     required this.classId,
     required this.kind,
@@ -4683,6 +4701,7 @@ class XrefRefRow extends DataClass implements Insertable<XrefRefRow> {
     required this.nameId,
     required this.descriptorId,
     required this.useCount,
+    required this.flags,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -4693,6 +4712,7 @@ class XrefRefRow extends DataClass implements Insertable<XrefRefRow> {
     map['name_id'] = Variable<int>(nameId);
     map['descriptor_id'] = Variable<int>(descriptorId);
     map['use_count'] = Variable<int>(useCount);
+    map['flags'] = Variable<int>(flags);
     return map;
   }
 
@@ -4704,6 +4724,7 @@ class XrefRefRow extends DataClass implements Insertable<XrefRefRow> {
       nameId: Value(nameId),
       descriptorId: Value(descriptorId),
       useCount: Value(useCount),
+      flags: Value(flags),
     );
   }
 
@@ -4716,6 +4737,7 @@ class XrefRefRow extends DataClass implements Insertable<XrefRefRow> {
       nameId: serializer.fromJson<int>(json['nameId']),
       descriptorId: serializer.fromJson<int>(json['descriptorId']),
       useCount: serializer.fromJson<int>(json['useCount']),
+      flags: serializer.fromJson<int>(json['flags']),
     );
   }
   @override
@@ -4728,18 +4750,27 @@ class XrefRefRow extends DataClass implements Insertable<XrefRefRow> {
       'nameId': serializer.toJson<int>(nameId),
       'descriptorId': serializer.toJson<int>(descriptorId),
       'useCount': serializer.toJson<int>(useCount),
+      'flags': serializer.toJson<int>(flags),
     };
   }
 
-  XrefRefRow copyWith({int? classId, int? kind, int? ownerId, int? nameId, int? descriptorId, int? useCount}) =>
-      XrefRefRow(
-        classId: classId ?? this.classId,
-        kind: kind ?? this.kind,
-        ownerId: ownerId ?? this.ownerId,
-        nameId: nameId ?? this.nameId,
-        descriptorId: descriptorId ?? this.descriptorId,
-        useCount: useCount ?? this.useCount,
-      );
+  XrefRefRow copyWith({
+    int? classId,
+    int? kind,
+    int? ownerId,
+    int? nameId,
+    int? descriptorId,
+    int? useCount,
+    int? flags,
+  }) => XrefRefRow(
+    classId: classId ?? this.classId,
+    kind: kind ?? this.kind,
+    ownerId: ownerId ?? this.ownerId,
+    nameId: nameId ?? this.nameId,
+    descriptorId: descriptorId ?? this.descriptorId,
+    useCount: useCount ?? this.useCount,
+    flags: flags ?? this.flags,
+  );
   XrefRefRow copyWithCompanion(XrefRefsCompanion data) {
     return XrefRefRow(
       classId: data.classId.present ? data.classId.value : this.classId,
@@ -4748,6 +4779,7 @@ class XrefRefRow extends DataClass implements Insertable<XrefRefRow> {
       nameId: data.nameId.present ? data.nameId.value : this.nameId,
       descriptorId: data.descriptorId.present ? data.descriptorId.value : this.descriptorId,
       useCount: data.useCount.present ? data.useCount.value : this.useCount,
+      flags: data.flags.present ? data.flags.value : this.flags,
     );
   }
 
@@ -4759,13 +4791,14 @@ class XrefRefRow extends DataClass implements Insertable<XrefRefRow> {
           ..write('ownerId: $ownerId, ')
           ..write('nameId: $nameId, ')
           ..write('descriptorId: $descriptorId, ')
-          ..write('useCount: $useCount')
+          ..write('useCount: $useCount, ')
+          ..write('flags: $flags')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(classId, kind, ownerId, nameId, descriptorId, useCount);
+  int get hashCode => Object.hash(classId, kind, ownerId, nameId, descriptorId, useCount, flags);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -4775,7 +4808,8 @@ class XrefRefRow extends DataClass implements Insertable<XrefRefRow> {
           other.ownerId == this.ownerId &&
           other.nameId == this.nameId &&
           other.descriptorId == this.descriptorId &&
-          other.useCount == this.useCount);
+          other.useCount == this.useCount &&
+          other.flags == this.flags);
 }
 
 class XrefRefsCompanion extends UpdateCompanion<XrefRefRow> {
@@ -4785,6 +4819,7 @@ class XrefRefsCompanion extends UpdateCompanion<XrefRefRow> {
   final Value<int> nameId;
   final Value<int> descriptorId;
   final Value<int> useCount;
+  final Value<int> flags;
   final Value<int> rowid;
   const XrefRefsCompanion({
     this.classId = const Value.absent(),
@@ -4793,6 +4828,7 @@ class XrefRefsCompanion extends UpdateCompanion<XrefRefRow> {
     this.nameId = const Value.absent(),
     this.descriptorId = const Value.absent(),
     this.useCount = const Value.absent(),
+    this.flags = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   XrefRefsCompanion.insert({
@@ -4802,6 +4838,7 @@ class XrefRefsCompanion extends UpdateCompanion<XrefRefRow> {
     required int nameId,
     required int descriptorId,
     this.useCount = const Value.absent(),
+    this.flags = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : classId = Value(classId),
        kind = Value(kind),
@@ -4815,6 +4852,7 @@ class XrefRefsCompanion extends UpdateCompanion<XrefRefRow> {
     Expression<int>? nameId,
     Expression<int>? descriptorId,
     Expression<int>? useCount,
+    Expression<int>? flags,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -4824,6 +4862,7 @@ class XrefRefsCompanion extends UpdateCompanion<XrefRefRow> {
       if (nameId != null) 'name_id': nameId,
       if (descriptorId != null) 'descriptor_id': descriptorId,
       if (useCount != null) 'use_count': useCount,
+      if (flags != null) 'flags': flags,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -4835,6 +4874,7 @@ class XrefRefsCompanion extends UpdateCompanion<XrefRefRow> {
     Value<int>? nameId,
     Value<int>? descriptorId,
     Value<int>? useCount,
+    Value<int>? flags,
     Value<int>? rowid,
   }) {
     return XrefRefsCompanion(
@@ -4844,6 +4884,7 @@ class XrefRefsCompanion extends UpdateCompanion<XrefRefRow> {
       nameId: nameId ?? this.nameId,
       descriptorId: descriptorId ?? this.descriptorId,
       useCount: useCount ?? this.useCount,
+      flags: flags ?? this.flags,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -4869,6 +4910,9 @@ class XrefRefsCompanion extends UpdateCompanion<XrefRefRow> {
     if (useCount.present) {
       map['use_count'] = Variable<int>(useCount.value);
     }
+    if (flags.present) {
+      map['flags'] = Variable<int>(flags.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -4884,6 +4928,322 @@ class XrefRefsCompanion extends UpdateCompanion<XrefRefRow> {
           ..write('nameId: $nameId, ')
           ..write('descriptorId: $descriptorId, ')
           ..write('useCount: $useCount, ')
+          ..write('flags: $flags, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $XrefConfigLinksTable extends XrefConfigLinks with TableInfo<$XrefConfigLinksTable, XrefConfigLinkRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $XrefConfigLinksTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _archiveSha256Meta = const VerificationMeta('archiveSha256');
+  @override
+  late final GeneratedColumn<String> archiveSha256 = GeneratedColumn<String>(
+    'archive_sha256',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('REFERENCES indexed_archives (sha256) ON DELETE CASCADE'),
+  );
+  static const VerificationMeta _entryNameMeta = const VerificationMeta('entryName');
+  @override
+  late final GeneratedColumn<String> entryName = GeneratedColumn<String>(
+    'entry_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _lineMeta = const VerificationMeta('line');
+  @override
+  late final GeneratedColumn<int> line = GeneratedColumn<int>(
+    'line',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _fromNameIdMeta = const VerificationMeta('fromNameId');
+  @override
+  late final GeneratedColumn<int> fromNameId = GeneratedColumn<int>(
+    'from_name_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _toNameIdMeta = const VerificationMeta('toNameId');
+  @override
+  late final GeneratedColumn<int> toNameId = GeneratedColumn<int>(
+    'to_name_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [archiveSha256, entryName, line, fromNameId, toNameId];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'xref_config_links';
+  @override
+  VerificationContext validateIntegrity(Insertable<XrefConfigLinkRow> instance, {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('archive_sha256')) {
+      context.handle(
+        _archiveSha256Meta,
+        archiveSha256.isAcceptableOrUnknown(data['archive_sha256']!, _archiveSha256Meta),
+      );
+    } else if (isInserting) {
+      context.missing(_archiveSha256Meta);
+    }
+    if (data.containsKey('entry_name')) {
+      context.handle(_entryNameMeta, entryName.isAcceptableOrUnknown(data['entry_name']!, _entryNameMeta));
+    } else if (isInserting) {
+      context.missing(_entryNameMeta);
+    }
+    if (data.containsKey('line')) {
+      context.handle(_lineMeta, line.isAcceptableOrUnknown(data['line']!, _lineMeta));
+    } else if (isInserting) {
+      context.missing(_lineMeta);
+    }
+    if (data.containsKey('from_name_id')) {
+      context.handle(_fromNameIdMeta, fromNameId.isAcceptableOrUnknown(data['from_name_id']!, _fromNameIdMeta));
+    } else if (isInserting) {
+      context.missing(_fromNameIdMeta);
+    }
+    if (data.containsKey('to_name_id')) {
+      context.handle(_toNameIdMeta, toNameId.isAcceptableOrUnknown(data['to_name_id']!, _toNameIdMeta));
+    } else if (isInserting) {
+      context.missing(_toNameIdMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => const {};
+  @override
+  XrefConfigLinkRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return XrefConfigLinkRow(
+      archiveSha256: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}archive_sha256'])!,
+      entryName: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}entry_name'])!,
+      line: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}line'])!,
+      fromNameId: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}from_name_id'])!,
+      toNameId: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}to_name_id'])!,
+    );
+  }
+
+  @override
+  $XrefConfigLinksTable createAlias(String alias) {
+    return $XrefConfigLinksTable(attachedDatabase, alias);
+  }
+}
+
+class XrefConfigLinkRow extends DataClass implements Insertable<XrefConfigLinkRow> {
+  final String archiveSha256;
+  final String entryName;
+
+  /// 1-based line of the file that makes the link.
+  final int line;
+  final int fromNameId;
+  final int toNameId;
+  const XrefConfigLinkRow({
+    required this.archiveSha256,
+    required this.entryName,
+    required this.line,
+    required this.fromNameId,
+    required this.toNameId,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['archive_sha256'] = Variable<String>(archiveSha256);
+    map['entry_name'] = Variable<String>(entryName);
+    map['line'] = Variable<int>(line);
+    map['from_name_id'] = Variable<int>(fromNameId);
+    map['to_name_id'] = Variable<int>(toNameId);
+    return map;
+  }
+
+  XrefConfigLinksCompanion toCompanion(bool nullToAbsent) {
+    return XrefConfigLinksCompanion(
+      archiveSha256: Value(archiveSha256),
+      entryName: Value(entryName),
+      line: Value(line),
+      fromNameId: Value(fromNameId),
+      toNameId: Value(toNameId),
+    );
+  }
+
+  factory XrefConfigLinkRow.fromJson(Map<String, dynamic> json, {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return XrefConfigLinkRow(
+      archiveSha256: serializer.fromJson<String>(json['archiveSha256']),
+      entryName: serializer.fromJson<String>(json['entryName']),
+      line: serializer.fromJson<int>(json['line']),
+      fromNameId: serializer.fromJson<int>(json['fromNameId']),
+      toNameId: serializer.fromJson<int>(json['toNameId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'archiveSha256': serializer.toJson<String>(archiveSha256),
+      'entryName': serializer.toJson<String>(entryName),
+      'line': serializer.toJson<int>(line),
+      'fromNameId': serializer.toJson<int>(fromNameId),
+      'toNameId': serializer.toJson<int>(toNameId),
+    };
+  }
+
+  XrefConfigLinkRow copyWith({String? archiveSha256, String? entryName, int? line, int? fromNameId, int? toNameId}) =>
+      XrefConfigLinkRow(
+        archiveSha256: archiveSha256 ?? this.archiveSha256,
+        entryName: entryName ?? this.entryName,
+        line: line ?? this.line,
+        fromNameId: fromNameId ?? this.fromNameId,
+        toNameId: toNameId ?? this.toNameId,
+      );
+  XrefConfigLinkRow copyWithCompanion(XrefConfigLinksCompanion data) {
+    return XrefConfigLinkRow(
+      archiveSha256: data.archiveSha256.present ? data.archiveSha256.value : this.archiveSha256,
+      entryName: data.entryName.present ? data.entryName.value : this.entryName,
+      line: data.line.present ? data.line.value : this.line,
+      fromNameId: data.fromNameId.present ? data.fromNameId.value : this.fromNameId,
+      toNameId: data.toNameId.present ? data.toNameId.value : this.toNameId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('XrefConfigLinkRow(')
+          ..write('archiveSha256: $archiveSha256, ')
+          ..write('entryName: $entryName, ')
+          ..write('line: $line, ')
+          ..write('fromNameId: $fromNameId, ')
+          ..write('toNameId: $toNameId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(archiveSha256, entryName, line, fromNameId, toNameId);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is XrefConfigLinkRow &&
+          other.archiveSha256 == this.archiveSha256 &&
+          other.entryName == this.entryName &&
+          other.line == this.line &&
+          other.fromNameId == this.fromNameId &&
+          other.toNameId == this.toNameId);
+}
+
+class XrefConfigLinksCompanion extends UpdateCompanion<XrefConfigLinkRow> {
+  final Value<String> archiveSha256;
+  final Value<String> entryName;
+  final Value<int> line;
+  final Value<int> fromNameId;
+  final Value<int> toNameId;
+  final Value<int> rowid;
+  const XrefConfigLinksCompanion({
+    this.archiveSha256 = const Value.absent(),
+    this.entryName = const Value.absent(),
+    this.line = const Value.absent(),
+    this.fromNameId = const Value.absent(),
+    this.toNameId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  XrefConfigLinksCompanion.insert({
+    required String archiveSha256,
+    required String entryName,
+    required int line,
+    required int fromNameId,
+    required int toNameId,
+    this.rowid = const Value.absent(),
+  }) : archiveSha256 = Value(archiveSha256),
+       entryName = Value(entryName),
+       line = Value(line),
+       fromNameId = Value(fromNameId),
+       toNameId = Value(toNameId);
+  static Insertable<XrefConfigLinkRow> custom({
+    Expression<String>? archiveSha256,
+    Expression<String>? entryName,
+    Expression<int>? line,
+    Expression<int>? fromNameId,
+    Expression<int>? toNameId,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (archiveSha256 != null) 'archive_sha256': archiveSha256,
+      if (entryName != null) 'entry_name': entryName,
+      if (line != null) 'line': line,
+      if (fromNameId != null) 'from_name_id': fromNameId,
+      if (toNameId != null) 'to_name_id': toNameId,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  XrefConfigLinksCompanion copyWith({
+    Value<String>? archiveSha256,
+    Value<String>? entryName,
+    Value<int>? line,
+    Value<int>? fromNameId,
+    Value<int>? toNameId,
+    Value<int>? rowid,
+  }) {
+    return XrefConfigLinksCompanion(
+      archiveSha256: archiveSha256 ?? this.archiveSha256,
+      entryName: entryName ?? this.entryName,
+      line: line ?? this.line,
+      fromNameId: fromNameId ?? this.fromNameId,
+      toNameId: toNameId ?? this.toNameId,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (archiveSha256.present) {
+      map['archive_sha256'] = Variable<String>(archiveSha256.value);
+    }
+    if (entryName.present) {
+      map['entry_name'] = Variable<String>(entryName.value);
+    }
+    if (line.present) {
+      map['line'] = Variable<int>(line.value);
+    }
+    if (fromNameId.present) {
+      map['from_name_id'] = Variable<int>(fromNameId.value);
+    }
+    if (toNameId.present) {
+      map['to_name_id'] = Variable<int>(toNameId.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('XrefConfigLinksCompanion(')
+          ..write('archiveSha256: $archiveSha256, ')
+          ..write('entryName: $entryName, ')
+          ..write('line: $line, ')
+          ..write('fromNameId: $fromNameId, ')
+          ..write('toNameId: $toNameId, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -5415,6 +5775,7 @@ abstract class _$WorkspaceDatabase extends GeneratedDatabase {
   late final $XrefNamesTable xrefNames = $XrefNamesTable(this);
   late final $XrefClassesTable xrefClasses = $XrefClassesTable(this);
   late final $XrefRefsTable xrefRefs = $XrefRefsTable(this);
+  late final $XrefConfigLinksTable xrefConfigLinks = $XrefConfigLinksTable(this);
   late final $XrefArchiveDepsTable xrefArchiveDeps = $XrefArchiveDepsTable(this);
   late final $XrefUnresolvedTable xrefUnresolved = $XrefUnresolvedTable(this);
   late final Index archiveLocationsArchiveId = Index(
@@ -5438,6 +5799,18 @@ abstract class _$WorkspaceDatabase extends GeneratedDatabase {
     'CREATE INDEX xref_refs_target ON xref_refs (owner_id, kind, name_id, descriptor_id)',
   );
   late final Index xrefRefsClass = Index('xref_refs_class', 'CREATE INDEX xref_refs_class ON xref_refs (class_id)');
+  late final Index xrefConfigLinksFrom = Index(
+    'xref_config_links_from',
+    'CREATE INDEX xref_config_links_from ON xref_config_links (from_name_id)',
+  );
+  late final Index xrefConfigLinksTo = Index(
+    'xref_config_links_to',
+    'CREATE INDEX xref_config_links_to ON xref_config_links (to_name_id)',
+  );
+  late final Index xrefConfigLinksArchive = Index(
+    'xref_config_links_archive',
+    'CREATE INDEX xref_config_links_archive ON xref_config_links (archive_sha256)',
+  );
   late final Index xrefArchiveDepsTo = Index(
     'xref_archive_deps_to',
     'CREATE INDEX xref_archive_deps_to ON xref_archive_deps (to_sha256)',
@@ -5461,6 +5834,7 @@ abstract class _$WorkspaceDatabase extends GeneratedDatabase {
     xrefNames,
     xrefClasses,
     xrefRefs,
+    xrefConfigLinks,
     xrefArchiveDeps,
     xrefUnresolved,
     archiveLocationsArchiveId,
@@ -5469,6 +5843,9 @@ abstract class _$WorkspaceDatabase extends GeneratedDatabase {
     xrefClassesName,
     xrefRefsTarget,
     xrefRefsClass,
+    xrefConfigLinksFrom,
+    xrefConfigLinksTo,
+    xrefConfigLinksArchive,
     xrefArchiveDepsTo,
   ];
   @override
@@ -5496,6 +5873,10 @@ abstract class _$WorkspaceDatabase extends GeneratedDatabase {
     WritePropagation(
       on: TableUpdateQuery.onTableName('xref_classes', limitUpdateKind: UpdateKind.delete),
       result: [TableUpdate('xref_refs', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName('indexed_archives', limitUpdateKind: UpdateKind.delete),
+      result: [TableUpdate('xref_config_links', kind: UpdateKind.delete)],
     ),
   ]);
   @override
@@ -8286,6 +8667,23 @@ final class $$IndexedArchivesTableReferences
     final cache = $_typedResult.readTableOrNull(_xrefClassesRefsTable($_db));
     return ProcessedTableManager(manager.$state.copyWith(prefetchedData: cache));
   }
+
+  static MultiTypedResultKey<$XrefConfigLinksTable, List<XrefConfigLinkRow>> _xrefConfigLinksRefsTable(
+    _$WorkspaceDatabase db,
+  ) => MultiTypedResultKey.fromTable(
+    db.xrefConfigLinks,
+    aliasName: 'indexed_archives__sha256__xref_config_links__archive_sha256',
+  );
+
+  $$XrefConfigLinksTableProcessedTableManager get xrefConfigLinksRefs {
+    final manager = $$XrefConfigLinksTableTableManager(
+      $_db,
+      $_db.xrefConfigLinks,
+    ).filter((f) => f.archiveSha256.sha256.sqlEquals($_itemColumn<String>('sha256')!));
+
+    final cache = $_typedResult.readTableOrNull(_xrefConfigLinksRefsTable($_db));
+    return ProcessedTableManager(manager.$state.copyWith(prefetchedData: cache));
+  }
 }
 
 class $$IndexedArchivesTableFilterComposer extends Composer<_$WorkspaceDatabase, $IndexedArchivesTable> {
@@ -8318,6 +8716,24 @@ class $$IndexedArchivesTableFilterComposer extends Composer<_$WorkspaceDatabase,
           $$XrefClassesTableFilterComposer(
             $db: $db,
             $table: $db.xrefClasses,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> xrefConfigLinksRefs(Expression<bool> Function($$XrefConfigLinksTableFilterComposer f) f) {
+    final $$XrefConfigLinksTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sha256,
+      referencedTable: $db.xrefConfigLinks,
+      getReferencedColumn: (t) => t.archiveSha256,
+      builder: (joinBuilder, {$addJoinBuilderToRootComposer, $removeJoinBuilderFromRootComposer}) =>
+          $$XrefConfigLinksTableFilterComposer(
+            $db: $db,
+            $table: $db.xrefConfigLinks,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
@@ -8381,6 +8797,26 @@ class $$IndexedArchivesTableAnnotationComposer extends Composer<_$WorkspaceDatab
     );
     return f(composer);
   }
+
+  Expression<T> xrefConfigLinksRefs<T extends Object>(
+    Expression<T> Function($$XrefConfigLinksTableAnnotationComposer a) f,
+  ) {
+    final $$XrefConfigLinksTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sha256,
+      referencedTable: $db.xrefConfigLinks,
+      getReferencedColumn: (t) => t.archiveSha256,
+      builder: (joinBuilder, {$addJoinBuilderToRootComposer, $removeJoinBuilderFromRootComposer}) =>
+          $$XrefConfigLinksTableAnnotationComposer(
+            $db: $db,
+            $table: $db.xrefConfigLinks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$IndexedArchivesTableTableManager
@@ -8396,7 +8832,7 @@ class $$IndexedArchivesTableTableManager
           $$IndexedArchivesTableUpdateCompanionBuilder,
           (IndexedArchiveRow, $$IndexedArchivesTableReferences),
           IndexedArchiveRow,
-          PrefetchHooks Function({bool xrefClassesRefs})
+          PrefetchHooks Function({bool xrefClassesRefs, bool xrefConfigLinksRefs})
         > {
   $$IndexedArchivesTableTableManager(_$WorkspaceDatabase db, $IndexedArchivesTable table)
     : super(
@@ -8442,10 +8878,13 @@ class $$IndexedArchivesTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({xrefClassesRefs = false}) {
+          prefetchHooksCallback: ({xrefClassesRefs = false, xrefConfigLinksRefs = false}) {
             return PrefetchHooks(
               db: db,
-              explicitlyWatchedTables: [if (xrefClassesRefs) db.xrefClasses],
+              explicitlyWatchedTables: [
+                if (xrefClassesRefs) db.xrefClasses,
+                if (xrefConfigLinksRefs) db.xrefConfigLinks,
+              ],
               addJoins: null,
               getPrefetchedDataCallback: (items) async {
                 return [
@@ -8459,6 +8898,21 @@ class $$IndexedArchivesTableTableManager
                       currentTable: table,
                       referencedTable: $$IndexedArchivesTableReferences._xrefClassesRefsTable(db),
                       managerFromTypedResult: (p0) => $$IndexedArchivesTableReferences(db, table, p0).xrefClassesRefs,
+                      currentColumn: 'sha256',
+                      referencedColumn: 'archive_sha256',
+                      typedResults: items,
+                    ),
+                  if (xrefConfigLinksRefs)
+                    await $_getPrefetchedDataByColumns<
+                      IndexedArchiveRow,
+                      $IndexedArchivesTable,
+                      XrefConfigLinkRow,
+                      $XrefConfigLinksTable
+                    >(
+                      currentTable: table,
+                      referencedTable: $$IndexedArchivesTableReferences._xrefConfigLinksRefsTable(db),
+                      managerFromTypedResult: (p0) =>
+                          $$IndexedArchivesTableReferences(db, table, p0).xrefConfigLinksRefs,
                       currentColumn: 'sha256',
                       referencedColumn: 'archive_sha256',
                       typedResults: items,
@@ -8483,7 +8937,7 @@ typedef $$IndexedArchivesTableProcessedTableManager =
       $$IndexedArchivesTableUpdateCompanionBuilder,
       (IndexedArchiveRow, $$IndexedArchivesTableReferences),
       IndexedArchiveRow,
-      PrefetchHooks Function({bool xrefClassesRefs})
+      PrefetchHooks Function({bool xrefClassesRefs, bool xrefConfigLinksRefs})
     >;
 typedef $$XrefNamesTableCreateCompanionBuilder = XrefNamesCompanion Function({
   Value<int> id,
@@ -8939,6 +9393,7 @@ typedef $$XrefRefsTableCreateCompanionBuilder = XrefRefsCompanion Function({
   required int nameId,
   required int descriptorId,
   Value<int> useCount,
+  Value<int> flags,
   Value<int> rowid,
 });
 typedef $$XrefRefsTableUpdateCompanionBuilder = XrefRefsCompanion Function({
@@ -8948,6 +9403,7 @@ typedef $$XrefRefsTableUpdateCompanionBuilder = XrefRefsCompanion Function({
   Value<int> nameId,
   Value<int> descriptorId,
   Value<int> useCount,
+  Value<int> flags,
   Value<int> rowid,
 });
 
@@ -8988,6 +9444,8 @@ class $$XrefRefsTableFilterComposer extends Composer<_$WorkspaceDatabase, $XrefR
 
   ColumnFilters<int> get useCount =>
       $composableBuilder(column: $table.useCount, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get flags => $composableBuilder(column: $table.flags, builder: (column) => ColumnFilters(column));
 
   $$XrefClassesTableFilterComposer get classId {
     final $$XrefClassesTableFilterComposer composer = $composerBuilder(
@@ -9031,6 +9489,9 @@ class $$XrefRefsTableOrderingComposer extends Composer<_$WorkspaceDatabase, $Xre
   ColumnOrderings<int> get useCount =>
       $composableBuilder(column: $table.useCount, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<int> get flags =>
+      $composableBuilder(column: $table.flags, builder: (column) => ColumnOrderings(column));
+
   $$XrefClassesTableOrderingComposer get classId {
     final $$XrefClassesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -9067,6 +9528,8 @@ class $$XrefRefsTableAnnotationComposer extends Composer<_$WorkspaceDatabase, $X
   GeneratedColumn<int> get descriptorId => $composableBuilder(column: $table.descriptorId, builder: (column) => column);
 
   GeneratedColumn<int> get useCount => $composableBuilder(column: $table.useCount, builder: (column) => column);
+
+  GeneratedColumn<int> get flags => $composableBuilder(column: $table.flags, builder: (column) => column);
 
   $$XrefClassesTableAnnotationComposer get classId {
     final $$XrefClassesTableAnnotationComposer composer = $composerBuilder(
@@ -9118,6 +9581,7 @@ class $$XrefRefsTableTableManager
                 Value<int> nameId = const Value.absent(),
                 Value<int> descriptorId = const Value.absent(),
                 Value<int> useCount = const Value.absent(),
+                Value<int> flags = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => XrefRefsCompanion(
                 classId: classId,
@@ -9126,6 +9590,7 @@ class $$XrefRefsTableTableManager
                 nameId: nameId,
                 descriptorId: descriptorId,
                 useCount: useCount,
+                flags: flags,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -9136,6 +9601,7 @@ class $$XrefRefsTableTableManager
                 required int nameId,
                 required int descriptorId,
                 Value<int> useCount = const Value.absent(),
+                Value<int> flags = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => XrefRefsCompanion.insert(
                 classId: classId,
@@ -9144,6 +9610,7 @@ class $$XrefRefsTableTableManager
                 nameId: nameId,
                 descriptorId: descriptorId,
                 useCount: useCount,
+                flags: flags,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -9202,6 +9669,272 @@ typedef $$XrefRefsTableProcessedTableManager =
       (XrefRefRow, $$XrefRefsTableReferences),
       XrefRefRow,
       PrefetchHooks Function({bool classId})
+    >;
+typedef $$XrefConfigLinksTableCreateCompanionBuilder = XrefConfigLinksCompanion Function({
+  required String archiveSha256,
+  required String entryName,
+  required int line,
+  required int fromNameId,
+  required int toNameId,
+  Value<int> rowid,
+});
+typedef $$XrefConfigLinksTableUpdateCompanionBuilder = XrefConfigLinksCompanion Function({
+  Value<String> archiveSha256,
+  Value<String> entryName,
+  Value<int> line,
+  Value<int> fromNameId,
+  Value<int> toNameId,
+  Value<int> rowid,
+});
+
+final class $$XrefConfigLinksTableReferences
+    extends BaseReferences<_$WorkspaceDatabase, $XrefConfigLinksTable, XrefConfigLinkRow> {
+  $$XrefConfigLinksTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $IndexedArchivesTable _archiveSha256Table(_$WorkspaceDatabase db) =>
+      db.indexedArchives.createAlias('xref_config_links__archive_sha256__indexed_archives__sha256');
+
+  $$IndexedArchivesTableProcessedTableManager get archiveSha256 {
+    final $_column = $_itemColumn<String>('archive_sha256')!;
+
+    final manager = $$IndexedArchivesTableTableManager(
+      $_db,
+      $_db.indexedArchives,
+    ).filter((f) => f.sha256.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_archiveSha256Table($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(manager.$state.copyWith(prefetchedData: [item]));
+  }
+}
+
+class $$XrefConfigLinksTableFilterComposer extends Composer<_$WorkspaceDatabase, $XrefConfigLinksTable> {
+  $$XrefConfigLinksTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get entryName =>
+      $composableBuilder(column: $table.entryName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get line => $composableBuilder(column: $table.line, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get fromNameId =>
+      $composableBuilder(column: $table.fromNameId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get toNameId =>
+      $composableBuilder(column: $table.toNameId, builder: (column) => ColumnFilters(column));
+
+  $$IndexedArchivesTableFilterComposer get archiveSha256 {
+    final $$IndexedArchivesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.archiveSha256,
+      referencedTable: $db.indexedArchives,
+      getReferencedColumn: (t) => t.sha256,
+      builder: (joinBuilder, {$addJoinBuilderToRootComposer, $removeJoinBuilderFromRootComposer}) =>
+          $$IndexedArchivesTableFilterComposer(
+            $db: $db,
+            $table: $db.indexedArchives,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$XrefConfigLinksTableOrderingComposer extends Composer<_$WorkspaceDatabase, $XrefConfigLinksTable> {
+  $$XrefConfigLinksTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get entryName =>
+      $composableBuilder(column: $table.entryName, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get line =>
+      $composableBuilder(column: $table.line, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get fromNameId =>
+      $composableBuilder(column: $table.fromNameId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get toNameId =>
+      $composableBuilder(column: $table.toNameId, builder: (column) => ColumnOrderings(column));
+
+  $$IndexedArchivesTableOrderingComposer get archiveSha256 {
+    final $$IndexedArchivesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.archiveSha256,
+      referencedTable: $db.indexedArchives,
+      getReferencedColumn: (t) => t.sha256,
+      builder: (joinBuilder, {$addJoinBuilderToRootComposer, $removeJoinBuilderFromRootComposer}) =>
+          $$IndexedArchivesTableOrderingComposer(
+            $db: $db,
+            $table: $db.indexedArchives,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$XrefConfigLinksTableAnnotationComposer extends Composer<_$WorkspaceDatabase, $XrefConfigLinksTable> {
+  $$XrefConfigLinksTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get entryName => $composableBuilder(column: $table.entryName, builder: (column) => column);
+
+  GeneratedColumn<int> get line => $composableBuilder(column: $table.line, builder: (column) => column);
+
+  GeneratedColumn<int> get fromNameId => $composableBuilder(column: $table.fromNameId, builder: (column) => column);
+
+  GeneratedColumn<int> get toNameId => $composableBuilder(column: $table.toNameId, builder: (column) => column);
+
+  $$IndexedArchivesTableAnnotationComposer get archiveSha256 {
+    final $$IndexedArchivesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.archiveSha256,
+      referencedTable: $db.indexedArchives,
+      getReferencedColumn: (t) => t.sha256,
+      builder: (joinBuilder, {$addJoinBuilderToRootComposer, $removeJoinBuilderFromRootComposer}) =>
+          $$IndexedArchivesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.indexedArchives,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$XrefConfigLinksTableTableManager
+    extends
+        RootTableManager<
+          _$WorkspaceDatabase,
+          $XrefConfigLinksTable,
+          XrefConfigLinkRow,
+          $$XrefConfigLinksTableFilterComposer,
+          $$XrefConfigLinksTableOrderingComposer,
+          $$XrefConfigLinksTableAnnotationComposer,
+          $$XrefConfigLinksTableCreateCompanionBuilder,
+          $$XrefConfigLinksTableUpdateCompanionBuilder,
+          (XrefConfigLinkRow, $$XrefConfigLinksTableReferences),
+          XrefConfigLinkRow,
+          PrefetchHooks Function({bool archiveSha256})
+        > {
+  $$XrefConfigLinksTableTableManager(_$WorkspaceDatabase db, $XrefConfigLinksTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () => $$XrefConfigLinksTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () => $$XrefConfigLinksTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () => $$XrefConfigLinksTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> archiveSha256 = const Value.absent(),
+                Value<String> entryName = const Value.absent(),
+                Value<int> line = const Value.absent(),
+                Value<int> fromNameId = const Value.absent(),
+                Value<int> toNameId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => XrefConfigLinksCompanion(
+                archiveSha256: archiveSha256,
+                entryName: entryName,
+                line: line,
+                fromNameId: fromNameId,
+                toNameId: toNameId,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String archiveSha256,
+                required String entryName,
+                required int line,
+                required int fromNameId,
+                required int toNameId,
+                Value<int> rowid = const Value.absent(),
+              }) => XrefConfigLinksCompanion.insert(
+                archiveSha256: archiveSha256,
+                entryName: entryName,
+                line: line,
+                fromNameId: fromNameId,
+                toNameId: toNameId,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$XrefConfigLinksTable, XrefConfigLinkRow>(table),
+                  $$XrefConfigLinksTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({archiveSha256 = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (archiveSha256) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.archiveSha256,
+                        referencedTable: $$XrefConfigLinksTableReferences._archiveSha256Table(db),
+                        referencedColumn: $$XrefConfigLinksTableReferences._archiveSha256Table(db).sha256,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$XrefConfigLinksTableProcessedTableManager =
+    ProcessedTableManager<
+      _$WorkspaceDatabase,
+      $XrefConfigLinksTable,
+      XrefConfigLinkRow,
+      $$XrefConfigLinksTableFilterComposer,
+      $$XrefConfigLinksTableOrderingComposer,
+      $$XrefConfigLinksTableAnnotationComposer,
+      $$XrefConfigLinksTableCreateCompanionBuilder,
+      $$XrefConfigLinksTableUpdateCompanionBuilder,
+      (XrefConfigLinkRow, $$XrefConfigLinksTableReferences),
+      XrefConfigLinkRow,
+      PrefetchHooks Function({bool archiveSha256})
     >;
 typedef $$XrefArchiveDepsTableCreateCompanionBuilder = XrefArchiveDepsCompanion Function({
   required String fromSha256,
@@ -9514,6 +10247,8 @@ class $WorkspaceDatabaseManager {
   $$XrefNamesTableTableManager get xrefNames => $$XrefNamesTableTableManager(_db, _db.xrefNames);
   $$XrefClassesTableTableManager get xrefClasses => $$XrefClassesTableTableManager(_db, _db.xrefClasses);
   $$XrefRefsTableTableManager get xrefRefs => $$XrefRefsTableTableManager(_db, _db.xrefRefs);
+  $$XrefConfigLinksTableTableManager get xrefConfigLinks =>
+      $$XrefConfigLinksTableTableManager(_db, _db.xrefConfigLinks);
   $$XrefArchiveDepsTableTableManager get xrefArchiveDeps =>
       $$XrefArchiveDepsTableTableManager(_db, _db.xrefArchiveDeps);
   $$XrefUnresolvedTableTableManager get xrefUnresolved => $$XrefUnresolvedTableTableManager(_db, _db.xrefUnresolved);

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:seclous_jdecompiler/config/constants.dart';
 import 'package:seclous_jdecompiler/config/routes.dart';
+import 'package:seclous_jdecompiler/core/code_view/domain/java_tokenizer.dart';
 import 'package:seclous_jdecompiler/core/decompilation/state/decompilation_provider.dart';
 import 'package:seclous_jdecompiler/core/extraction/state/extraction_provider.dart';
 import 'package:seclous_jdecompiler/core/inspection/state/inspection_provider.dart';
@@ -16,6 +17,8 @@ import 'package:seclous_jdecompiler/core/search/state/search_provider.dart';
 import 'package:seclous_jdecompiler/core/workspace/domain/recent_workspace_entity.dart';
 import 'package:seclous_jdecompiler/core/workspace/domain/workspace_entity.dart';
 import 'package:seclous_jdecompiler/core/workspace/state/workspace_provider.dart';
+import 'package:seclous_jdecompiler/core/xref/domain/class_usage_entity.dart';
+import 'package:seclous_jdecompiler/core/xref/domain/connection.dart';
 import 'package:seclous_jdecompiler/core/xref/state/xref_provider.dart';
 import 'package:seclous_jdecompiler/presentation/archives/archives_page.dart';
 import 'package:seclous_jdecompiler/presentation/archives/archives_route.dart';
@@ -25,8 +28,10 @@ import 'package:seclous_jdecompiler/presentation/common/navigation/navigation_hi
 import 'package:seclous_jdecompiler/presentation/common/pickers/path_picker.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/app_backdrop.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/empty_state_view.dart';
+import 'package:seclous_jdecompiler/presentation/common/widgets/highlighted_code_view.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/popup_owner.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/resizable_pane.dart';
+import 'package:seclous_jdecompiler/presentation/connections/connections_page.dart';
 import 'package:seclous_jdecompiler/presentation/dashboard/dashboard_tab.dart';
 import 'package:seclous_jdecompiler/presentation/dashboard/widgets/dashboard_status_bar.dart';
 import 'package:seclous_jdecompiler/presentation/dashboard/widgets/dashboard_top_bar.dart';
@@ -72,6 +77,7 @@ final class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     stack: [],
     view: null,
     findings: null,
+    connections: null,
   ));
 
   DashboardTab get _selectedTab => _history.current.tab;
@@ -84,6 +90,7 @@ final class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     List<ArchivesRoute>? stack,
     ArchivesViewLocation? Function()? view,
     FindingsLocation? findings,
+    ConnectionsLocation? connections,
   }) {
     final c = _history.current;
     return (
@@ -91,6 +98,7 @@ final class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       stack: stack ?? c.stack,
       view: view == null ? c.view : view(),
       findings: findings ?? c.findings,
+      connections: connections ?? c.connections,
     );
   }
 
@@ -143,8 +151,15 @@ final class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     }
   }
 
-  void _resetHistory() =>
-      setState(() => _history = NavigationHistory((tab: _selectedTab, stack: const [], view: null, findings: null)));
+  void _resetHistory() => setState(
+    () => _history = NavigationHistory((
+      tab: _selectedTab,
+      stack: const [],
+      view: null,
+      findings: null,
+      connections: null,
+    )),
+  );
 
   void _openArchive(ArchiveSummaryEntity archive) => _navigate(
     tab: DashboardTab.archives,
@@ -166,6 +181,25 @@ final class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     stack: [
       ArchiveDetailRoute(sha256: sha256, path: path),
       ClassViewRoute(sha256: sha256, path: path, entryName: entryName),
+    ],
+  );
+
+  /// The Connections tab reports its state: a navigation of its own, or an update of the current entry.
+  void _onConnectionsLocationChanged(ConnectionsLocation connections, {required bool navigation}) =>
+      _record(_current(connections: connections), navigation: navigation);
+
+  /// Opens a class of a chain (F12) below its archive's detail; with [revealUsageOf], on its *Source* tab at that use.
+  void _openConnectionClass(ConnectionClassEntity cls, {XrefTarget? revealUsageOf, CodeRange? at}) => _navigate(
+    tab: DashboardTab.archives,
+    stack: [
+      ArchiveDetailRoute(sha256: cls.sha256, path: cls.archivePath),
+      ClassViewRoute(
+        sha256: cls.sha256,
+        path: cls.archivePath,
+        entryName: cls.entryName,
+        revealUsageOf: revealUsageOf,
+        revealAt: at,
+      ),
     ],
   );
 
@@ -588,6 +622,26 @@ final class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                 onLocationChanged: _onViewLocationChanged,
                                 onFindInArchive: _findInArchive,
                               ),
+                              (_, DashboardTab.connections) when summary?.isScanned ?? false => ConnectionsPage(
+                                location: _history.current.connections,
+                                onLocationChanged: _onConnectionsLocationChanged,
+                                onOpenClass: _openConnectionClass,
+                                onOpenUse: (user, used, {at}) => _openConnectionClass(
+                                  user,
+                                  revealUsageOf: XrefTarget.ofClass(used.className),
+                                  at: at,
+                                ),
+                                onOpenConfigSite: (site) => unawaited(
+                                  _openSearchTarget(
+                                    OpenFileTarget(
+                                      sha256: site.sha256,
+                                      archivePath: site.archivePath,
+                                      entryName: site.entryName,
+                                      find: CodeFind(line: site.line),
+                                    ),
+                                  ),
+                                ),
+                              ),
                               (_, DashboardTab.findings) when summary?.isScanned ?? false => FindingsPage(
                                 onOpenArchive: _openFindingArchive,
                                 onOpenClass: _openFindingClass,
@@ -689,4 +743,5 @@ typedef _Location = ({
   List<ArchivesRoute> stack,
   ArchivesViewLocation? view,
   FindingsLocation? findings,
+  ConnectionsLocation? connections,
 });

@@ -47,6 +47,25 @@ final class IndexFindingIn {
 /// * [namesJson]: `[[name, platform 0/1], …]`; the position is the local name index.
 /// * [classesJson]: `[[entryName, nameIndex, accessFlags, major], …]`; the position is the local class index.
 /// * [refsJson]: `[[classIndex, kind 0/1/2, ownerIndex, nameIndex or -1, descriptorIndex or -1, useCount], …]`.
+/// How a class names a class it references (`xref_refs.flags` of class references, F12); bits.
+abstract final class RefFlagsIn {
+  static const inheritance = 1;
+  static const annotation = 2;
+  static const typeUse = 4;
+  static const generic = 8;
+  static const reflection = 16;
+}
+
+/// Kinds stored in `xref_refs.kind`.
+abstract final class RefKindIn {
+  static const type = 0;
+  static const field = 1;
+  static const method = 2;
+
+  /// A class named only implicitly (generic signature, reflection string): connections only (F12).
+  static const implicitType = 3;
+}
+
 final class IndexedArchiveIn {
   final String sha256;
 
@@ -58,6 +77,9 @@ final class IndexedArchiveIn {
   final String namesJson;
   final String classesJson;
   final String refsJson;
+
+  /// Configuration-file links (F12.6): `[[entryName, line, fromName, toName], …]`, names as indexes into [namesJson].
+  final String configLinksJson;
 
   /// Search index rows (F7), see `SearchDataBuilder`: `[[kind, name, path, detail], …]`.
   final String searchNamesJson;
@@ -74,6 +96,7 @@ final class IndexedArchiveIn {
     this.namesJson = '[]',
     this.classesJson = '[]',
     this.refsJson = '[]',
+    this.configLinksJson = '[]',
     this.searchNamesJson = '[]',
     this.searchDocsJson = '[]',
     this.findings = const [],
@@ -238,4 +261,13 @@ final class MemberReferenceIn {
     required this.archivePath,
     required this.entryName,
   });
+}
+
+/// A red-flagged class of the connection finder (F12.8), stored in `workspace_meta`.
+final class FlaggedClassIn {
+  final String sha256;
+  final String archivePath;
+  final String entryName;
+
+  const FlaggedClassIn({required this.sha256, required this.archivePath, required this.entryName});
 }

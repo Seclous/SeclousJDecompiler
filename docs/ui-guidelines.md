@@ -76,7 +76,7 @@
 ## 9. Main window
 
 - **Dashboard first** (reference: `mockups/3-dashboard.html`).
-- **Top bar:** workspace switcher and top-level tabs *Overview · Archives · Diagnostics* on the
+- **Top bar:** workspace switcher and top-level tabs *Overview · Archives · Connections · Diagnostics* on the
   left; global search (`Ctrl+Shift+F`, opens *Search Everywhere*) and settings on the right. On narrow windows the tabs collapse into a three-dots menu
   next to the selected tab.
 - **Overview (home):** page header with actions (*Add inputs*, *Export inventory*, *Decompile all*); stat cards
@@ -113,6 +113,21 @@
     the tab; the same search is never pinned twice, its tab is shown instead), a toolbar under the tabs with a find
     toggle on the left and the search's tab · filters · count, and a find bar like the code viewer's (`Ctrl+F`,
     Enter / `F3`, Esc) that highlights matches in the results and steps through the matching rows.
+  - **Connections**: two class pickers (*Class A* / *Class B*, the same search as Search Everywhere's *Classes*)
+    with a swap button between them (it exchanges A and B), *Max hops* (1–12),
+    *Connection types* and *Find*; the search runs in the background and can be cancelled. The
+    result shows A → B (class names, chain count, chains left out by flags, and "B → A: N chains" with a *Show*
+    button that swaps the classes) as a layered graph from its start (left) to its target (right) where shared
+    links merge, or a list of the chains. Clicking a hop
+    expands its uses; clicking a class opens it. A *Connection types* menu button next to *Max hops* (label shows
+    "All" or the count of selected types) holds a check list grouped into *Explicit* and *Implicit*, with
+    *Select all*. Each hop in the list shows its types as small labels. In the graph, implicit-only
+    edges are dashed and hovering an edge lists its types. Expanding an implicit hop shows where it comes from: the
+    string or the `extends` / signature use in the source, or the configuration file line (opens the entry's text
+    view at that line). Without an index there's an empty state with *Build index*.
+    A *Flagged classes* menu button next to *Connection types* lists the flagged classes (a row unflags its class),
+    *Flag a class…* and *Unflag all*. Flagging is not a step in back / forward.
+    Every change to the inputs (incl. the type filter) or the selection is a step in back / forward.
   - **Diagnostics** (the findings of all jobs; "Diagnosen" in German): counts per type, filter by type/severity/path, detail panel with localized message, impact,
     expandable technical details and actions (open archive, copy path, show in file manager, retry decompile).
     A decompiler or class-file finding also opens its class. The overview's *Latest diagnostics* links here (*Show all*).

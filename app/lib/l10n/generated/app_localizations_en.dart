@@ -1569,4 +1569,226 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get searchResultsFind => 'Find in results (Ctrl+F)';
+
+  @override
+  String get dashboardTabConnections => 'Connections';
+
+  @override
+  String get connectionsClassA => 'Class A';
+
+  @override
+  String get connectionsClassB => 'Class B';
+
+  @override
+  String get connectionsPickClass => 'Choose a class…';
+
+  @override
+  String get connectionsSwap => 'Swap class A and class B';
+
+  @override
+  String get connectionsFlags => 'Flagged classes';
+
+  @override
+  String connectionsFlagsCount(int count) {
+    return 'Flagged classes: $count';
+  }
+
+  @override
+  String get connectionsFlagsTooltip => 'Chains through flagged classes are not shown';
+
+  @override
+  String get connectionsFlagsNone => 'No flagged classes';
+
+  @override
+  String get connectionsFlagAdd => 'Flag a class…';
+
+  @override
+  String get connectionsFlagClear => 'Unflag all';
+
+  @override
+  String get connectionsFlag => 'Flag this class (hides the chains through it)';
+
+  @override
+  String get connectionsUnflag => 'Unflag this class';
+
+  @override
+  String get connectionsFlagHint => 'Right-click to flag';
+
+  @override
+  String get connectionsPickFlagTitle => 'Choose a class to flag';
+
+  @override
+  String connectionsHiddenCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count chains through flagged classes hidden',
+      one: '1 chain through flagged classes hidden',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get connectionsMaxHops => 'Max hops';
+
+  @override
+  String get connectionsFind => 'Find';
+
+  @override
+  String get connectionsCancel => 'Cancel';
+
+  @override
+  String get connectionsSearching => 'Searching for chains…';
+
+  @override
+  String get connectionsIntroTitle => 'Find connections between two classes';
+
+  @override
+  String get connectionsIntroMessage =>
+      'Choose two classes (from any archives) to list every chain of class references from A to B; the swap button shows B to A. Explicit references from the bytecode and implicit links (generic type arguments, reflection strings, configuration files, implementations of an interface) count; the Connection types menu chooses which.';
+
+  @override
+  String get connectionsNeedIndexTitle => 'The connection finder needs the index';
+
+  @override
+  String get connectionsNeedIndexMessage => 'Build the cross-reference index to search for chains of class references.';
+
+  @override
+  String get connectionsNoneTitle => 'No connection found';
+
+  @override
+  String connectionsNoneMessage(String from, String to, int hops) {
+    return 'No chain of at most $hops hops leads from $from to $to. Try more hops or more connection types, or swap the classes.';
+  }
+
+  @override
+  String connectionsAllHidden(String from, String to) {
+    return 'Every chain from $from to $to runs through a flagged class.';
+  }
+
+  @override
+  String connectionsOtherDirection(String from, String to, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count chains',
+      one: '1 chain',
+      zero: 'no chains',
+    );
+    return '$from → $to: $_temp0';
+  }
+
+  @override
+  String get connectionsShowOther => 'Show';
+
+  @override
+  String get connectionsFromNotIndexed => 'Class A is not in the index. Run Index to add its archive.';
+
+  @override
+  String get connectionsToNotIndexed => 'Class B is not in the index. Run Index to add its archive.';
+
+  @override
+  String get connectionsSameClass =>
+      'Class A and class B are the same class (nested classes count as their outer class).';
+
+  @override
+  String connectionsSummary(int count, int hops) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count chains', one: '1 chain');
+    String _temp1 = intl.Intl.pluralLogic(hops, locale: localeName, other: '$hops hops', one: '1 hop');
+    return '$_temp0 · shortest $_temp1';
+  }
+
+  @override
+  String connectionsTruncated(int count) {
+    return 'More chains exist; only the first $count are shown. Lower Max hops to narrow the result.';
+  }
+
+  @override
+  String connectionsHops(int hops) {
+    String _temp0 = intl.Intl.pluralLogic(hops, locale: localeName, other: '$hops hops', one: '1 hop');
+    return '$_temp0';
+  }
+
+  @override
+  String get connectionsShowChain => 'Show the hops of this chain';
+
+  @override
+  String get connectionsHideChain => 'Hide the hops';
+
+  @override
+  String get connectionsTypes => 'Connection types';
+
+  @override
+  String get connectionsTypesAll => 'All';
+
+  @override
+  String connectionsTypesCount(int count, int total) {
+    return '$count of $total';
+  }
+
+  @override
+  String get connectionsTypesExplicit => 'Explicit (bytecode)';
+
+  @override
+  String get connectionsTypesImplicit => 'Implicit';
+
+  @override
+  String get connectionsTypesSelectAll => 'Select all';
+
+  @override
+  String get connectionTypeInheritance => 'Inheritance';
+
+  @override
+  String get connectionTypeAnnotation => 'Annotation';
+
+  @override
+  String get connectionTypeTypeUse => 'Type use';
+
+  @override
+  String get connectionTypeField => 'Field access';
+
+  @override
+  String get connectionTypeMethod => 'Method call';
+
+  @override
+  String get connectionTypeGeneric => 'Generic type argument';
+
+  @override
+  String get connectionTypeReflection => 'Reflection string';
+
+  @override
+  String get connectionTypeConfiguration => 'Configuration file';
+
+  @override
+  String get connectionTypeDispatch => 'Possible dispatch';
+
+  @override
+  String connectionsDispatchSkipped(String names, int limit) {
+    return 'No dispatch hops from $names: more than $limit direct subtypes.';
+  }
+
+  @override
+  String connectionsHopSourceOf(String name) {
+    return 'Uses in $name';
+  }
+
+  @override
+  String get connectionsHopConfigFiles => 'Configuration files';
+
+  @override
+  String connectionsConfigLine(int line) {
+    return 'Line $line';
+  }
+
+  @override
+  String get connectionsPickClassATitle => 'Choose class A';
+
+  @override
+  String get connectionsPickClassBTitle => 'Choose class B';
+
+  @override
+  String get searchPickClassHint => 'Type a class name (* wildcard, StrUt = StringUtils)';
+
+  @override
+  String get searchPickClassFooter => '↑↓ select · Enter choose · Esc cancel';
 }

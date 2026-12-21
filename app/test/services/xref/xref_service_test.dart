@@ -187,14 +187,16 @@ void main() {
     expect(summary.indexedArchiveCount, inInclusiveRange(1, 4));
   });
 
-  for (final version in [6, 7]) {
-    test('a v$version index (no self references / use counts) is dropped on open, rebuilt by the next run', () async {
+  for (final version in [6, 7, 9]) {
+    test('a v$version index (older reference data) is dropped on open, rebuilt by the next run', () async {
       expect(await index(), isTrue);
       final before = (await service.loadSummary()).refCount;
       final dir = store.currentPath!;
       await store.close();
       sqlite.sqlite3.open(p.join(dir, WorkspaceStoreService.databaseFileName))
-        ..execute('ALTER TABLE xref_refs DROP COLUMN use_count')
+        ..execute('DROP TABLE xref_config_links')
+        ..execute('ALTER TABLE xref_refs DROP COLUMN flags')
+        ..execute(version < 8 ? 'ALTER TABLE xref_refs DROP COLUMN use_count' : 'SELECT 1')
         ..execute('PRAGMA user_version = $version')
         ..close();
 

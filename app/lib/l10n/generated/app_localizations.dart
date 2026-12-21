@@ -2654,6 +2654,366 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Find in results (Ctrl+F)'**
   String get searchResultsFind;
+
+  /// Main-window tab: chains of class references between two classes (F12).
+  ///
+  /// In en, this message translates to:
+  /// **'Connections'**
+  String get dashboardTabConnections;
+
+  /// Connections tab: label of the first class picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Class A'**
+  String get connectionsClassA;
+
+  /// Connections tab: label of the second class picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Class B'**
+  String get connectionsClassB;
+
+  /// Connections tab: class picker without a class.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a class…'**
+  String get connectionsPickClass;
+
+  /// Connections tab: tooltip of the swap button.
+  ///
+  /// In en, this message translates to:
+  /// **'Swap class A and class B'**
+  String get connectionsSwap;
+
+  /// Connections tab: label of the red-flag menu button without flagged classes.
+  ///
+  /// In en, this message translates to:
+  /// **'Flagged classes'**
+  String get connectionsFlags;
+
+  /// Connections tab: label of the red-flag menu button.
+  ///
+  /// In en, this message translates to:
+  /// **'Flagged classes: {count}'**
+  String connectionsFlagsCount(int count);
+
+  /// Connections tab: tooltip of the red-flag menu button.
+  ///
+  /// In en, this message translates to:
+  /// **'Chains through flagged classes are not shown'**
+  String get connectionsFlagsTooltip;
+
+  /// Connections tab: red-flag menu without flagged classes.
+  ///
+  /// In en, this message translates to:
+  /// **'No flagged classes'**
+  String get connectionsFlagsNone;
+
+  /// Connections tab: red-flag menu item that opens the class picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Flag a class…'**
+  String get connectionsFlagAdd;
+
+  /// Connections tab: red-flag menu item that removes every flag.
+  ///
+  /// In en, this message translates to:
+  /// **'Unflag all'**
+  String get connectionsFlagClear;
+
+  /// Connections tab: tooltip of a class's flag button.
+  ///
+  /// In en, this message translates to:
+  /// **'Flag this class (hides the chains through it)'**
+  String get connectionsFlag;
+
+  /// Connections tab: semantic label of a red-flag menu row's close icon.
+  ///
+  /// In en, this message translates to:
+  /// **'Unflag this class'**
+  String get connectionsUnflag;
+
+  /// Connections tab: second tooltip line of a class in the chain list.
+  ///
+  /// In en, this message translates to:
+  /// **'Right-click to flag'**
+  String get connectionsFlagHint;
+
+  /// Connections tab: title of the class picker for a red flag.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a class to flag'**
+  String get connectionsPickFlagTitle;
+
+  /// Connections tab: chains not shown because they run through flagged classes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 chain through flagged classes hidden} other{{count} chains through flagged classes hidden}}'**
+  String connectionsHiddenCount(int count);
+
+  /// Connections tab: label of the maximum chain length.
+  ///
+  /// In en, this message translates to:
+  /// **'Max hops'**
+  String get connectionsMaxHops;
+
+  /// Connections tab: start the search.
+  ///
+  /// In en, this message translates to:
+  /// **'Find'**
+  String get connectionsFind;
+
+  /// Connections tab: stop a running search.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get connectionsCancel;
+
+  /// Connections tab: a search is running.
+  ///
+  /// In en, this message translates to:
+  /// **'Searching for chains…'**
+  String get connectionsSearching;
+
+  /// Connections tab: empty state before the first search.
+  ///
+  /// In en, this message translates to:
+  /// **'Find connections between two classes'**
+  String get connectionsIntroTitle;
+
+  /// Connections tab: explanation and limits of the search.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose two classes (from any archives) to list every chain of class references from A to B; the swap button shows B to A. Explicit references from the bytecode and implicit links (generic type arguments, reflection strings, configuration files, implementations of an interface) count; the Connection types menu chooses which.'**
+  String get connectionsIntroMessage;
+
+  /// Connections tab: nothing indexed yet.
+  ///
+  /// In en, this message translates to:
+  /// **'The connection finder needs the index'**
+  String get connectionsNeedIndexTitle;
+
+  /// Connections tab: nothing indexed yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Build the cross-reference index to search for chains of class references.'**
+  String get connectionsNeedIndexMessage;
+
+  /// Connections tab: the search found no chain.
+  ///
+  /// In en, this message translates to:
+  /// **'No connection found'**
+  String get connectionsNoneTitle;
+
+  /// Connections tab: the search found no chain.
+  ///
+  /// In en, this message translates to:
+  /// **'No chain of at most {hops} hops leads from {from} to {to}. Try more hops or more connection types, or swap the classes.'**
+  String connectionsNoneMessage(String from, String to, int hops);
+
+  /// Connections tab: every chain found runs through a red-flagged class.
+  ///
+  /// In en, this message translates to:
+  /// **'Every chain from {from} to {to} runs through a flagged class.'**
+  String connectionsAllHidden(String from, String to);
+
+  /// Connections tab: chains of the direction not shown (B → A).
+  ///
+  /// In en, this message translates to:
+  /// **'{from} → {to}: {count, plural, =0{no chains} =1{1 chain} other{{count} chains}}'**
+  String connectionsOtherDirection(String from, String to, int count);
+
+  /// Connections tab: button that swaps the classes to show the other direction.
+  ///
+  /// In en, this message translates to:
+  /// **'Show'**
+  String get connectionsShowOther;
+
+  /// Connections tab: the start class's archive is not indexed.
+  ///
+  /// In en, this message translates to:
+  /// **'Class A is not in the index. Run Index to add its archive.'**
+  String get connectionsFromNotIndexed;
+
+  /// Connections tab: the target class's archive is not indexed.
+  ///
+  /// In en, this message translates to:
+  /// **'Class B is not in the index. Run Index to add its archive.'**
+  String get connectionsToNotIndexed;
+
+  /// Connections tab: start and target are the same class.
+  ///
+  /// In en, this message translates to:
+  /// **'Class A and class B are the same class (nested classes count as their outer class).'**
+  String get connectionsSameClass;
+
+  /// Connections tab: number of chains found and the shortest length.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 chain} other{{count} chains}} · shortest {hops, plural, =1{1 hop} other{{hops} hops}}'**
+  String connectionsSummary(int count, int hops);
+
+  /// Connections tab: the result was cut off.
+  ///
+  /// In en, this message translates to:
+  /// **'More chains exist; only the first {count} are shown. Lower Max hops to narrow the result.'**
+  String connectionsTruncated(int count);
+
+  /// Connections tab: length of one chain.
+  ///
+  /// In en, this message translates to:
+  /// **'{hops, plural, =1{1 hop} other{{hops} hops}}'**
+  String connectionsHops(int hops);
+
+  /// Connections tab: tooltip of the expand button of a chain.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the hops of this chain'**
+  String get connectionsShowChain;
+
+  /// Connections tab: tooltip of the collapse button of a chain.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide the hops'**
+  String get connectionsHideChain;
+
+  /// Connections tab: label of the connection-type filter button.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection types'**
+  String get connectionsTypes;
+
+  /// Connections tab: the filter button when every connection type is selected.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get connectionsTypesAll;
+
+  /// Connections tab: the filter button when some connection types are selected.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} of {total}'**
+  String connectionsTypesCount(int count, int total);
+
+  /// Connections tab: group of connection types visible in the bytecode.
+  ///
+  /// In en, this message translates to:
+  /// **'Explicit (bytecode)'**
+  String get connectionsTypesExplicit;
+
+  /// Connections tab: group of connection types not visible as references.
+  ///
+  /// In en, this message translates to:
+  /// **'Implicit'**
+  String get connectionsTypesImplicit;
+
+  /// Connections tab: selects every connection type.
+  ///
+  /// In en, this message translates to:
+  /// **'Select all'**
+  String get connectionsTypesSelectAll;
+
+  /// Connection type: extends / implements.
+  ///
+  /// In en, this message translates to:
+  /// **'Inheritance'**
+  String get connectionTypeInheritance;
+
+  /// Connection type: annotation types.
+  ///
+  /// In en, this message translates to:
+  /// **'Annotation'**
+  String get connectionTypeAnnotation;
+
+  /// Connection type: any other reference to a class.
+  ///
+  /// In en, this message translates to:
+  /// **'Type use'**
+  String get connectionTypeTypeUse;
+
+  /// Connection type: field access.
+  ///
+  /// In en, this message translates to:
+  /// **'Field access'**
+  String get connectionTypeField;
+
+  /// Connection type: method call.
+  ///
+  /// In en, this message translates to:
+  /// **'Method call'**
+  String get connectionTypeMethod;
+
+  /// Connection type: a type named only in a generic signature.
+  ///
+  /// In en, this message translates to:
+  /// **'Generic type argument'**
+  String get connectionTypeGeneric;
+
+  /// Connection type: a string constant naming the class.
+  ///
+  /// In en, this message translates to:
+  /// **'Reflection string'**
+  String get connectionTypeReflection;
+
+  /// Connection type: META-INF/services, ejb-jar.xml, Spring XML.
+  ///
+  /// In en, this message translates to:
+  /// **'Configuration file'**
+  String get connectionTypeConfiguration;
+
+  /// Connection type: from a supertype to an implementation.
+  ///
+  /// In en, this message translates to:
+  /// **'Possible dispatch'**
+  String get connectionTypeDispatch;
+
+  /// Connections tab: supertypes that got no dispatch hops.
+  ///
+  /// In en, this message translates to:
+  /// **'No dispatch hops from {names}: more than {limit} direct subtypes.'**
+  String connectionsDispatchSkipped(String names, int limit);
+
+  /// Connections tab: heading of the uses of a hop in a class source.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses in {name}'**
+  String connectionsHopSourceOf(String name);
+
+  /// Connections tab: heading of the configuration-file lines of a hop.
+  ///
+  /// In en, this message translates to:
+  /// **'Configuration files'**
+  String get connectionsHopConfigFiles;
+
+  /// Connections tab: line of a configuration file that makes a hop.
+  ///
+  /// In en, this message translates to:
+  /// **'Line {line}'**
+  String connectionsConfigLine(int line);
+
+  /// Connections tab: title of the class picker for the start class.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose class A'**
+  String get connectionsPickClassATitle;
+
+  /// Connections tab: title of the class picker for the target class.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose class B'**
+  String get connectionsPickClassBTitle;
+
+  /// Hint of the search field when Search Everywhere picks a class.
+  ///
+  /// In en, this message translates to:
+  /// **'Type a class name (* wildcard, StrUt = StringUtils)'**
+  String get searchPickClassHint;
+
+  /// Keyboard help at the bottom of Search Everywhere when it picks a class.
+  ///
+  /// In en, this message translates to:
+  /// **'↑↓ select · Enter choose · Esc cancel'**
+  String get searchPickClassFooter;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

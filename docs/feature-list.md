@@ -2,7 +2,7 @@
 
 > Status: **Approved** (2026-12-02)
 >
-> Status values: `planned` → `in progress` → `done`. IDs match arc42 §1.2 (F1–F11).
+> Status values: `planned` → `in progress` → `done`. IDs match arc42 §1.2 (F1–F12).
 
 ## MVP
 
@@ -61,6 +61,42 @@
 - F7.3 String constants and member names from class-file constant pools are indexed for classes that aren't
   decompiled yet (works without Java); no UI while F7.2 is removed.
 - F7.4 Find bar inside a source or text view (`Ctrl+F`, `F3` / `Shift+F3`).
+
+### F12 Connection finder · done · no Java
+- F12.1 Pick two classes A and B (any archives) and find every chain of class references between them up to
+  N hops (default 6, max 12). Both directions are searched, but one is shown at a time: A → … → B, with the number
+  of B → A chains and a button that swaps A and B to show them. A swap button between the pickers does the same.
+- F12.2 Links are classes; a nested class (`A$1`, `A$Builder`) counts as its outer class. Chains never visit a
+  class twice. A hop has one or more **connection types**:
+  - explicit (from the bytecode): *Inheritance* (`extends` / `implements`), *Annotation* (annotation types),
+    *Type use* (any other class reference: class constants, descriptors, casts, `instanceof`), *Field access*,
+    *Method call*;
+  - implicit: *Generic type argument* (types named only in `Signature` attributes, e.g. `List<Foo>`),
+    *Reflection string* (a string constant that is exactly a qualified class name, dotted or with `/`, e.g.
+    `Class.forName("com.acme.Foo")`), *Configuration* (see F12.6), *Possible dispatch* (see F12.5).
+- F12.3 A class name that several archives define resolves like the class view's *Usages*: the referencing
+  class's own archive if it defines the name, else every archive that defines it. Classes of `.jmod`
+  archives (the JDK) are never links.
+- F12.4 Results sorted shortest first, at most 1,000 chains (a notice says when more exist); without chains an
+  empty state says so. Shown as a graph or a list (Graph / List switch); each link opens its class view, and each
+  hop expands into the uses in the source that make the connection. Needs the index (F6.1).
+  Each hop shows its connection types.
+- F12.5 *Possible dispatch*: a hop from a supertype S to each class that directly extends or implements S
+  (a call on S may run there). A supertype with more than 200 direct subtypes gets no dispatch hops; a notice
+  names the skipped supertypes.
+- F12.6 *Configuration*: hops read from configuration files in the archives: `META-INF/services/<I>` → I to each
+  listed implementation; `ejb-jar.xml` → home / remote / local interface to the `ejb-class`; Spring XML → a bean's
+  class to the classes of the beans it references (`ref=`, `<ref bean=…>`, constructor arguments) and of its inner
+  beans. Not resolved: injection by name / type without XML, component scanning, expression-language references.
+  Files that only name classes without a link between two of them (`web.xml` servlet / filter / listener,
+  `.properties` values) add no hops.
+- F12.7 Filter: a check list of the connection types chooses which ones a search may use; by default every type
+  is on. *Possible dispatch* can multiply the chains through common interfaces; turning it off narrows the result. The class view
+  *Usages*, archive dependencies and unresolved references keep using only the explicit types.
+- F12.8 Red flags: any number of classes can be flagged (from a graph node, by right-clicking a class in the list,
+  or from a *Flagged classes* menu with a class picker). Chains through a flagged class (or one of its nested
+  classes) are not shown; the result says how many were left out. Flags are stored in the workspace and removed
+  in the menu.
 
 ### F8 Inventory export · planned · no Java
 - F8.1 Export all archives (archive path, file path, SHA-256, size, class-version range, manifest attributes, GAV, findings) as JSON and CSV.
