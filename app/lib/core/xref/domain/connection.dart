@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 /// A class picked as start or target of a connection search (F12): its entry in an archive.
 final class ConnectionClassRef {
   final String sha256;
@@ -206,6 +208,133 @@ final class ConnectionSearchEntity {
   }
 
   bool get isEmpty => forward.paths.isEmpty && backward.paths.isEmpty;
+}
+
+/// What the meeting-point search looks for (F12.9): classes that both of the [query]'s classes reach, or that reach
+/// both of them, within its *Max hops* on each side, over its connection types; no chain runs through [flags].
+final class ConnectionMeetingQuery {
+  final ConnectionQuery query;
+
+  /// Red-flagged classes (F12.8).
+  final Set<ConnectionClassRef> flags;
+
+  const ConnectionMeetingQuery(this.query, {this.flags = const {}});
+
+  @override
+  bool operator ==(Object other) =>
+      other is ConnectionMeetingQuery &&
+      other.query == query &&
+      other.flags.length == flags.length &&
+      other.flags.containsAll(flags);
+
+  @override
+  int get hashCode => Object.hash(query, Object.hashAllUnordered(flags));
+}
+
+/// A meeting point (F12.9) and its two chains, as indexes into the result's classes in the direction of the links:
+/// a common user's chains run from [point] to class A ([first]) and to class B ([second]); a common dependency's run
+/// from A ([first]) and from B ([second]) to [point]. The two chains share no class but [point].
+final class ConnectionMeeting {
+  final int point;
+  final List<int> first;
+  final List<int> second;
+
+  const ConnectionMeeting({required this.point, required this.first, required this.second});
+
+  int get firstHops => first.length - 1;
+  int get secondHops => second.length - 1;
+}
+
+/// The meeting points of two classes (F12.9).
+final class ConnectionMeetingsEntity {
+  /// Every class of every chain; class A first, class B second.
+  final List<ConnectionClassEntity> classes;
+
+  /// Classes linking to both A and B, fewest hops first.
+  final List<ConnectionMeeting> users;
+
+  /// Classes both A and B link to, fewest hops first.
+  final List<ConnectionMeeting> dependencies;
+
+  /// Connection types of each hop, by (from, to) indexes into [classes].
+  final Map<(int, int), Set<ConnectionType>> links;
+  final List<ConnectionClassEntity> skippedDispatch;
+
+  /// There are more meeting points than listed (limit reached, or the search stopped early).
+  final bool truncated;
+  final ConnectionProblem? problem;
+
+  const ConnectionMeetingsEntity({
+    required this.classes,
+    this.users = const [],
+    this.dependencies = const [],
+    this.links = const {},
+    this.skippedDispatch = const [],
+    this.truncated = false,
+    this.problem,
+  });
+
+  const ConnectionMeetingsEntity.problem(ConnectionProblem this.problem)
+    : classes = const [],
+      users = const [],
+      dependencies = const [],
+      links = const {},
+      skippedDispatch = const [],
+      truncated = false;
+
+  Set<ConnectionType> typesOf(int from, int to) => links[(from, to)] ?? const {};
+
+  /// Common users, then common dependencies (the order of the list and of a selection index).
+  List<ConnectionMeeting> get all => [...users, ...dependencies];
+
+  bool get isEmpty => users.isEmpty && dependencies.isEmpty;
+}
+
+/// Meeting points as node ids: each point with its chains to the two roots (point first, root last).
+typedef MeetingListing = ({List<({int point, List<int> first, List<int> second})> meetings, bool truncated});
+
+/// Finds meeting points in two shortest-chain trees (F12.9), pure Dart.
+abstract final class ConnectionMeetings {
+  /// The classes in both [firstTree] and [secondTree] (each maps a class to its neighbour one hop closer to the
+  /// tree's root, [first] resp. [second]) except the roots, whose two chains share no other class: where the chains
+  /// part (a class whose chains first meet in another class is left out). Fewest hops in total first, then by the
+  /// longer chain, then by id; at most [limit].
+  static MeetingListing find({
+    required int first,
+    required int second,
+    required Map<int, int> firstTree,
+    required Map<int, int> secondTree,
+    int limit = ConnectionQuery.pathLimit,
+  }) {
+    List<int> chain(Map<int, int> tree, int node, int root) {
+      final chain = [node];
+      for (var n = node; n != root;) {
+        n = tree[n]!;
+        chain.add(n);
+      }
+      return chain;
+    }
+
+    final found = <({int point, List<int> first, List<int> second})>[];
+    for (final node in firstTree.keys) {
+      if (node == first || node == second || !secondTree.containsKey(node)) continue;
+      final a = chain(firstTree, node, first);
+      final b = chain(secondTree, node, second);
+      final onA = a.skip(1).toSet();
+      if (b.skip(1).any(onA.contains)) continue;
+      found.add((point: node, first: a, second: b));
+    }
+    int longer(({int point, List<int> first, List<int> second}) m) => math.max(m.first.length, m.second.length);
+    found.sort((x, y) {
+      final total = (x.first.length + x.second.length) - (y.first.length + y.second.length);
+      if (total != 0) return total;
+      final l = longer(x) - longer(y);
+      return l != 0 ? l : x.point - y.point;
+    });
+    return found.length > limit
+        ? (meetings: found.sublist(0, limit), truncated: true)
+        : (meetings: found, truncated: false);
+  }
 }
 
 /// Where a configuration file links two classes (F12.6): a line of a file in an archive.

@@ -79,6 +79,15 @@ final class FindConnectionsUseCase {
   }
 }
 
+/// The meeting points of two classes (F12.9).
+final class FindMeetingsUseCase {
+  final XrefRepo _repo;
+  const FindMeetingsUseCase(this._repo);
+
+  Future<ConnectionMeetingsEntity> call(ConnectionMeetingQuery query, {Future<void>? cancel}) =>
+      _repo.findMeetings(query, cancel: cancel);
+}
+
 final class LoadConfigLinkSitesUseCase {
   final XrefRepo _repo;
   const LoadConfigLinkSitesUseCase(this._repo);

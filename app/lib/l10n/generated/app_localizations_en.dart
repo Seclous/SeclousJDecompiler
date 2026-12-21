@@ -1682,6 +1682,62 @@ class AppLocalizationsEn extends AppLocalizations {
   String get connectionsShowOther => 'Show';
 
   @override
+  String get connectionsViewChains => 'Chains';
+
+  @override
+  String get connectionsViewMeetings => 'Meeting points';
+
+  @override
+  String connectionsMeetingsTitle(String a, String b) {
+    return 'Meeting points of $a and $b';
+  }
+
+  @override
+  String connectionsMeetingsSummary(int users, int dependencies) {
+    String _temp0 = intl.Intl.pluralLogic(
+      users,
+      locale: localeName,
+      other: '$users common users',
+      one: '1 common user',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      dependencies,
+      locale: localeName,
+      other: '$dependencies common dependencies',
+      one: '1 common dependency',
+    );
+    return '$_temp0 · $_temp1';
+  }
+
+  @override
+  String get connectionsMeetingsNoneTitle => 'No meeting point found';
+
+  @override
+  String connectionsMeetingsNoneMessage(String a, String b, int hops) {
+    return 'No class links to both $a and $b, and they link to no class in common, within $hops hops on each side. Chains through flagged classes are left out.';
+  }
+
+  @override
+  String connectionsMeetingsTruncated(int count) {
+    return 'There are more meeting points; only the first $count of each kind are shown. Lower Max hops to narrow the result.';
+  }
+
+  @override
+  String connectionsCommonUsers(int count) {
+    return 'Common users ($count): link to both';
+  }
+
+  @override
+  String connectionsCommonDependencies(int count) {
+    return 'Common dependencies ($count): both link to them';
+  }
+
+  @override
+  String connectionsMeetingHops(int first, int second) {
+    return '$first + $second hops';
+  }
+
+  @override
   String get connectionsFromNotIndexed => 'Class A is not in the index. Run Index to add its archive.';
 
   @override

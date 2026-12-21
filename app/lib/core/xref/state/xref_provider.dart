@@ -262,6 +262,28 @@ final class ConnectionsNotifier extends AsyncNotifier<ConnectionSearchEntity> {
 final connectionsProvider = AsyncNotifierProvider.autoDispose
     .family<ConnectionsNotifier, ConnectionSearchEntity, ConnectionQuery>(ConnectionsNotifier.new);
 
+/// ViewModel of a meeting-point search (F12.9); runs, cancels and reruns like [ConnectionsNotifier].
+final class ConnectionMeetingsNotifier extends AsyncNotifier<ConnectionMeetingsEntity> {
+  final ConnectionMeetingQuery query;
+
+  ConnectionMeetingsNotifier(this.query);
+
+  @override
+  FutureOr<ConnectionMeetingsEntity> build() {
+    _watchIndex(ref);
+    final cancel = Completer<void>();
+    ref.onDispose(() {
+      if (!cancel.isCompleted) cancel.complete();
+    });
+    return FindMeetingsUseCase(ref.read(xrefRepoProvider)).call(query, cancel: cancel.future);
+  }
+}
+
+final connectionMeetingsProvider = AsyncNotifierProvider.autoDispose
+    .family<ConnectionMeetingsNotifier, ConnectionMeetingsEntity, ConnectionMeetingQuery>(
+      ConnectionMeetingsNotifier.new,
+    );
+
 /// Key of [configLinkSitesProvider]: a hop of a chain.
 typedef ConfigLinkSitesKey = ({ConnectionClassEntity from, ConnectionClassEntity to});
 

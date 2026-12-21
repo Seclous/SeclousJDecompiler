@@ -202,4 +202,54 @@ void main() {
       expect(const ConnectionResultEntity.problem(ConnectionProblem.sameClass).skippedDispatch, isEmpty);
     });
   });
+
+  group('meeting points (F12.9)', () {
+    test('points in both trees whose chains part there, fewest hops first, limited', () {
+      // 3 → 1 and 3 → 2; 4 → 3 → … (both chains through 3: left out); 5 → 3 → 1 and 5 → 2.
+      final firstTree = {3: 1, 4: 3, 5: 3};
+      final secondTree = {3: 2, 4: 3, 5: 2};
+      final all = ConnectionMeetings.find(first: 1, second: 2, firstTree: firstTree, secondTree: secondTree);
+      expect(
+        [for (final m in all.meetings) '${m.point}: ${m.first} ${m.second}'],
+        ['3: [3, 1] [3, 2]', '5: [5, 3, 1] [5, 2]'],
+      );
+      expect(all.truncated, isFalse);
+      final one = ConnectionMeetings.find(first: 1, second: 2, firstTree: firstTree, secondTree: secondTree, limit: 1);
+      expect((one.meetings.single.point, one.truncated), (3, true));
+      expect(
+        ConnectionMeetings.find(first: 1, second: 2, firstTree: const {}, secondTree: secondTree).meetings,
+        isEmpty,
+      );
+    });
+
+    test('query equality includes the flags; entity helpers', () {
+      const a = ConnectionClassRef(sha256: 'a', archivePath: '/a', entryName: 'A.class');
+      const b = ConnectionClassRef(sha256: 'b', archivePath: '/b', entryName: 'B.class');
+      const query = ConnectionQuery(from: a, to: b);
+      expect(ConnectionMeetingQuery(query, flags: {a, b}), ConnectionMeetingQuery(query, flags: {b, a}));
+      expect(
+        ConnectionMeetingQuery(query, flags: {a, b}).hashCode,
+        ConnectionMeetingQuery(query, flags: {b, a}).hashCode,
+      );
+      expect(const ConnectionMeetingQuery(query), isNot(ConnectionMeetingQuery(query, flags: {a})));
+      const m = ConnectionMeeting(point: 2, first: [2, 0], second: [2, 3, 1]);
+      expect((m.firstHops, m.secondHops), (1, 2));
+      const meetings = ConnectionMeetingsEntity(
+        classes: [],
+        users: [m],
+        dependencies: [
+          ConnectionMeeting(point: 4, first: [0, 4], second: [1, 4]),
+        ],
+        links: {
+          (2, 0): {ConnectionType.method},
+        },
+      );
+      expect(meetings.all.map((m) => m.point), [2, 4]);
+      expect(meetings.isEmpty, isFalse);
+      expect(meetings.typesOf(2, 0), {ConnectionType.method});
+      expect(meetings.typesOf(0, 2), isEmpty);
+      const problem = ConnectionMeetingsEntity.problem(ConnectionProblem.sameClass);
+      expect((problem.isEmpty, problem.problem), (true, ConnectionProblem.sameClass));
+    });
+  });
 }

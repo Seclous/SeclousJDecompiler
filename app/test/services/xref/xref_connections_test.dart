@@ -184,6 +184,72 @@ void main() {
     expect(result.truncated, isTrue);
   });
 
+  group('meeting points (F12.9)', () {
+    String chain(ConnectionMeetingsEntity m, List<int> c) => c.map((i) => m.classes[i].simpleName).join(' > ');
+    List<(String, String)> chains(ConnectionMeetingsEntity m, List<ConnectionMeeting> list) => [
+      for (final x in list) (chain(m, x.first), chain(m, x.second)),
+    ];
+
+    test('common users and dependencies, chains in the direction of the links', () async {
+      final query = ConnectionQuery(from: ref('b.jar', 'com/b/B.class'), to: ref('x.jar', 'com/x/X.class'));
+      final m = await FindMeetingsUseCase(repo).call(ConnectionMeetingQuery(query));
+      expect(m.problem, isNull);
+      expect(m.classes.take(2).map((c) => c.simpleName), ['B', 'X']);
+      // A uses B and (through A$Inner) X; B and X both lead to D.
+      expect(chains(m, m.users), [('A > B', 'A > X')]);
+      // C and X name com/d/D, which d.jar and dup.jar both define (F12.3): two meeting points.
+      expect(chains(m, m.dependencies), [('B > C > D', 'X > D'), ('B > C > D', 'X > D')]);
+      expect({for (final d in m.dependencies) m.classes[d.point].sha256}, {shas['d.jar'], shas['dup.jar']});
+      final user = m.users.single;
+      expect(m.typesOf(user.first[0], user.first[1]), isNotEmpty);
+      expect(m.typesOf(m.dependencies.first.first[0], m.dependencies.first.first[1]), {ConnectionType.inheritance});
+      expect(m.truncated, isFalse);
+
+      // A flagged class is never part of a chain (nor a meeting point).
+      final flagged = await repo.findMeetings(ConnectionMeetingQuery(query, flags: {ref('a.jar', 'com/a/A.class')}));
+      expect(flagged.users, isEmpty);
+      expect(flagged.dependencies, hasLength(2));
+      // Flagging class A or B itself leaves nothing.
+      final self = await repo.findMeetings(ConnectionMeetingQuery(query, flags: {query.from}));
+      expect((self.isEmpty, self.problem), (true, null));
+    });
+
+    test('a chain never runs through the other class', () async {
+      final query = ConnectionQuery(from: ref('c.jar', 'com/c/C.class'), to: ref('d.jar', 'com/d/D.class'));
+      final m = await repo.findMeetings(ConnectionMeetingQuery(query));
+      // B > C > D would reach D through C: B and Cycle are no common users, A is (through X).
+      expect(chains(m, m.users), [('A > B > C', 'A > X > D')]);
+      final noX = await repo.findMeetings(ConnectionMeetingQuery(query, flags: {ref('x.jar', 'com/x/X.class')}));
+      expect(noX.users, isEmpty);
+    });
+
+    test('problems and cancel', () async {
+      final missing = await repo.findMeetings(
+        ConnectionMeetingQuery(
+          ConnectionQuery(from: ref('a.jar', 'com/a/Nope.class'), to: ref('d.jar', 'com/d/D.class')),
+        ),
+      );
+      expect(missing.problem, ConnectionProblem.fromNotIndexed);
+      final missingTo = await repo.findMeetings(
+        ConnectionMeetingQuery(
+          ConnectionQuery(from: ref('a.jar', 'com/a/A.class'), to: ref('d.jar', 'com/d/Nope.class')),
+        ),
+      );
+      expect(missingTo.problem, ConnectionProblem.toNotIndexed);
+      final same = await repo.findMeetings(
+        ConnectionMeetingQuery(
+          ConnectionQuery(from: ref('a.jar', r'com/a/A$Inner.class'), to: ref('a.jar', 'com/a/A.class')),
+        ),
+      );
+      expect(same.problem, ConnectionProblem.sameClass);
+      final cancelled = await repo.findMeetings(
+        ConnectionMeetingQuery(ConnectionQuery(from: ref('b.jar', 'com/b/B.class'), to: ref('x.jar', 'com/x/X.class'))),
+        cancel: Future<void>.value(),
+      );
+      expect(cancelled.truncated, isTrue);
+    });
+  });
+
   test('service: collect returns null for unknown classes, nodes leaves unknown ids out', () async {
     expect(
       await connections.collect(

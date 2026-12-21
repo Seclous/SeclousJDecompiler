@@ -57,14 +57,97 @@ List<List<int>> connectionLayers(ConnectionResultEntity result) {
   ];
 }
 
+/// Columns of the meeting-point graph (F12.9): class A above class B in the middle; common users and the classes on
+/// their chains to the left, common dependencies and the classes on their chains to the right. A class's distance from
+/// the middle is its longest run of links to (users) or from (dependencies) A or B over the shown chains, so every
+/// link points from a column to one further right. A class on both kinds of chain stays on the users' side. Classes
+/// of a column keep the order of the meeting points.
+List<List<int>> meetingLayers(ConnectionMeetingsEntity meetings) {
+  if (meetings.isEmpty) return const [];
+  const roots = {0, 1};
+  final order = <int>[];
+  final seen = <int>{...roots};
+  Map<int, Set<int>> linksOf(List<ConnectionMeeting> list, {required bool forward}) {
+    final links = <int, Set<int>>{};
+    for (final m in list) {
+      for (final chain in [m.first, m.second]) {
+        for (var i = 0; i < chain.length; i++) {
+          if (seen.add(chain[i])) order.add(chain[i]);
+          if (i + 1 < chain.length) {
+            final (from, to) = forward ? (chain[i], chain[i + 1]) : (chain[i + 1], chain[i]);
+            links.putIfAbsent(from, () => {}).add(to);
+          }
+        }
+      }
+    }
+    return links;
+  }
+
+  // Longest run of links to a root (users: over the links, dependencies: against them); a cycle counts once.
+  Map<int, int> runs(Map<int, Set<int>> next) {
+    final run = <int, int>{for (final r in roots) r: 0};
+    final active = <int>{};
+    int of(int n) {
+      if (run[n] case final r?) return r;
+      if (!active.add(n)) return 0;
+      var best = 0;
+      for (final m in next[n] ?? const <int>{}) {
+        best = math.max(best, of(m) + 1);
+      }
+      active.remove(n);
+      return run[n] = best;
+    }
+
+    next.keys.forEach(of);
+    return run;
+  }
+
+  final toRoot = runs(linksOf(meetings.users, forward: true));
+  final fromRoot = runs(linksOf(meetings.dependencies, forward: false));
+  final users = {
+    for (final m in meetings.users) ...[...m.first, ...m.second],
+  };
+  int? left(int n) => users.contains(n) && !roots.contains(n) ? toRoot[n] : null;
+  final leftWidth = order.map((n) => left(n) ?? 0).fold(0, math.max);
+  final rightWidth = order.map((n) => left(n) == null ? fromRoot[n] ?? 0 : 0).fold(0, math.max);
+  final columns = List.generate(leftWidth + 1 + rightWidth, (_) => <int>[]);
+  columns[leftWidth].addAll([0, 1]);
+  for (final n in order) {
+    final l = left(n);
+    columns[l != null ? leftWidth - l : leftWidth + fromRoot[n]!].add(n);
+  }
+  return [
+    for (final c in columns)
+      if (c.isNotEmpty) c,
+  ];
+}
+
+/// The meeting points as one result for [ConnectionGraphView]: every meeting point's two chains, in the order of
+/// [ConnectionMeetingsEntity.all] (meeting point `i` = chains `2i` and `2i + 1`).
+ConnectionResultEntity meetingChains(ConnectionMeetingsEntity meetings) => ConnectionResultEntity(
+  classes: meetings.classes,
+  paths: [
+    for (final m in meetings.all) ...[m.first, m.second],
+  ],
+  links: meetings.links,
+);
+
 /// The chains of a connection search as a layered graph (F12): start on the left, target on the right, classes
 /// shared by several chains drawn once. Hovering a class highlights its edges; hovering an edge highlights it and lists
-/// its connection types; edges made only of implicit types are dashed. The [selectedPath] is highlighted; a click
+/// its connection types; edges made only of implicit types are dashed. The [selectedPaths] are highlighted; a click
 /// opens the class. Each node has a flag button when [onFlag] is set (F12.8). Scrolls both ways when it doesn't fit.
 final class ConnectionGraphView extends StatefulWidget {
   final ConnectionResultEntity result;
-  final int? selectedPath;
+
+  /// Chains (indexes into the result's paths) that are highlighted.
+  final Set<int> selectedPaths;
   final OpenConnectionClass onOpenClass;
+
+  /// Columns of the classes; `null` = [connectionLayers] of the result (start left, target right).
+  final List<List<int>>? layers;
+
+  /// Classes drawn as focus nodes (their package is shown, the others' archive); `null` = start and target.
+  final Set<int>? focus;
 
   /// Prefix of the widget keys (`<keyPrefix>.graph`, `.graph.node.<i>[.flag]`, `.graph.edge`).
   final String keyPrefix;
@@ -75,7 +158,9 @@ final class ConnectionGraphView extends StatefulWidget {
   const ConnectionGraphView({
     required this.result,
     required this.onOpenClass,
-    this.selectedPath,
+    this.selectedPaths = const {},
+    this.layers,
+    this.focus,
     this.onFlag,
     this.keyPrefix = 'connections',
     super.key,
@@ -109,7 +194,7 @@ final class _ConnectionGraphViewState extends State<ConnectionGraphView> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final result = widget.result;
-    final layers = connectionLayers(result);
+    final layers = widget.layers ?? connectionLayers(result);
     const pad = Spacing.l;
     const nodeHeight = StarGraphView.nodeHeight;
     const width = ConnectionGraphView.nodeWidth;
@@ -117,11 +202,13 @@ final class _ConnectionGraphViewState extends State<ConnectionGraphView> {
     final tallest = layers.fold(0, (m, l) => math.max(m, l.length));
     final contentHeight = tallest * nodeHeight + (tallest - 1) * ConnectionGraphView.rowGap;
 
-    final selected = widget.selectedPath;
-    final selectedPath = selected != null && selected < result.paths.length ? result.paths[selected] : null;
+    final selectedChains = [
+      for (final i in widget.selectedPaths)
+        if (i >= 0 && i < result.paths.length) result.paths[i],
+    ];
     final selectedEdges = <(int, int)>{
-      if (selectedPath != null)
-        for (var i = 0; i + 1 < selectedPath.length; i++) (selectedPath[i], selectedPath[i + 1]),
+      for (final path in selectedChains)
+        for (var i = 0; i + 1 < path.length; i++) (path[i], path[i + 1]),
     };
     final edges = <(int, int)>{
       for (final path in result.paths)
@@ -177,9 +264,8 @@ final class _ConnectionGraphViewState extends State<ConnectionGraphView> {
 
         final hoveredEdge = _hoveredEdge;
         final pointer = _pointer;
-        final start = layers.first.first;
-        final target = layers.last.first;
-        final onPath = {...?selectedPath};
+        final focus = widget.focus ?? {layers.first.first, layers.last.first};
+        final onPath = {for (final path in selectedChains) ...path};
 
         return Scrollbar(
           controller: _vertical,
@@ -215,8 +301,8 @@ final class _ConnectionGraphViewState extends State<ConnectionGraphView> {
                               onEnter: (_) => setState(() => _hovered = n),
                               onExit: (_) => setState(() => _hovered = _hovered == n ? null : _hovered),
                               child: GraphNodeBox(
-                                node: _node(result.classes[n], n, start: start),
-                                focus: n == start || n == target,
+                                node: _node(result.classes[n], n, start: focus.first),
+                                focus: focus.contains(n),
                                 highlighted: _hovered == n || onPath.contains(n),
                               ),
                             ),

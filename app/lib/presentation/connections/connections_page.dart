@@ -20,8 +20,12 @@ import 'package:seclous_jdecompiler/presentation/connections/connection_graph_vi
 import 'package:seclous_jdecompiler/presentation/connections/connection_list_view.dart';
 import 'package:seclous_jdecompiler/presentation/connections/connection_type_label.dart';
 
+/// What the Connections tab shows of a search: the chains A → B, or the meeting points of A and B (F12.9).
+enum ConnectionsView { chains, meetings }
+
 /// State of the Connections tab that the navigation history restores: the inputs, whether their search is shown,
-/// and the selected chain (an index into the shown chains of A → B).
+/// the [view] and the selected chain or meeting point (an index into the shown chains of A → B, resp. into
+/// [ConnectionMeetingsEntity.all]).
 final class ConnectionsLocation {
   final ConnectionClassRef? from;
   final ConnectionClassRef? to;
@@ -33,6 +37,7 @@ final class ConnectionsLocation {
   /// The search for the inputs is shown (*Find* was pressed and not cancelled, the inputs didn't change since).
   final bool searched;
   final int? selectedPath;
+  final ConnectionsView view;
 
   const ConnectionsLocation({
     this.from,
@@ -41,19 +46,21 @@ final class ConnectionsLocation {
     this.types = ConnectionType.defaults,
     this.searched = false,
     this.selectedPath,
+    this.view = ConnectionsView.chains,
   });
 
   ConnectionQuery? get query =>
       from != null && to != null ? ConnectionQuery(from: from!, to: to!, maxHops: maxHops, types: types) : null;
 
-  /// The same inputs; [searched] and [selectedPath] as given.
-  ConnectionsLocation _with({bool searched = false, int? selectedPath}) => ConnectionsLocation(
+  /// The same inputs and view; [searched] and [selectedPath] as given.
+  ConnectionsLocation _with({bool searched = false, int? selectedPath, ConnectionsView? view}) => ConnectionsLocation(
     from: from,
     to: to,
     maxHops: maxHops,
     types: types,
     searched: searched,
     selectedPath: selectedPath,
+    view: view ?? this.view,
   );
 }
 
@@ -124,6 +131,7 @@ final class _ConnectionsPageState extends ConsumerState<ConnectionsPage> {
           to: to ?? _location.to,
           maxHops: maxHops ?? _location.maxHops,
           types: types ?? _location.types,
+          view: _location.view,
         ),
       );
 
@@ -135,6 +143,7 @@ final class _ConnectionsPageState extends ConsumerState<ConnectionsPage> {
       maxHops: _location.maxHops,
       types: _location.types,
       searched: _location.searched,
+      view: _location.view,
     ),
   );
 
@@ -154,6 +163,9 @@ final class _ConnectionsPageState extends ConsumerState<ConnectionsPage> {
   void _cancel() => _report(_location._with(), navigation: false);
 
   void _select(int? path) => _report(_location._with(searched: true, selectedPath: path));
+
+  /// Shows the chains or the meeting points of the shown search.
+  void _setView(ConnectionsView view) => _report(_location._with(searched: _location.searched, view: view));
 
   /// Flags or unflags classes (F12.8): the shown chains change, so the selection is dropped (not a navigation).
   void _changeFlags(Future<void> Function(FlaggedClassesNotifier flags) change) {
@@ -182,8 +194,13 @@ final class _ConnectionsPageState extends ConsumerState<ConnectionsPage> {
     final flags = ref.watch(flaggedClassesProvider).value ?? const <ConnectionClassRef>[];
     final query = _location.query;
     final indexed = (summary?.indexedArchiveCount ?? 0) > 0;
-    final search = _location.searched && query != null && indexed ? ref.watch(connectionsProvider(query)) : null;
-    final result = search?.value;
+    final meetingQuery = query == null ? null : ConnectionMeetingQuery(query, flags: flags.toSet());
+    final meetings = _location.view == ConnectionsView.meetings;
+    final AsyncValue<Object>? search = !_location.searched || query == null || !indexed
+        ? null
+        : meetings
+        ? ref.watch(connectionMeetingsProvider(meetingQuery!))
+        : ref.watch(connectionsProvider(query));
     final mode = ref.watch(dependencyViewModeProvider);
 
     return Column(
@@ -262,6 +279,32 @@ final class _ConnectionsPageState extends ConsumerState<ConnectionsPage> {
           ],
         ),
         const SizedBox(height: Spacing.m),
+        if (search != null) ...[
+          Align(
+            alignment: Alignment.centerLeft,
+            child: SegmentedButton<ConnectionsView>(
+              key: const Key('connections.view'),
+              showSelectedIcon: false,
+              segments: [
+                ButtonSegment(
+                  value: ConnectionsView.chains,
+                  icon: const Icon(Icons.route_outlined, size: 16),
+                  label: Text(l10n.connectionsViewChains, key: const Key('connections.view.chains')),
+                ),
+                ButtonSegment(
+                  value: ConnectionsView.meetings,
+                  icon: const Icon(Icons.call_merge, size: 16),
+                  label: Text(l10n.connectionsViewMeetings, key: const Key('connections.view.meetings')),
+                ),
+              ],
+              selected: {_location.view},
+              onSelectionChanged: (s) {
+                if (s.single != _location.view) _setView(s.single);
+              },
+            ),
+          ),
+          const SizedBox(height: Spacing.s),
+        ],
         Expanded(
           child: switch (search) {
             _ when summary != null && !indexed => EmptyStateView(
@@ -278,10 +321,23 @@ final class _ConnectionsPageState extends ConsumerState<ConnectionsPage> {
             AsyncValue(isLoading: true) => _Searching(onCancel: _cancel),
             AsyncValue(hasError: true, :final error?) => AppErrorView(
               error: error,
-              onRetry: () => ref.invalidate(connectionsProvider(query!)),
+              onRetry: () => meetings
+                  ? ref.invalidate(connectionMeetingsProvider(meetingQuery!))
+                  : ref.invalidate(connectionsProvider(query!)),
             ),
-            _ => _Result(
-              result: result!,
+            AsyncValue(value: final ConnectionMeetingsEntity result) => _Meetings(
+              meetings: result,
+              query: query!,
+              mode: mode,
+              selected: _location.selectedPath,
+              onSelect: _select,
+              onFlag: _flagClass,
+              onOpenClass: widget.onOpenClass,
+              onOpenUse: widget.onOpenUse,
+              onOpenConfigSite: widget.onOpenConfigSite,
+            ),
+            AsyncValue(value: final ConnectionSearchEntity result) => _Result(
+              result: result,
               query: query!,
               mode: mode,
               selectedPath: _location.selectedPath,
@@ -293,6 +349,7 @@ final class _ConnectionsPageState extends ConsumerState<ConnectionsPage> {
               onOpenUse: widget.onOpenUse,
               onOpenConfigSite: widget.onOpenConfigSite,
             ),
+            _ => const SizedBox.shrink(),
           },
         ),
       ],
@@ -552,18 +609,7 @@ final class _Result extends StatelessWidget {
     final theme = Theme.of(context);
     final status = theme.extension<StatusTheme>()!;
     final muted = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
-    if (result.problem case final problem?) {
-      return EmptyStateView(
-        key: const Key('connections.problem'),
-        icon: Icons.info_outline,
-        title: l10n.connectionsNoneTitle,
-        message: switch (problem) {
-          ConnectionProblem.fromNotIndexed => l10n.connectionsFromNotIndexed,
-          ConnectionProblem.toNotIndexed => l10n.connectionsToNotIndexed,
-          ConnectionProblem.sameClass => l10n.connectionsSameClass,
-        },
-      );
-    }
+    if (result.problem case final problem?) return _ProblemView(problem: problem);
     final (a, b) = (query.from.simpleName, query.to.simpleName);
     final shown = _valid(result.forward);
     final hidden = result.forward.paths.length - shown.paths.length;
@@ -618,15 +664,7 @@ final class _Result extends StatelessWidget {
             ),
           ],
         ),
-        if (skippedTypes.isNotEmpty)
-          _Notice(
-            key: const Key('connections.dispatchSkipped'),
-            text: l10n.connectionsDispatchSkipped(
-              skippedTypes.map((c) => c.simpleName).join(', '),
-              ConnectionQuery.dispatchLimit,
-            ),
-            color: status.warning,
-          ),
+        if (skippedTypes.isNotEmpty) _DispatchNotice(skipped: skippedTypes),
         if (shown.truncated)
           _Notice(
             key: const Key('connections.truncated'),
@@ -653,7 +691,7 @@ final class _Result extends StatelessWidget {
                       child: switch (mode) {
                         DependencyViewMode.graph => ConnectionGraphView(
                           result: shown,
-                          selectedPath: selectedPath,
+                          selectedPaths: {?selectedPath},
                           onFlag: onFlag,
                           onOpenClass: onOpenClass,
                         ),
@@ -662,6 +700,146 @@ final class _Result extends StatelessWidget {
                           selectedPath: selectedPath,
                           onFlag: onFlag,
                           onSelectPath: onSelectPath,
+                          onOpenClass: onOpenClass,
+                          onOpenUse: onOpenUse,
+                          onOpenConfigSite: onOpenConfigSite,
+                        ),
+                      },
+                    ),
+                  ],
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Why a search has no result although it ran.
+final class _ProblemView extends StatelessWidget {
+  final ConnectionProblem problem;
+
+  const _ProblemView({required this.problem});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return EmptyStateView(
+      key: const Key('connections.problem'),
+      icon: Icons.info_outline,
+      title: l10n.connectionsNoneTitle,
+      message: switch (problem) {
+        ConnectionProblem.fromNotIndexed => l10n.connectionsFromNotIndexed,
+        ConnectionProblem.toNotIndexed => l10n.connectionsToNotIndexed,
+        ConnectionProblem.sameClass => l10n.connectionsSameClass,
+      },
+    );
+  }
+}
+
+/// Names the supertypes that got no dispatch hops (F12.5).
+final class _DispatchNotice extends StatelessWidget {
+  final List<ConnectionClassEntity> skipped;
+
+  const _DispatchNotice({required this.skipped});
+
+  @override
+  Widget build(BuildContext context) => _Notice(
+    key: const Key('connections.dispatchSkipped'),
+    text: context.l10n.connectionsDispatchSkipped(
+      skipped.map((c) => c.simpleName).join(', '),
+      ConnectionQuery.dispatchLimit,
+    ),
+    color: Theme.of(context).extension<StatusTheme>()!.warning,
+  );
+}
+
+/// The meeting points of A and B (F12.9): a heading (counts) and a graph with A and B in the middle, common users to
+/// their left and common dependencies to their right (every link points to the right), or a list of both kinds.
+final class _Meetings extends StatelessWidget {
+  final ConnectionMeetingsEntity meetings;
+  final ConnectionQuery query;
+  final DependencyViewMode mode;
+  final int? selected;
+  final ValueChanged<int?> onSelect;
+  final OpenConnectionClass onFlag;
+  final OpenConnectionClass onOpenClass;
+  final OpenConnectionUse onOpenUse;
+  final OpenConfigLinkSite onOpenConfigSite;
+
+  const _Meetings({
+    required this.meetings,
+    required this.query,
+    required this.mode,
+    required this.selected,
+    required this.onSelect,
+    required this.onFlag,
+    required this.onOpenClass,
+    required this.onOpenUse,
+    required this.onOpenConfigSite,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final status = theme.extension<StatusTheme>()!;
+    if (meetings.problem case final problem?) return _ProblemView(problem: problem);
+    final (a, b) = (query.from.simpleName, query.to.simpleName);
+    final selected = this.selected;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          spacing: Spacing.m,
+          runSpacing: Spacing.xs,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(l10n.connectionsMeetingsTitle(a, b), style: theme.textTheme.titleSmall),
+            if (!meetings.isEmpty)
+              Text(
+                l10n.connectionsMeetingsSummary(meetings.users.length, meetings.dependencies.length),
+                key: const Key('connections.meetings.summary'),
+                style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              ),
+          ],
+        ),
+        if (meetings.skippedDispatch.isNotEmpty) _DispatchNotice(skipped: meetings.skippedDispatch),
+        if (meetings.truncated)
+          _Notice(
+            key: const Key('connections.meetings.truncated'),
+            text: l10n.connectionsMeetingsTruncated(ConnectionQuery.pathLimit),
+            color: status.warning,
+          ),
+        const SizedBox(height: Spacing.s),
+        Expanded(
+          child: meetings.isEmpty
+              ? EmptyStateView(
+                  key: const Key('connections.meetings.none'),
+                  icon: Icons.call_merge,
+                  title: l10n.connectionsMeetingsNoneTitle,
+                  message: l10n.connectionsMeetingsNoneMessage(a, b, query.maxHops),
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Align(alignment: Alignment.centerRight, child: DependencyViewSwitch()),
+                    const SizedBox(height: Spacing.s),
+                    Expanded(
+                      child: switch (mode) {
+                        DependencyViewMode.graph => ConnectionGraphView(
+                          keyPrefix: 'connections.meetings',
+                          result: meetingChains(meetings),
+                          layers: meetingLayers(meetings),
+                          focus: const {0, 1},
+                          selectedPaths: selected == null ? const {} : {2 * selected, 2 * selected + 1},
+                          onFlag: onFlag,
+                          onOpenClass: onOpenClass,
+                        ),
+                        DependencyViewMode.list => ConnectionMeetingListView(
+                          meetings: meetings,
+                          selected: selected,
+                          onSelect: onSelect,
+                          onFlag: onFlag,
                           onOpenClass: onOpenClass,
                           onOpenUse: onOpenUse,
                           onOpenConfigSite: onOpenConfigSite,

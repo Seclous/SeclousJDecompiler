@@ -2829,6 +2829,66 @@ abstract class AppLocalizations {
   /// **'Show'**
   String get connectionsShowOther;
 
+  /// Connections tab: view switch, the chains from class A to class B.
+  ///
+  /// In en, this message translates to:
+  /// **'Chains'**
+  String get connectionsViewChains;
+
+  /// Connections tab: view switch, classes using both or used by both.
+  ///
+  /// In en, this message translates to:
+  /// **'Meeting points'**
+  String get connectionsViewMeetings;
+
+  /// Connections tab: heading of the meeting points.
+  ///
+  /// In en, this message translates to:
+  /// **'Meeting points of {a} and {b}'**
+  String connectionsMeetingsTitle(String a, String b);
+
+  /// Connections tab: number of meeting points of each kind.
+  ///
+  /// In en, this message translates to:
+  /// **'{users, plural, =1{1 common user} other{{users} common users}} · {dependencies, plural, =1{1 common dependency} other{{dependencies} common dependencies}}'**
+  String connectionsMeetingsSummary(int users, int dependencies);
+
+  /// Connections tab: the meeting-point search found nothing.
+  ///
+  /// In en, this message translates to:
+  /// **'No meeting point found'**
+  String get connectionsMeetingsNoneTitle;
+
+  /// Connections tab: the meeting-point search found nothing.
+  ///
+  /// In en, this message translates to:
+  /// **'No class links to both {a} and {b}, and they link to no class in common, within {hops} hops on each side. Chains through flagged classes are left out.'**
+  String connectionsMeetingsNoneMessage(String a, String b, int hops);
+
+  /// Connections tab: the meeting points were cut off.
+  ///
+  /// In en, this message translates to:
+  /// **'There are more meeting points; only the first {count} of each kind are shown. Lower Max hops to narrow the result.'**
+  String connectionsMeetingsTruncated(int count);
+
+  /// Connections tab: heading of the classes that link to both classes.
+  ///
+  /// In en, this message translates to:
+  /// **'Common users ({count}): link to both'**
+  String connectionsCommonUsers(int count);
+
+  /// Connections tab: heading of the classes both classes link to.
+  ///
+  /// In en, this message translates to:
+  /// **'Common dependencies ({count}): both link to them'**
+  String connectionsCommonDependencies(int count);
+
+  /// Connections tab: hops of a meeting point's two chains.
+  ///
+  /// In en, this message translates to:
+  /// **'{first} + {second} hops'**
+  String connectionsMeetingHops(int first, int second);
+
   /// Connections tab: the start class's archive is not indexed.
   ///
   /// In en, this message translates to:

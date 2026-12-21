@@ -32,6 +32,7 @@
 - F12 connection types + filter (2026-12-21): explicit (inheritance, annotation, type use, field, method) and implicit (generic type arguments, reflection strings, configuration files `META-INF/services` / `ejb-jar.xml` / Spring XML, possible dispatch with a 200-subtype cap) connection types, *Connection types* filter menu (defaults: all but dispatch), type labels per hop, dashed implicit edges + edge hover in the graph, implicit hops expand into their source / config-file lines; DB schema v10 (re-index)
 - F12 both directions + dispatch on by default (2026-12-21): A → B and B → A sections, swap button and *Defaults* removed, pickers *Class A* / *Class B*. Then swap button back; the *Direction* menu was added and removed again.
 - F12 red flags (2026-12-21): flagged classes invalidate the chains through them (red, optional hide), stored per workspace. Then: only A → B shown (B → A counted, *Show* swaps), flagged chains never shown (no red marking / hide toggle). Docs (F12.1 / F12.4 / F12.8, UI §9) approved and applied.
+- F12 meeting points (F12.9, 2026-12-21): common users / common dependencies within N hops per side, graph (users left, A / B middle, dependencies right) + list; hover flag button in the chain lists. **Docs proposal pending approval.** Not measured on SWHQ yet (needs the v10 re-index).
 
 ## Open — MVP
 

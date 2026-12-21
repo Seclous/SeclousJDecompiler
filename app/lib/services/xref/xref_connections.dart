@@ -47,6 +47,38 @@ final class ConnectionEdgesIn {
   });
 }
 
+/// The shortest-chain trees around two classes that their meeting points (F12.9) are read from.
+///
+/// Each tree maps a class to its neighbour one hop closer to the tree's root and the [ConnectionLinkIn] bits of that
+/// hop. Users trees hold the classes that reach the root within `maxHops` (the neighbour is the class they link to);
+/// dependency trees the classes the root reaches (the neighbour is the class linking to them). A tree never contains
+/// the other class or a blocked one, so no chain runs through them.
+final class MeetingTreesIn {
+  final int fromId;
+  final int toId;
+  final Map<int, (int, int)> usersOfFrom;
+  final Map<int, (int, int)> usersOfTo;
+  final Map<int, (int, int)> dependenciesOfFrom;
+  final Map<int, (int, int)> dependenciesOfTo;
+
+  /// Supertypes met by the search that got no dispatch hops.
+  final Set<int> skippedDispatch;
+
+  /// The search stopped early (cancelled).
+  final bool cancelled;
+
+  const MeetingTreesIn({
+    required this.fromId,
+    required this.toId,
+    this.usersOfFrom = const {},
+    this.usersOfTo = const {},
+    this.dependenciesOfFrom = const {},
+    this.dependenciesOfTo = const {},
+    this.skippedDispatch = const {},
+    this.cancelled = false,
+  });
+}
+
 /// Where a configuration file makes a hop (F12.6).
 final class ConfigLinkSiteIn {
   final String archiveSha256;
@@ -159,6 +191,71 @@ final class XrefConnections {
       }
     }
     return ConnectionEdgesIn(fromId: from, toId: to, edges: edges, skippedDispatch: search.skippedDispatch);
+  }
+
+  /// The trees of the meeting points (F12.9) of the classes [fromEntry] of archive [fromSha256] and [toEntry] of
+  /// [toSha256] (each mapped to its outer class): breadth-first `maxHops` levels backward (users) and forward
+  /// (dependencies) from each, over the connection types [types]. The classes [blocked] (archive SHA-256, entry; red
+  /// flags, mapped to their outer classes) are never part of a tree; when one of the two classes is blocked, the
+  /// trees are empty. `null` when one of them isn't indexed. Stops early when [isCancelled] says so.
+  Future<MeetingTreesIn?> collectMeetings({
+    required String fromSha256,
+    required String fromEntry,
+    required String toSha256,
+    required String toEntry,
+    required int maxHops,
+    int types = ConnectionLinkIn.all,
+    List<(String, String)> blocked = const [],
+    bool Function()? isCancelled,
+  }) async {
+    final search = _Search(_open(), types);
+    final fromClass = await search.classId(fromSha256, fromEntry);
+    final toClass = await search.classId(toSha256, toEntry);
+    if (fromClass == null || toClass == null) return null;
+    final blockedClasses = {for (final (sha256, entry) in blocked) ?await search.classId(sha256, entry)};
+    final reps = await search.outerOf({fromClass, toClass, ...blockedClasses});
+    final from = reps[fromClass]!;
+    final to = reps[toClass]!;
+    final stop = {for (final c in blockedClasses) reps[c]!};
+    if (from == to || stop.contains(from) || stop.contains(to)) return MeetingTreesIn(fromId: from, toId: to);
+
+    var cancelled = false;
+    Future<Map<int, (int, int)>> tree(int root, int other, {required bool forward}) async {
+      final tree = <int, (int, int)>{};
+      final seen = {root, other, ...stop};
+      var frontier = {root};
+      for (var level = 0; level < maxHops && frontier.isNotEmpty; level++) {
+        if (isCancelled?.call() ?? false) {
+          cancelled = true;
+          break;
+        }
+        final edges = forward ? await search.referenced(frontier) : await search.referencing(frontier);
+        // (new class, neighbour closer to the root, bits); the smallest neighbour wins, so the trees are stable.
+        final found = [
+          for (final (source, target, bits) in edges) forward ? (target, source, bits) : (source, target, bits),
+        ]..sort((a, b) => a.$2 - b.$2);
+        final next = <int>{};
+        for (final (node, toward, bits) in found) {
+          if (seen.add(node)) {
+            tree[node] = (toward, bits);
+            next.add(node);
+          }
+        }
+        frontier = next;
+      }
+      return tree;
+    }
+
+    return MeetingTreesIn(
+      fromId: from,
+      toId: to,
+      usersOfFrom: await tree(from, to, forward: false),
+      usersOfTo: await tree(to, from, forward: false),
+      dependenciesOfFrom: await tree(from, to, forward: true),
+      dependenciesOfTo: await tree(to, from, forward: true),
+      skippedDispatch: search.skippedDispatch,
+      cancelled: cancelled,
+    );
   }
 
   /// Configuration-file lines that link the class [fromEntry] of archive [fromSha256] (or one of its nested classes)
