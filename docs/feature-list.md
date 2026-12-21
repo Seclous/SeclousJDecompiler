@@ -93,10 +93,16 @@
 - F12.7 Filter: a check list of the connection types chooses which ones a search may use; by default every type
   is on. *Possible dispatch* can multiply the chains through common interfaces; turning it off narrows the result. The class view
   *Usages*, archive dependencies and unresolved references keep using only the explicit types.
-- F12.8 Red flags: any number of classes can be flagged (from a graph node, by right-clicking a class in the list,
-  or from a *Flagged classes* menu with a class picker). Chains through a flagged class (or one of its nested
-  classes) are not shown; the result says how many were left out. Flags are stored in the workspace and removed
-  in the menu.
+- F12.8 Red flags: any number of classes can be flagged (from a graph node, by right-clicking a class in the list
+  or with the flag button shown next to it while hovered, or from a *Flagged classes* menu with a class picker).
+  Chains through a flagged class (or one of its nested classes) are not shown; the result says how many were left
+  out. Flags are stored in the workspace and removed in the menu.
+- F12.9 Meeting points: a switch shows, instead of the chains, the classes that link to both A and B (*common
+  users*) or that both link to (*common dependencies*), each within *Max hops* on each side. A meeting point is
+  where the two chains part (their chains share no other class); chains never run through the other class or a
+  flagged class. Shown as a graph with A and B in the middle, common users to the left and common dependencies to
+  the right, so every link points right, or as a list grouped by kind; each meeting point expands into the hops of
+  its two chains. At most 1,000 per kind.
 
 ### F8 Inventory export · planned · no Java
 - F8.1 Export all archives (archive path, file path, SHA-256, size, class-version range, manifest attributes, GAV, findings) as JSON and CSV.
