@@ -125,6 +125,8 @@
     edges are dashed and hovering an edge lists its types. Expanding an implicit hop shows where it comes from: the
     string or the `extends` / signature use in the source, or the configuration file line (opens the entry's text
     view at that line). Without an index there's an empty state with *Build index*.
+    A *Chains / Meeting points* switch above the result chooses the view; meeting points as described in F12.9
+    (heading with counts, Graph / List). In the chain lists a class shows a flag button while hovered.
     A *Flagged classes* menu button next to *Connection types* lists the flagged classes (a row unflags its class),
     *Flag a class…* and *Unflag all*. Flagging is not a step in back / forward.
     Every change to the inputs (incl. the type filter) or the selection is a step in back / forward.
