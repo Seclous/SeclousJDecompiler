@@ -16,10 +16,11 @@ import 'package:seclous_jdecompiler/presentation/search/search_target.dart';
 /// Pinned Search Everywhere results (F7.1), docked below the dashboard's pages: one tab per pinned search (label =
 /// its query, × closes it), the [active] one's hits below. They stay while the user browses; every hit opens like
 /// in the popup (the opened one stays highlighted, per tab, like the scroll position). The hits follow the index (an
-/// *Index* run or a rescan reloads them). ↑↓ select, Enter opens while the list has the focus.
+/// *Index* run or a rescan reloads them). ↑↓ select, Enter opens while the list has the focus. A pinned *Text*
+/// search shows its matching lines (opening one shows its file at that line) and its status line.
 final class SearchResultsPanel extends ConsumerStatefulWidget {
   /// The pinned searches, in tab order; never empty.
-  final List<NameSearchRequest> pinned;
+  final List<PinnedSearch> pinned;
   final int active;
   final ValueChanged<int> onSelect;
   final ValueChanged<int> onClose;
@@ -49,10 +50,19 @@ final class _SearchResultsPanelState extends ConsumerState<SearchResultsPanel> {
   final _tabsScroll = ScrollController();
 
   /// Per pinned search: its list's scroll controller and highlighted hit (the last one opened or moved to).
-  final _scrolls = <NameSearchRequest, ScrollController>{};
-  final _selected = <NameSearchRequest, int>{};
+  final _scrolls = <PinnedSearch, ScrollController>{};
+  final _selected = <PinnedSearch, int>{};
 
-  NameSearchRequest get _request => widget.pinned[widget.active];
+  PinnedSearch get _request => widget.pinned[widget.active];
+
+  /// Rows of the shown tab, set by [build]: name hits, or the matching lines of a *Text* search.
+  List<NameHitEntity> _hits = const [];
+  List<TextHitLine> _lines = const [];
+
+  /// The *Text* result [_lines] were made from.
+  TextSearchResultEntity? _linesOf;
+
+  int get _rowCount => _request.isText ? _lines.length : _hits.length;
 
   ScrollController get _scroll => _scrolls.putIfAbsent(_request, ScrollController.new);
 
@@ -85,13 +95,21 @@ final class _SearchResultsPanelState extends ConsumerState<SearchResultsPanel> {
     }
   }
 
-  /// Rows of [hits] with a match of [matcher] in a shown text.
-  static List<int> _matchingRows(List<NameHitEntity> hits, TextMatcher? matcher) => matcher == null
-      ? const []
-      : [
-          for (final (i, hit) in hits.indexed)
-            if (SearchHitRow.textsOf(hit).any((t) => SearchHitRow.findRanges(matcher, t).isNotEmpty)) i,
-        ];
+  /// Rows of the shown tab with a match of [matcher] in a shown text.
+  List<int> _matchingRows(TextMatcher? matcher) {
+    if (matcher == null) return const [];
+    final l10n = context.l10n;
+    bool matches(List<String> texts) => texts.any((t) => SearchHitRow.findRanges(matcher, t).isNotEmpty);
+    return _request.isText
+        ? [
+            for (final (i, line) in _lines.indexed)
+              if (matches(TextHitRow.textsOf(line, l10n))) i,
+          ]
+        : [
+            for (final (i, hit) in _hits.indexed)
+              if (matches(SearchHitRow.textsOf(hit))) i,
+          ];
+  }
 
   void _openFind() {
     setState(() => _findOpen = true);
@@ -109,12 +127,12 @@ final class _SearchResultsPanelState extends ConsumerState<SearchResultsPanel> {
   }
 
   /// A changed query jumps to the first match at or after the selected row (like the code viewer).
-  void _onFindChanged(List<NameHitEntity> hits, TextQuery query) {
+  void _onFindChanged(TextQuery query) {
     setState(() {
       _findQuery = query;
       _findCurrent = -1;
     });
-    final rows = _matchingRows(hits, _matcher);
+    final rows = _matchingRows(_matcher);
     if (rows.isEmpty) return;
     final from = _selected[_request] ?? 0;
     final at = rows.indexWhere((r) => r >= from);
@@ -123,8 +141,8 @@ final class _SearchResultsPanelState extends ConsumerState<SearchResultsPanel> {
   }
 
   /// Selects the next / previous matching row (from the selected row on) and scrolls to it.
-  void _findStep(List<NameHitEntity> hits, int delta) {
-    final rows = _matchingRows(hits, _matcher);
+  void _findStep(int delta) {
+    final rows = _matchingRows(_matcher);
     if (rows.isEmpty) return;
     if (!_findOpen) setState(() => _findOpen = true);
     final int next;
@@ -162,14 +180,20 @@ final class _SearchResultsPanelState extends ConsumerState<SearchResultsPanel> {
     super.dispose();
   }
 
-  void _open(List<NameHitEntity> hits, int index) {
-    setState(() => _selected[_request] = index);
-    widget.onOpen(searchTargetOf(hits[index], line: NameQuery.parse(_request.query).line));
+  void _open(int index) {
+    final request = _request;
+    if (index < 0 || index >= _rowCount) return;
+    setState(() => _selected[request] = index);
+    widget.onOpen(
+      request.isText
+          ? textSearchTargetOf(_lines[index], request.textRequest.query)
+          : searchTargetOf(_hits[index], line: NameQuery.parse(request.query).line),
+    );
   }
 
-  void _move(List<NameHitEntity> hits, int delta) {
-    if (hits.isEmpty) return;
-    _select(((_selected[_request] ?? -1) + delta).clamp(0, hits.length - 1));
+  void _move(int delta) {
+    if (_rowCount == 0) return;
+    _select(((_selected[_request] ?? -1) + delta).clamp(0, _rowCount - 1));
   }
 
   /// Highlights row [index] of the shown tab and scrolls it into view.
@@ -193,14 +217,34 @@ final class _SearchResultsPanelState extends ConsumerState<SearchResultsPanel> {
     final theme = Theme.of(context);
     final muted = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     final request = _request;
-    final state = ref.watch(nameSearchProvider(request));
-    final hits = state.value ?? const <NameHitEntity>[];
+    final AsyncValue<Object> state;
+    TextSearchResultEntity? textResult;
+    if (request.isText) {
+      final textState = ref.watch(textSearchProvider(request.textRequest));
+      state = textState;
+      textResult = textState.value;
+      if (textResult == null) {
+        _lines = const [];
+      } else if (!identical(textResult, _linesOf)) {
+        _lines = TextHitLine.flatten(textResult);
+      }
+      _linesOf = textResult;
+      _hits = const [];
+    } else {
+      final nameState = ref.watch(nameSearchProvider(request.nameRequest));
+      state = nameState;
+      _hits = nameState.value ?? const <NameHitEntity>[];
+      _lines = const [];
+      _linesOf = null;
+    }
+    final count = _rowCount;
+    final loading = state.isLoading || (textResult != null && !textResult.done);
     final picked = _selected[request];
-    final selected = picked != null && picked < hits.length ? picked : null;
+    final selected = picked != null && picked < count ? picked : null;
     final filter = request.filter;
     final scroll = _scroll;
     final matcher = _matcher;
-    final matchRows = _matchingRows(hits, matcher);
+    final matchRows = _matchingRows(matcher);
 
     return Material(
       key: const Key('searchResults'),
@@ -210,8 +254,8 @@ final class _SearchResultsPanelState extends ConsumerState<SearchResultsPanel> {
       child: CallbackShortcuts(
         bindings: {
           const SingleActivator(LogicalKeyboardKey.keyF, control: true): _openFind,
-          const SingleActivator(LogicalKeyboardKey.f3): () => _findStep(hits, 1),
-          const SingleActivator(LogicalKeyboardKey.f3, shift: true): () => _findStep(hits, -1),
+          const SingleActivator(LogicalKeyboardKey.f3): () => _findStep(1),
+          const SingleActivator(LogicalKeyboardKey.f3, shift: true): () => _findStep(-1),
           const SingleActivator(LogicalKeyboardKey.escape): _closeFind,
         },
         child: Column(
@@ -270,9 +314,14 @@ final class _SearchResultsPanelState extends ConsumerState<SearchResultsPanel> {
                     child: Text(
                       [
                         searchTabLabel(request.tab, l10n),
+                        if (request.isText) ...[
+                          if (request.options.matchCase) 'Aa',
+                          if (request.options.wholeWords) 'W',
+                          if (request.options.regex) '.*',
+                        ],
                         if (filter.mask.trim().isNotEmpty) filter.mask.trim(),
                         if (filter.archive case final archive?) archiveNameOf(archive.path),
-                        if (state.hasValue) l10n.searchResultsCount(hits.length),
+                        if (state.hasValue && !request.isText) l10n.searchResultsCount(count),
                       ].join(' · '),
                       key: const Key('searchResults.summary'),
                       maxLines: 1,
@@ -280,7 +329,7 @@ final class _SearchResultsPanelState extends ConsumerState<SearchResultsPanel> {
                       style: muted,
                     ),
                   ),
-                  if (state.isLoading)
+                  if (loading)
                     const Padding(
                       padding: EdgeInsets.symmetric(horizontal: Spacing.s),
                       child: SizedBox.square(dimension: 12, child: CircularProgressIndicator(strokeWidth: 2)),
@@ -298,13 +347,14 @@ final class _SearchResultsPanelState extends ConsumerState<SearchResultsPanel> {
                 matchCount: matchRows.length,
                 current: _findCurrent.clamp(-1, matchRows.length - 1),
                 error: _findError ? l10n.searchInvalidRegex : null,
-                onChanged: (query) => _onFindChanged(hits, query),
-                onStep: (delta) => _findStep(hits, delta),
+                onChanged: _onFindChanged,
+                onStep: _findStep,
                 onClose: _closeFind,
               ),
               const Divider(height: 1),
             ],
-            Expanded(child: _body(context, state, hits, selected, matcher, scroll)),
+            Expanded(child: _body(context, state, selected, matcher, scroll)),
+            if (textResult != null) TextSearchStatus(result: textResult, keyName: 'searchResults.textStatus'),
           ],
         ),
       ),
@@ -313,8 +363,7 @@ final class _SearchResultsPanelState extends ConsumerState<SearchResultsPanel> {
 
   Widget _body(
     BuildContext context,
-    AsyncValue<List<NameHitEntity>> state,
-    List<NameHitEntity> hits,
+    AsyncValue<Object> state,
     int? selected,
     TextMatcher? matcher,
     ScrollController scroll,
@@ -323,20 +372,25 @@ final class _SearchResultsPanelState extends ConsumerState<SearchResultsPanel> {
     final theme = Theme.of(context);
     final muted = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     final request = _request;
+    final count = _rowCount;
+    final textDone = switch (state.value) {
+      final TextSearchResultEntity result => result.done,
+      _ => true,
+    };
     return switch (state) {
       AsyncValue(:final error?) when !state.isLoading => AppErrorView(error: error),
-      _ when hits.isEmpty && !state.isLoading => Padding(
+      _ when count == 0 && !state.isLoading && textDone => Padding(
         padding: const EdgeInsets.all(Spacing.m),
         child: Text(l10n.searchNothingFound, style: muted),
       ),
       _ => CallbackShortcuts(
         bindings: {
-          const SingleActivator(LogicalKeyboardKey.arrowDown): () => _move(hits, 1),
-          const SingleActivator(LogicalKeyboardKey.arrowUp): () => _move(hits, -1),
-          const SingleActivator(LogicalKeyboardKey.pageDown): () => _move(hits, 8),
-          const SingleActivator(LogicalKeyboardKey.pageUp): () => _move(hits, -8),
+          const SingleActivator(LogicalKeyboardKey.arrowDown): () => _move(1),
+          const SingleActivator(LogicalKeyboardKey.arrowUp): () => _move(-1),
+          const SingleActivator(LogicalKeyboardKey.pageDown): () => _move(8),
+          const SingleActivator(LogicalKeyboardKey.pageUp): () => _move(-8),
           const SingleActivator(LogicalKeyboardKey.enter): () {
-            if (selected != null) _open(hits, selected);
+            if (selected != null) _open(selected);
           },
         },
         child: Focus(
@@ -349,10 +403,22 @@ final class _SearchResultsPanelState extends ConsumerState<SearchResultsPanel> {
               key: const Key('searchResults.list'),
               controller: scroll,
               itemExtent: SearchHitRow.height,
-              itemCount: hits.length,
+              itemCount: count,
               itemBuilder: (context, index) {
-                final hit = hits[index];
-                final section = request.tab == NameSearchTab.all && (index == 0 || hits[index - 1].kind != hit.kind);
+                if (request.isText) {
+                  return TextHitRow(
+                    key: Key('searchResults.hit.$index'),
+                    hit: _lines[index],
+                    selected: index == selected,
+                    find: matcher,
+                    onTap: () {
+                      _focus.requestFocus();
+                      _open(index);
+                    },
+                  );
+                }
+                final hit = _hits[index];
+                final section = request.tab == NameSearchTab.all && (index == 0 || _hits[index - 1].kind != hit.kind);
                 return SearchHitRow(
                   key: Key('searchResults.hit.$index'),
                   hit: hit,
@@ -361,7 +427,7 @@ final class _SearchResultsPanelState extends ConsumerState<SearchResultsPanel> {
                   find: matcher,
                   onTap: () {
                     _focus.requestFocus();
-                    _open(hits, index);
+                    _open(index);
                   },
                 );
               },
@@ -372,7 +438,7 @@ final class _SearchResultsPanelState extends ConsumerState<SearchResultsPanel> {
     };
   }
 
-  Widget _tab(BuildContext context, int index, NameSearchRequest request) {
+  Widget _tab(BuildContext context, int index, PinnedSearch request) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final mono = theme.extension<CodeTheme>()!.textStyle;
@@ -395,7 +461,11 @@ final class _SearchResultsPanelState extends ConsumerState<SearchResultsPanel> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.search, size: 16, color: theme.colorScheme.onSurfaceVariant),
+              Icon(
+                request.isText ? Icons.text_fields : Icons.search,
+                size: 16,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
               const SizedBox(width: Spacing.xs),
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: _maxTabLabelWidth),

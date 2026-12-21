@@ -210,11 +210,11 @@ final class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   /// Searches whose results are pinned in the panel below the pages (one tab each, no duplicates) and the shown
   /// one; empty = no panel. Cleared on a workspace switch.
-  var _pinnedSearches = const <NameSearchRequest>[];
+  var _pinnedSearches = const <PinnedSearch>[];
   var _activePin = 0;
 
   /// Pins [request] as a new tab, or shows its tab when it is pinned already.
-  void _pin(NameSearchRequest request) => setState(() {
+  void _pin(PinnedSearch request) => setState(() {
     final existing = _pinnedSearches.indexOf(request);
     if (existing >= 0) {
       _activePin = existing;

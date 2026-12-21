@@ -1496,6 +1496,52 @@ class AppLocalizationsDe extends AppLocalizations {
   String get searchRegex => 'Regulärer Ausdruck (sonst steht * für beliebigen Text)';
 
   @override
+  String get searchTabText => 'Text';
+
+  @override
+  String get searchTextHint => 'Text in Quelltexten und Dateien eingeben (* Platzhalter)';
+
+  @override
+  String get searchTextEmpty =>
+      'Durchsucht dekompilierte Quelltexte, Textdateien (XML, Properties, Manifeste, …) und die String-Konstanten noch nicht dekompilierter Klassen.';
+
+  @override
+  String get searchTextNeedsIndex =>
+      'Dateiinhalte sind durchsuchbar, sobald der Arbeitsbereich indiziert ist (Übersicht → Indizieren).';
+
+  @override
+  String searchTextSummary(int matches, int files) {
+    String _temp0 = intl.Intl.pluralLogic(matches, locale: localeName, other: '$matches Treffer', one: '1 Treffer');
+    String _temp1 = intl.Intl.pluralLogic(files, locale: localeName, other: '$files Dateien', one: '1 Datei');
+    return '$_temp0 in $_temp1';
+  }
+
+  @override
+  String searchTextProgress(int searched, int total) {
+    return 'Suche… $searched / $total Dateien';
+  }
+
+  @override
+  String searchTextTruncated(String count) {
+    return 'nach $count Treffern angehalten';
+  }
+
+  @override
+  String searchTextNotIndexed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count Archive sind', one: '1 Archiv ist');
+    return '$_temp0 noch nicht indiziert (Übersicht → Indizieren)';
+  }
+
+  @override
+  String searchTextConstantsNote(int count) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count Klassen sind', one: '1 Klasse ist');
+    return '$_temp0 nicht dekompiliert: nur ihre String-Konstanten und Membernamen wurden durchsucht (dekompilieren, um ihren Quelltext zu durchsuchen)';
+  }
+
+  @override
+  String get searchTextConstantsOnly => 'nur Konstanten';
+
+  @override
   String get findHint => 'In dieser Datei suchen';
 
   @override

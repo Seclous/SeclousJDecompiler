@@ -6,12 +6,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:seclous_jdecompiler/config/constants.dart';
 import 'package:seclous_jdecompiler/config/theme.dart';
 import 'package:seclous_jdecompiler/core/search/domain/search_entities.dart';
+import 'package:seclous_jdecompiler/core/search/domain/search_usecases.dart';
 import 'package:seclous_jdecompiler/core/search/domain/text_matcher.dart';
 import 'package:seclous_jdecompiler/core/search/state/search_provider.dart';
 import 'package:seclous_jdecompiler/core/xref/state/xref_provider.dart';
 import 'package:seclous_jdecompiler/l10n/generated/app_localizations.dart';
 import 'package:seclous_jdecompiler/presentation/common/errors/app_error_view.dart';
+import 'package:seclous_jdecompiler/presentation/common/format/formatters.dart';
 import 'package:seclous_jdecompiler/presentation/common/l10n/l10n_extension.dart';
+import 'package:seclous_jdecompiler/presentation/common/widgets/highlighted_code_view.dart';
 import 'package:seclous_jdecompiler/presentation/common/widgets/popup_owner.dart';
 import 'package:seclous_jdecompiler/presentation/search/search_target.dart';
 
@@ -21,7 +24,7 @@ Future<SearchTarget?> showSearchEverywhere(
   BuildContext context, {
   NameSearchTab tab = NameSearchTab.all,
   ArchiveScope? archive,
-  ValueChanged<NameSearchRequest>? onPin,
+  ValueChanged<PinnedSearch>? onPin,
 }) => showDialog<SearchTarget>(
   context: context,
   barrierColor: Colors.black26,
@@ -38,10 +41,13 @@ Future<OpenFileTarget?> showClassPicker(BuildContext context, {required String t
   return target is OpenFileTarget ? target : null;
 }
 
-/// Search Everywhere / Go to File, like the JetBrains popup: tabs *All · Classes · Members · Files · Archives*
+/// Search Everywhere / Go to File, like the JetBrains popup: tabs *All · Classes · Members · Files · Archives · Text*
 /// (Tab / Shift+Tab switch, Ctrl+Shift+F = *All*, Ctrl+Shift+N = *Files*), live results while typing, ↑↓ select,
 /// Enter opens, Esc closes. `Foo:42` opens at line 42. Every tab can be filtered by a file mask and an archive
 /// (with or without its nested archives); the filters are kept for the session.
+///
+/// The *Text* tab searches file contents (decompiled sources, text files, the constants of classes not decompiled
+/// yet) with match case / whole words / regex toggles; a hit opens its file with the find bar at that line.
 ///
 /// It opens with the workspace's latest query (selected, so typing replaces it); the last 10 queries are in the
 /// history menu next to the field (Alt+↓). Every non-blank query the popup closes with is recorded. With [onPin],
@@ -52,7 +58,7 @@ final class SearchEverywhereDialog extends ConsumerStatefulWidget {
   /// Archive filter to start with instead of the session's.
   final ArchiveScope? archive;
 
-  final ValueChanged<NameSearchRequest>? onPin;
+  final ValueChanged<PinnedSearch>? onPin;
 
   /// Class picker mode (connection finder, F12): this title instead of the tabs, only *Classes*, starting with
   /// [initialQuery] (selected) and unfiltered; it neither reads nor changes the search history or the session's filters.
@@ -71,6 +77,9 @@ final class SearchEverywhereDialog extends ConsumerStatefulWidget {
   bool get picking => pickTitle != null;
 
   static const debounce = Duration(milliseconds: 120);
+
+  /// Debounce of the *Text* tab (each search reads file contents).
+  static const textDebounce = Duration(milliseconds: 250);
 
   /// Hits shown per kind on the *All* tab (the kind's own tab shows more).
   static const allTabPerKind = 8;
@@ -94,6 +103,14 @@ final class _SearchEverywhereDialogState extends ConsumerState<SearchEverywhereD
 
   /// Last hits shown, kept while the next query loads.
   List<NameHitEntity> _shown = const [];
+
+  /// *Text* tab: the last result shown (kept while the next query loads) and its matching lines.
+  TextSearchResultEntity? _textResult;
+  List<TextHitLine> _textShown = const [];
+
+  bool get _isText => _tab == NameSearchTab.text;
+
+  int get _rowCount => _isText ? _textShown.length : _shown.length;
 
   final _field = FocusNode(debugLabel: 'searchEverywhere.field');
   final _historyMenu = MenuController();
@@ -180,13 +197,28 @@ final class _SearchEverywhereDialogState extends ConsumerState<SearchEverywhereD
     _historyMenu.isOpen ? _historyMenu.close() : _historyMenu.open();
   }
 
-  bool get _canPin => widget.onPin != null && _text.text.trim().isNotEmpty;
+  bool get _canPin {
+    if (widget.onPin == null || _text.text.trim().isEmpty) return false;
+    if (!_isText) return true;
+    try {
+      TextMatcher.compile(ref.read(textSearchOptionsProvider).copyWith(text: _text.text));
+      return true;
+    } on FormatException {
+      return false;
+    }
+  }
 
   /// Hands the current search to the results panel and closes the popup.
   void _pin() {
     if (!_canPin) return;
     _debounce?.cancel();
-    widget.onPin!((query: _text.text.trim(), tab: _tab, filter: _filter));
+    widget.onPin!((
+      // Leading / trailing blanks are part of a text search.
+      query: _isText ? _text.text : _text.text.trim(),
+      tab: _tab,
+      filter: _filter,
+      options: _isText ? ref.read(textSearchOptionsProvider) : const TextQuery(''),
+    ));
     Navigator.of(context).pop();
   }
 
@@ -214,7 +246,7 @@ final class _SearchEverywhereDialogState extends ConsumerState<SearchEverywhereD
   void _onChanged(String text) {
     _edited = true;
     _debounce?.cancel();
-    _debounce = Timer(SearchEverywhereDialog.debounce, () {
+    _debounce = Timer(_isText ? SearchEverywhereDialog.textDebounce : SearchEverywhereDialog.debounce, () {
       if (mounted) {
         setState(() {
           _query = text;
@@ -247,8 +279,8 @@ final class _SearchEverywhereDialogState extends ConsumerState<SearchEverywhereD
   }
 
   void _move(int delta) {
-    if (_shown.isEmpty) return;
-    setState(() => _selected = (_selected + delta).clamp(0, _shown.length - 1));
+    if (_rowCount == 0) return;
+    setState(() => _selected = (_selected + delta).clamp(0, _rowCount - 1));
     _ensureVisible();
   }
 
@@ -266,8 +298,40 @@ final class _SearchEverywhereDialogState extends ConsumerState<SearchEverywhereD
 
   void _open([int? index]) {
     final i = index ?? _selected;
+    if (_isText) {
+      if (i < 0 || i >= _textShown.length) return;
+      Navigator.of(context)
+          .pop(textSearchTargetOf(_textShown[i], ref.read(textSearchOptionsProvider).copyWith(text: _query)));
+      return;
+    }
     if (i < 0 || i >= _shown.length) return;
     Navigator.of(context).pop(searchTargetOf(_shown[i], line: NameQuery.parse(_text.text).line));
+  }
+
+  /// Results of the *Text* tab: one row per matching line.
+  Widget _textBody(AppLocalizations l10n, String query, int indexed, String? invalid, Object? error) {
+    if (error != null) return AppErrorView(error: error);
+    if (invalid != null) return _Hint(text: invalid, warning: true);
+    if (query.isEmpty) {
+      return _Hint(text: indexed == 0 ? l10n.searchTextNeedsIndex : l10n.searchTextEmpty, warning: indexed == 0);
+    }
+    if (_textShown.isEmpty) {
+      if (!(_textResult?.done ?? false)) return const SizedBox(height: SearchHitRow.height);
+      return _Hint(text: indexed == 0 ? l10n.searchTextNeedsIndex : l10n.searchNothingFound, warning: indexed == 0);
+    }
+    return ListView.builder(
+      key: const Key('searchEverywhere.textResults'),
+      controller: _scroll,
+      shrinkWrap: true,
+      itemExtent: SearchHitRow.height,
+      itemCount: _textShown.length,
+      itemBuilder: (context, index) => TextHitRow(
+        key: Key('searchEverywhere.textHit.$index'),
+        hit: _textShown[index],
+        selected: index == _selected,
+        onTap: () => _open(index),
+      ),
+    );
   }
 
   @override
@@ -275,17 +339,39 @@ final class _SearchEverywhereDialogState extends ConsumerState<SearchEverywhereD
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final query = _query.trim();
-    final state = query.isEmpty ? null : ref.watch(nameSearchProvider((query: query, tab: _tab, filter: _filter)));
+    final state = query.isEmpty || _isText
+        ? null
+        : ref.watch(nameSearchProvider((query: query, tab: _tab, filter: _filter)));
     if (query.isEmpty) {
       _shown = const [];
     } else if (state?.value case final hits?) {
       _shown = _visible(hits);
     }
-    if (_selected >= _shown.length) _selected = _shown.isEmpty ? 0 : _shown.length - 1;
+    final options = ref.watch(textSearchOptionsProvider);
+    final textQuery = options.copyWith(text: _query);
+    String? invalidText;
+    AsyncValue<TextSearchResultEntity>? textState;
+    if (_isText && query.isNotEmpty) {
+      try {
+        TextMatcher.compile(textQuery);
+        textState = ref.watch(textSearchProvider((query: textQuery, filter: _filter)));
+      } on FormatException {
+        invalidText = l10n.searchInvalidRegex;
+      }
+    }
+    if (!_isText || query.isEmpty || invalidText != null) {
+      _textResult = null;
+      _textShown = const [];
+    } else if (textState?.value case final result? when !identical(result, _textResult)) {
+      _textResult = result;
+      _textShown = TextHitLine.flatten(result);
+    }
+    if (_selected >= _rowCount) _selected = _rowCount == 0 ? 0 : _rowCount - 1;
     final indexed = ref.watch(xrefSummaryProvider).value?.indexedArchiveCount ?? 0;
     final size = MediaQuery.sizeOf(context);
     final history = widget.picking ? const <String>[] : ref.watch(searchHistoryProvider).value ?? const <String>[];
-    final loading = state?.isLoading ?? false;
+    final loading = (state?.isLoading ?? false) || (textState != null && !(textState.value?.done ?? false));
+    final textError = textState?.error;
 
     return PopScope(
       onPopInvokedWithResult: (didPop, _) {
@@ -371,11 +457,13 @@ final class _SearchEverywhereDialogState extends ConsumerState<SearchEverywhereD
                           prefixIcon: const Icon(Icons.search, size: 20),
                           hintText: widget.picking
                               ? l10n.searchPickClassHint
+                              : _isText
+                              ? l10n.searchTextHint
                               : _tab == NameSearchTab.files
                               ? l10n.searchGoToFileHint
                               : l10n.searchEverywhereHint,
                           border: const OutlineInputBorder(),
-                          suffixIcon: !loading && history.isEmpty
+                          suffixIcon: !loading && history.isEmpty && !_isText
                               ? null
                               : Row(
                                   mainAxisSize: MainAxisSize.min,
@@ -387,6 +475,15 @@ final class _SearchEverywhereDialogState extends ConsumerState<SearchEverywhereD
                                           dimension: 16,
                                           child: CircularProgressIndicator(strokeWidth: 2),
                                         ),
+                                      ),
+                                    if (_isText)
+                                      SearchOptionToggles(
+                                        keyPrefix: 'searchEverywhere.text',
+                                        query: options,
+                                        onChanged: (next) {
+                                          ref.read(textSearchOptionsProvider.notifier).set(next);
+                                          setState(() => _selected = 0);
+                                        },
                                       ),
                                     if (history.isNotEmpty)
                                       _HistoryButton(
@@ -402,37 +499,41 @@ final class _SearchEverywhereDialogState extends ConsumerState<SearchEverywhereD
                     ),
                     const Divider(height: 1),
                     Flexible(
-                      child: switch (state) {
-                        AsyncValue(:final error?) when !state.isLoading => AppErrorView(error: error),
-                        _ when query.isEmpty => _Hint(
-                          text: indexed == 0 ? l10n.searchNeedsIndex : l10n.searchEverywhereEmpty,
-                          warning: indexed == 0,
-                        ),
-                        _ when _shown.isEmpty && !(state?.isLoading ?? true) => _Hint(
-                          text: indexed == 0 ? l10n.searchNeedsIndex : l10n.searchNothingFound,
-                          warning: indexed == 0,
-                        ),
-                        _ => ListView.builder(
-                          key: const Key('searchEverywhere.results'),
-                          controller: _scroll,
-                          shrinkWrap: true,
-                          itemExtent: SearchHitRow.height,
-                          itemCount: _shown.length,
-                          itemBuilder: (context, index) {
-                            final hit = _shown[index];
-                            final section =
-                                _tab == NameSearchTab.all && (index == 0 || _shown[index - 1].kind != hit.kind);
-                            return SearchHitRow(
-                              key: Key('searchEverywhere.hit.$index'),
-                              hit: hit,
-                              section: section ? searchKindLabel(hit.kind, l10n) : null,
-                              selected: index == _selected,
-                              onTap: () => _open(index),
-                            );
-                          },
-                        ),
-                      },
+                      child: _isText
+                          ? _textBody(l10n, query, indexed, invalidText, textError)
+                          : switch (state) {
+                              AsyncValue(:final error?) when !state.isLoading => AppErrorView(error: error),
+                              _ when query.isEmpty => _Hint(
+                                text: indexed == 0 ? l10n.searchNeedsIndex : l10n.searchEverywhereEmpty,
+                                warning: indexed == 0,
+                              ),
+                              _ when _shown.isEmpty && !(state?.isLoading ?? true) => _Hint(
+                                text: indexed == 0 ? l10n.searchNeedsIndex : l10n.searchNothingFound,
+                                warning: indexed == 0,
+                              ),
+                              _ => ListView.builder(
+                                key: const Key('searchEverywhere.results'),
+                                controller: _scroll,
+                                shrinkWrap: true,
+                                itemExtent: SearchHitRow.height,
+                                itemCount: _shown.length,
+                                itemBuilder: (context, index) {
+                                  final hit = _shown[index];
+                                  final section =
+                                      _tab == NameSearchTab.all && (index == 0 || _shown[index - 1].kind != hit.kind);
+                                  return SearchHitRow(
+                                    key: Key('searchEverywhere.hit.$index'),
+                                    hit: hit,
+                                    section: section ? searchKindLabel(hit.kind, l10n) : null,
+                                    selected: index == _selected,
+                                    onTap: () => _open(index),
+                                  );
+                                },
+                              ),
+                            },
                     ),
+                    if (_isText && _textResult != null && query.isNotEmpty && invalidText == null)
+                      TextSearchStatus(result: _textResult!),
                     Container(
                       color: theme.colorScheme.surfaceContainerHighest,
                       padding: const EdgeInsets.symmetric(horizontal: Spacing.m, vertical: Spacing.xs),
@@ -481,6 +582,7 @@ String searchTabLabel(NameSearchTab tab, AppLocalizations l10n) => switch (tab) 
   NameSearchTab.members => l10n.searchTabMembers,
   NameSearchTab.files => l10n.searchTabFiles,
   NameSearchTab.archives => l10n.searchTabArchives,
+  NameSearchTab.text => l10n.searchTabText,
 };
 
 /// Section label of a hit kind (*All* tab, results panel).
@@ -1002,6 +1104,200 @@ final class HighlightedName extends StatelessWidget {
       TextSpan(style: style, children: spans),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
+    );
+  }
+}
+
+/// One matching line of a *Text* search: its file and the line.
+final class TextHitLine {
+  final TextFileHitEntity file;
+  final TextLineMatch line;
+
+  const TextHitLine(this.file, this.line);
+
+  /// Every matching line of [result], file by file.
+  static List<TextHitLine> flatten(TextSearchResultEntity result) => [
+    for (final f in result.files)
+      for (final l in f.lines) TextHitLine(f, l),
+  ];
+
+  /// File name of the hit: a class's source is shown as its `.java` file.
+  String get fileName {
+    final name = file.entryName.split('/').last;
+    return file.kind == SearchedTextKind.source && name.endsWith('.class')
+        ? '${name.substring(0, name.length - 6)}.java'
+        : name;
+  }
+}
+
+/// What opening a *Text* hit shows: its file with the find bar open on [query], at the hit's line (a class searched
+/// by its constants has no source lines yet: the find bar starts at the top of its decompiled source).
+SearchTarget textSearchTargetOf(TextHitLine hit, TextQuery query) => OpenFileTarget(
+  sha256: hit.file.archiveSha256,
+  archivePath: hit.file.archivePath,
+  entryName: hit.file.entryName,
+  find: CodeFind(query: query, line: hit.file.kind == SearchedTextKind.constants ? null : hit.line.line),
+);
+
+/// A matching line of the *Text* tab: the line (leading blanks dropped, the first match kept in view) with its
+/// matches highlighted, then file name and line, then the archive.
+final class TextHitRow extends StatelessWidget {
+  final TextHitLine hit;
+  final bool selected;
+  final VoidCallback onTap;
+
+  /// A find bar's query (pinned results): its matches are highlighted instead of the search's.
+  final TextMatcher? find;
+
+  const TextHitRow({required this.hit, required this.selected, required this.onTap, this.find, super.key});
+
+  /// Label of the file: `Foo.java:42`, or `Foo.class · constants only` for a class searched by its constants.
+  static String fileLabel(TextHitLine hit, AppLocalizations l10n) => hit.file.kind == SearchedTextKind.constants
+      ? '${hit.fileName} · ${l10n.searchTextConstantsOnly}'
+      : '${hit.fileName}:${hit.line.line}';
+
+  /// The texts a row shows (line excerpt, file label, archive file name): what a find bar searches.
+  static List<String> textsOf(TextHitLine hit, AppLocalizations l10n) => [
+    excerpt(hit.line.text, hit.line.ranges).$1,
+    fileLabel(hit, l10n),
+    archiveNameOf(hit.file.archivePath),
+  ];
+
+  /// Characters kept before the first match of a long line.
+  static const _context = 32;
+
+  /// The shown part of [text] and its [ranges] moved along.
+  static (String, List<(int, int)>) excerpt(String text, List<(int, int)> ranges) {
+    var start = 0;
+    while (start < text.length && (text[start] == ' ' || text[start] == '\t')) {
+      start++;
+    }
+    final first = ranges.isEmpty ? start : ranges.first.$1;
+    var prefix = '';
+    if (first - start > _context) {
+      start = first - _context;
+      prefix = '…';
+    }
+    if (ranges.isNotEmpty && ranges.first.$1 < start) start = ranges.first.$1;
+    final shift = start - prefix.length;
+    return (
+      '$prefix${text.substring(start)}',
+      [
+        for (final (a, b) in ranges)
+          if (a >= start) (a - shift, b - shift),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    final mono = theme.extension<CodeTheme>()!.textStyle;
+    final (text, ranges) = excerpt(hit.line.text, hit.line.ranges);
+    final label = fileLabel(hit, l10n);
+    final archive = archiveNameOf(hit.file.archivePath);
+    final find = this.find;
+    return Material(
+      color: selected ? theme.colorScheme.primary.withValues(alpha: Styling.selectedTabAlpha) : Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Spacing.m),
+          child: Row(
+            children: [
+              Icon(
+                switch (hit.file.kind) {
+                  SearchedTextKind.source => Icons.code,
+                  SearchedTextKind.constants => Icons.data_object,
+                  SearchedTextKind.text => Icons.description_outlined,
+                },
+                size: 16,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: Spacing.s),
+              Expanded(
+                flex: 5,
+                child: HighlightedName(
+                  name: text,
+                  ranges: find == null ? ranges : SearchHitRow.findRanges(find, text),
+                  style: mono,
+                ),
+              ),
+              const SizedBox(width: Spacing.m),
+              Flexible(
+                flex: 3,
+                child: find == null
+                    ? Text(label, style: muted, overflow: TextOverflow.ellipsis, maxLines: 1, textAlign: TextAlign.end)
+                    : HighlightedName(name: label, ranges: SearchHitRow.findRanges(find, label), style: muted),
+              ),
+              const SizedBox(width: Spacing.s),
+              Flexible(
+                flex: 2,
+                child: find == null
+                    ? Text(
+                        archive,
+                        style: muted,
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                        textAlign: TextAlign.end,
+                      )
+                    : HighlightedName(name: archive, ranges: SearchHitRow.findRanges(find, archive), style: muted),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Summary of a *Text* search below its results: matches and files (or progress while it runs) and why something
+/// may be missing (match limit, archives not indexed, classes searched by their constants only).
+final class TextSearchStatus extends StatelessWidget {
+  final TextSearchResultEntity result;
+
+  /// Key of the status line.
+  final String keyName;
+
+  const TextSearchStatus({required this.result, this.keyName = 'searchEverywhere.textStatus', super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final locale = Localizations.localeOf(context).toString();
+    final muted = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    final warning = theme.textTheme.bodySmall?.copyWith(color: theme.extension<StatusTheme>()!.warning);
+    final parts = <(String, bool)>[
+      (
+        result.done
+            ? l10n.searchTextSummary(result.matchCount, result.files.length)
+            : l10n.searchTextProgress(result.searchedCount, result.candidateCount),
+        false,
+      ),
+      if (result.truncated) (l10n.searchTextTruncated(Formatters.count(SearchTextUseCase.maxMatches, locale)), true),
+      if (result.unindexedCount > 0) (l10n.searchTextNotIndexed(result.unindexedCount), true),
+      if (result.constantsOnlyCount > 0) (l10n.searchTextConstantsNote(result.constantsOnlyCount), false),
+    ];
+    return Container(
+      key: Key(keyName),
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: Spacing.m, vertical: Spacing.xs),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: theme.dividerColor)),
+      ),
+      child: Text.rich(
+        TextSpan(
+          children: [
+            for (final (i, (text, warn)) in parts.indexed) ...[
+              if (i > 0) TextSpan(text: ' · ', style: muted),
+              TextSpan(text: text, style: warn ? warning : muted),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }

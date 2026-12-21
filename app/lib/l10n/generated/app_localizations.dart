@@ -2499,6 +2499,66 @@ abstract class AppLocalizations {
   /// **'Regular expression (otherwise * matches anything)'**
   String get searchRegex;
 
+  /// Search Everywhere tab: full-text search in file contents.
+  ///
+  /// In en, this message translates to:
+  /// **'Text'**
+  String get searchTabText;
+
+  /// Hint of the Search Everywhere field on the Text tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Type the text to find in sources and files (* wildcard)'**
+  String get searchTextHint;
+
+  /// Text tab of Search Everywhere without a query.
+  ///
+  /// In en, this message translates to:
+  /// **'Searches decompiled sources, text files (XML, properties, manifests, …) and the string constants of classes not decompiled yet.'**
+  String get searchTextEmpty;
+
+  /// Text tab of Search Everywhere while nothing is indexed.
+  ///
+  /// In en, this message translates to:
+  /// **'File contents are searchable once the workspace is indexed (Overview → Index).'**
+  String get searchTextNeedsIndex;
+
+  /// Text search result summary.
+  ///
+  /// In en, this message translates to:
+  /// **'{matches, plural, =1{1 match} other{{matches} matches}} in {files, plural, =1{1 file} other{{files} files}}'**
+  String searchTextSummary(int matches, int files);
+
+  /// Text search progress.
+  ///
+  /// In en, this message translates to:
+  /// **'Searching… {searched} / {total} files'**
+  String searchTextProgress(int searched, int total);
+
+  /// Text search note: the match limit was reached.
+  ///
+  /// In en, this message translates to:
+  /// **'stopped after {count} matches'**
+  String searchTextTruncated(String count);
+
+  /// Text search note: archives of the scope that aren't searched.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 archive is} other{{count} archives are}} not indexed yet (Overview → Index)'**
+  String searchTextNotIndexed(int count);
+
+  /// Text search note: class files without a decompiled source.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 class is} other{{count} classes are}} not decompiled: only their string constants and member names were searched (decompile them to search their source)'**
+  String searchTextConstantsNote(int count);
+
+  /// A text search hit in a class not decompiled (its string constants and member names).
+  ///
+  /// In en, this message translates to:
+  /// **'constants only'**
+  String get searchTextConstantsOnly;
+
   /// Hint of the find bar of a code / text view.
   ///
   /// In en, this message translates to:

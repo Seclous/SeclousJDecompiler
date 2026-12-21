@@ -4,7 +4,7 @@
 > whenever a feature is started, finished or re-scoped. Source of truth for scope and IDs is
 > [`feature-list.md`](feature-list.md); this file only tracks what is still open.
 >
-> Last updated: 2026-12-16
+> Last updated: 2026-12-21
 
 ## Done
 
@@ -26,7 +26,7 @@
 - UI: dependency graphs (default, Graph / List switch) in the archive *Dependencies* sub-tab and the class view *Usages*
 - UI: a *Usages* row (list or graph) opens the user class on its *Source* tab, scrolled to the first use of the class / member, line flashed amber (~1.6 s)
 - F5 Code viewer: highlighted source with line numbers (F5.1), *Bytecode* tab via `javap -c -p`, only with a JDK (F5.2), clickable type names and method/field names (open their usages) resolved through the xref index (F5.3)
-- F7 Search: Search Everywhere / Go to File (Ctrl+Shift+F = *All*, Ctrl+Shift+N = *Files*, both global even inside code views and text fields; Shift Shift, top-bar search; F7.1) with a file-mask and archive filter (± nested) on every tab, kept for the session; class files searched by their decompiled source or, until decompiled, by their string constants + member names (F7.3, index only), find bar in code and text views (Ctrl+F, F3 / Shift+F3; F7.4). FTS5 trigram index (DB schema v9) filled by *Index* + decompilation. Find in Files dialog removed 2026-12-03 (text-search backend `SearchTextUseCase` + doc index kept, unused in the UI)
+- F7 Search: Search Everywhere / Go to File (Ctrl+Shift+F = *All*, Ctrl+Shift+N = *Files*, both global even inside code views and text fields; Shift Shift, top-bar search; F7.1) with a file-mask and archive filter (± nested) on every tab, kept for the session; class files searched by their decompiled source or, until decompiled, by their string constants + member names (F7.3, index only), find bar in code and text views (Ctrl+F, F3 / Shift+F3; F7.4). FTS5 trigram index (DB schema v9) filled by *Index* + decompilation. Find in Files dialog removed 2026-12-03; full-text search back on 2026-12-21 as the Search Everywhere *Text* tab (decompiled sources, text files, constants of classes not decompiled; match case / words / regex; mask + archive filter as scope; opens the file at the line; pinnable to the results panel)
 - UI: Findings tab, labelled *Diagnostics* (d6, in progress): all findings of every job, severity / type / text filters with counts, virtualized table, detail panel (message, path, archive + SHA-256, job + time, technical details) with *Open archive* / *Open class*; overview *Latest findings → Show all*. The Classes tab (d4) was dropped by user decision 2026-12-04
 - F12 Connection finder: *Connections* top-level tab — every chain of class references from a start class to a target class (any archives) up to N hops (1–12, default 6), A → D only (swap button), nested classes merged into their outer class, at most 1,000 chains (shortest first, notice when cut), layered graph / chain list (Graph / List), hops expand into their uses in the source, classes open in the class view, inputs + selection in back / forward. Two-sided level-by-level SQL search over the xref index, no schema change
 - F12 connection types + filter (2026-12-21): explicit (inheritance, annotation, type use, field, method) and implicit (generic type arguments, reflection strings, configuration files `META-INF/services` / `ejb-jar.xml` / Spring XML, possible dispatch with a 200-subtype cap) connection types, *Connection types* filter menu (defaults: all but dispatch), type labels per hop, dashed implicit edges + edge hover in the graph, implicit hops expand into their source / config-file lines; DB schema v10 (re-index)
@@ -74,6 +74,12 @@
 
 - [ ] B1 Archive diff
 - [x] B3 CI/CD pipeline and release automation — GitHub Actions `ci.yml` (PRs) + `release.yml` (tags), 2026-12-04; not yet run on GitHub
+
+### Follow-ups from the *Text* search tab
+
+- [ ] Docs: feature list F7.2 / F7.3, UI guidelines §9 Search Everywhere (Text tab, pinned Text results), arc42 §1 F7 still say "no full-text search UI" (proposal pending approval)
+- [ ] Classes not decompiled are only searched by their constants: offer *Decompile* from the status line
+- [ ] Global shortcut for the *Text* tab (today: Tab cycling or a click)
 
 ### Follow-ups from F5
 

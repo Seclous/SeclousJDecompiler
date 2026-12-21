@@ -9,7 +9,11 @@ enum NameSearchTab {
   classes({NameHitKind.classType}),
   members({NameHitKind.field, NameHitKind.method}),
   files({NameHitKind.file}),
-  archives({NameHitKind.archive});
+  archives({NameHitKind.archive}),
+
+  /// Full-text search in file contents (F7.2): decompiled sources, text files and the string constants of classes
+  /// not decompiled yet. No name hits.
+  text(<NameHitKind>{});
 
   final Set<NameHitKind> kinds;
 
