@@ -1116,6 +1116,41 @@
   "@searchWholeWords": { "description": "Tooltip of the whole-words toggle (W)." },
   "searchRegex": "Regular expression (otherwise * matches anything)",
   "@searchRegex": { "description": "Tooltip of the regex toggle (.*)." },
+  "searchTabText": "Text",
+  "@searchTabText": { "description": "Search Everywhere tab: full-text search in file contents." },
+  "searchTextHint": "Type the text to find in sources and files (* wildcard)",
+  "@searchTextHint": { "description": "Hint of the Search Everywhere field on the Text tab." },
+  "searchTextEmpty": "Searches decompiled sources, text files (XML, properties, manifests, …) and the string constants of classes not decompiled yet.",
+  "@searchTextEmpty": { "description": "Text tab of Search Everywhere without a query." },
+  "searchTextNeedsIndex": "File contents are searchable once the workspace is indexed (Overview → Index).",
+  "@searchTextNeedsIndex": { "description": "Text tab of Search Everywhere while nothing is indexed." },
+  "searchTextSummary": "{matches, plural, =1{1 match} other{{matches} matches}} in {files, plural, =1{1 file} other{{files} files}}",
+  "@searchTextSummary": {
+    "description": "Text search result summary.",
+    "placeholders": { "matches": { "type": "int" }, "files": { "type": "int" } }
+  },
+  "searchTextProgress": "Searching… {searched} / {total} files",
+  "@searchTextProgress": {
+    "description": "Text search progress.",
+    "placeholders": { "searched": { "type": "int" }, "total": { "type": "int" } }
+  },
+  "searchTextTruncated": "stopped after {count} matches",
+  "@searchTextTruncated": {
+    "description": "Text search note: the match limit was reached.",
+    "placeholders": { "count": { "type": "String" } }
+  },
+  "searchTextNotIndexed": "{count, plural, =1{1 archive is} other{{count} archives are}} not indexed yet (Overview → Index)",
+  "@searchTextNotIndexed": {
+    "description": "Text search note: archives of the scope that aren't searched.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "searchTextConstantsNote": "{count, plural, =1{1 class is} other{{count} classes are}} not decompiled: only their string constants and member names were searched (decompile them to search their source)",
+  "@searchTextConstantsNote": {
+    "description": "Text search note: class files without a decompiled source.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "searchTextConstantsOnly": "constants only",
+  "@searchTextConstantsOnly": { "description": "A text search hit in a class not decompiled (its string constants and member names)." },
   "findHint": "Find in this file",
   "@findHint": { "description": "Hint of the find bar of a code / text view." },
   "findNoMatches": "No matches",

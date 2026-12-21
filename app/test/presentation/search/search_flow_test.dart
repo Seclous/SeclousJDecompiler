@@ -133,6 +133,103 @@ void main() {
     expect(find.byKey(const Key('archive.find')), findsOneWidget);
   });
 
+  testWidgets('the Text tab finds text in file contents and opens the file at the line', (tester) async {
+    await pumpDashboard(tester);
+    await shortcut(tester, LogicalKeyboardKey.keyF, shift: true);
+    await tester.tap(find.byKey(const Key('searchEverywhere.tab.text')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('searchEverywhere.hint')), findsOneWidget);
+    expect(find.byKey(const Key('searchEverywhere.pin')), findsOneWidget);
+
+    await type(tester, const Key('searchEverywhere.field'), 'billing');
+    expect(find.byKey(const Key('searchEverywhere.textHit.0')), findsOneWidget);
+    expect(find.byKey(const Key('searchEverywhere.textStatus')), findsOneWidget);
+    expect(find.textContaining('constants only'), findsWidgets);
+    await tester.expectOverlayPortalsOwnSemanticsNodes(within: find.byType(SearchEverywhereDialog));
+
+    await tester.tap(find.text('index.html:1'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SearchEverywhereDialog), findsNothing);
+    expect(find.byType(EntryView), findsOneWidget);
+  });
+
+  testWidgets('the Text tab: options, an invalid regex, a class hit opens the class view', (tester) async {
+    await pumpDashboard(tester);
+    await shortcut(tester, LogicalKeyboardKey.keyF, shift: true);
+    await tester.tap(find.byKey(const Key('searchEverywhere.tab.text')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('searchEverywhere.text.regex')));
+    await tester.pumpAndSettle();
+    await type(tester, const Key('searchEverywhere.field'), 'jdbc(');
+    expect(find.text('Invalid regular expression'), findsOneWidget);
+
+    await type(tester, const Key('searchEverywhere.field'), r'jdbc:\w+');
+    expect(find.byKey(const Key('searchEverywhere.textHit.0')), findsOneWidget);
+    expect(find.byKey(const Key('searchEverywhere.textHit.1')), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.byType(ClassView), findsOneWidget);
+  });
+
+  testWidgets('Text results can be pinned: line rows, status, find bar, opening keeps the panel', (tester) async {
+    await pumpDashboard(tester);
+    await shortcut(tester, LogicalKeyboardKey.keyF, shift: true);
+    await tester.tap(find.byKey(const Key('searchEverywhere.tab.text')));
+    await tester.pumpAndSettle();
+    // An invalid regex can't be pinned.
+    await tester.tap(find.byKey(const Key('searchEverywhere.text.regex')));
+    await tester.pumpAndSettle();
+    await type(tester, const Key('searchEverywhere.field'), 'bill(');
+    expect(tester.widget<TextButton>(find.byKey(const Key('searchEverywhere.pin'))).onPressed, isNull);
+    await tester.tap(find.byKey(const Key('searchEverywhere.text.regex')));
+    await tester.pumpAndSettle();
+    await type(tester, const Key('searchEverywhere.field'), 'billing');
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    expect(find.byType(SearchEverywhereDialog), findsNothing);
+    expect(find.byKey(const Key('searchResults')), findsOneWidget);
+    expect(find.byKey(const Key('searchResults.textStatus')), findsOneWidget);
+    expect(find.byKey(const Key('searchResults.hit.1')), findsOneWidget);
+    expect(find.textContaining('Text'), findsWidgets);
+    await tester.expectOverlayPortalsOwnSemanticsNodes();
+
+    // The find bar searches the rows' texts.
+    await tester.tap(find.byKey(const Key('searchResults.findButton')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('searchResults.find.field')), 'index.html');
+    await tester.pumpAndSettle();
+    final html = find.ancestor(of: find.textContaining('index.html'), matching: find.byType(TextHitRow));
+    expect(tester.widget<TextHitRow>(html.first).selected, isTrue);
+
+    await tester.tap(html.first);
+    await tester.pumpAndSettle();
+    expect(find.byType(EntryView), findsOneWidget);
+    expect(find.byKey(const Key('searchResults')), findsOneWidget);
+
+    // The same text search with other options is another tab.
+    await shortcut(tester, LogicalKeyboardKey.keyF, shift: true);
+    await tester.tap(find.byKey(const Key('searchEverywhere.tab.text')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('searchEverywhere.text.case')));
+    await tester.pumpAndSettle();
+    await type(tester, const Key('searchEverywhere.field'), 'billing');
+    await tester.tap(find.byKey(const Key('searchEverywhere.pin')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('searchResults.tab.1')), findsOneWidget);
+    expect(find.textContaining('Aa'), findsWidgets);
+  });
+
+  testWidgets('the Text tab in German', (tester) async {
+    await pumpDashboard(tester, locale: const Locale('de'));
+    await shortcut(tester, LogicalKeyboardKey.keyF, shift: true);
+    await tester.tap(find.byKey(const Key('searchEverywhere.tab.text')));
+    await tester.pumpAndSettle();
+    await type(tester, const Key('searchEverywhere.field'), 'billing');
+    expect(find.textContaining('nur Konstanten'), findsWidgets);
+  });
+
   testWidgets('Search in archive from the archive detail limits Search Everywhere to that archive', (tester) async {
     await pumpDashboard(tester);
     await shortcut(tester, LogicalKeyboardKey.keyF, shift: true);
