@@ -1,4 +1,5 @@
 import 'package:seclous_jdecompiler/core/xref/domain/class_usage_entity.dart';
+import 'package:seclous_jdecompiler/core/xref/domain/connection.dart';
 import 'package:seclous_jdecompiler/core/xref/domain/dependency_graph.dart';
 import 'package:seclous_jdecompiler/core/xref/domain/xref_repo.dart';
 import 'package:seclous_jdecompiler/core/xref/domain/xref_summary_entity.dart';
@@ -61,4 +62,43 @@ final class LoadMemberReferencesUseCase {
 
   Future<List<MemberReferenceEntity>> call(String sha256, String entryName) =>
       _repo.memberReferences(sha256, entryName);
+}
+
+/// Every chain between the query's classes in both directions (F12.1); both searches run at once and share [cancel].
+final class FindConnectionsUseCase {
+  final XrefRepo _repo;
+  const FindConnectionsUseCase(this._repo);
+
+  Future<ConnectionSearchEntity> call(ConnectionQuery query, {Future<void>? cancel}) async {
+    // Future.wait handles both errors (awaiting one after the other would leave the second one unhandled).
+    final [forward, backward] = await Future.wait([
+      _repo.findConnections(query, cancel: cancel),
+      _repo.findConnections(query.reversed, cancel: cancel),
+    ]);
+    return ConnectionSearchEntity(forward: forward, backward: backward);
+  }
+}
+
+final class LoadConfigLinkSitesUseCase {
+  final XrefRepo _repo;
+  const LoadConfigLinkSitesUseCase(this._repo);
+
+  Future<List<ConfigLinkSiteEntity>> call(ConnectionClassEntity from, ConnectionClassEntity to) =>
+      _repo.configLinkSites(from, to);
+}
+
+/// The red-flagged classes of the open workspace (F12.8).
+final class LoadFlaggedClassesUseCase {
+  final XrefRepo _repo;
+  const LoadFlaggedClassesUseCase(this._repo);
+
+  Future<List<ConnectionClassRef>> call() => _repo.flaggedClasses();
+}
+
+/// Replaces the red-flagged classes (e.g. unflag all).
+final class SaveFlaggedClassesUseCase {
+  final XrefRepo _repo;
+  const SaveFlaggedClassesUseCase(this._repo);
+
+  Future<void> call(List<ConnectionClassRef> classes) => _repo.saveFlaggedClasses(classes);
 }

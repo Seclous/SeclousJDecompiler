@@ -10,6 +10,7 @@ import 'package:seclous_jdecompiler/core/xref/domain/xref_summary_entity.dart';
 import 'package:seclous_jdecompiler/core/xref/domain/xref_usecases.dart';
 import 'package:seclous_jdecompiler/services/scan/scan_service.dart';
 import 'package:seclous_jdecompiler/services/workspace/workspace_store_service.dart';
+import 'package:seclous_jdecompiler/services/xref/xref_connections.dart';
 import 'package:seclous_jdecompiler/services/xref/xref_service.dart';
 
 import '../../../services/xref/xref_fixtures.dart';
@@ -25,7 +26,7 @@ void main() {
     fixtures = XrefFixtures(temp.path);
     await fixtures.create();
     store = WorkspaceStoreService();
-    repo = XrefRepoImpl(XrefService(store));
+    repo = XrefRepoImpl(XrefService(store), XrefConnections(store));
     await store.create(directory: p.join(temp.path, 'ws'), name: 'ws', inputs: [fixtures.inputDir]);
     await ScanService(store).scan(onProgress: (_) {});
   });

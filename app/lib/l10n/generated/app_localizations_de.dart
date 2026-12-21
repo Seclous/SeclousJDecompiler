@@ -1579,4 +1579,229 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get searchResultsFind => 'In Ergebnissen suchen (Strg+F)';
+
+  @override
+  String get dashboardTabConnections => 'Verbindungen';
+
+  @override
+  String get connectionsClassA => 'Klasse A';
+
+  @override
+  String get connectionsClassB => 'Klasse B';
+
+  @override
+  String get connectionsPickClass => 'Klasse wählen…';
+
+  @override
+  String get connectionsSwap => 'Klasse A und Klasse B tauschen';
+
+  @override
+  String get connectionsFlags => 'Markierte Klassen';
+
+  @override
+  String connectionsFlagsCount(int count) {
+    return 'Markierte Klassen: $count';
+  }
+
+  @override
+  String get connectionsFlagsTooltip => 'Ketten über markierte Klassen werden nicht angezeigt';
+
+  @override
+  String get connectionsFlagsNone => 'Keine markierten Klassen';
+
+  @override
+  String get connectionsFlagAdd => 'Klasse markieren…';
+
+  @override
+  String get connectionsFlagClear => 'Alle Markierungen entfernen';
+
+  @override
+  String get connectionsFlag => 'Klasse markieren (blendet die Ketten über sie aus)';
+
+  @override
+  String get connectionsUnflag => 'Markierung entfernen';
+
+  @override
+  String get connectionsFlagHint => 'Rechtsklick markiert die Klasse';
+
+  @override
+  String get connectionsPickFlagTitle => 'Zu markierende Klasse wählen';
+
+  @override
+  String connectionsHiddenCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Ketten über markierte Klassen ausgeblendet',
+      one: '1 Kette über markierte Klassen ausgeblendet',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get connectionsMaxHops => 'Max. Schritte';
+
+  @override
+  String get connectionsFind => 'Suchen';
+
+  @override
+  String get connectionsCancel => 'Abbrechen';
+
+  @override
+  String get connectionsSearching => 'Suche nach Ketten…';
+
+  @override
+  String get connectionsIntroTitle => 'Verbindungen zwischen zwei Klassen finden';
+
+  @override
+  String get connectionsIntroMessage =>
+      'Wähle zwei Klassen (aus beliebigen Archiven), um jede Kette von Klassenreferenzen von A nach B aufzulisten; der Tauschen-Knopf zeigt B nach A. Es zählen explizite Referenzen im Bytecode und implizite Verknüpfungen (generische Typargumente, Reflection-Strings, Konfigurationsdateien, Implementierungen eines Interfaces); das Menü „Verbindungsarten“ legt fest, welche.';
+
+  @override
+  String get connectionsNeedIndexTitle => 'Die Verbindungssuche braucht den Index';
+
+  @override
+  String get connectionsNeedIndexMessage =>
+      'Erstelle den Referenzindex, um nach Ketten von Klassenreferenzen zu suchen.';
+
+  @override
+  String get connectionsNoneTitle => 'Keine Verbindung gefunden';
+
+  @override
+  String connectionsNoneMessage(String from, String to, int hops) {
+    return 'Keine Kette mit höchstens $hops Schritten führt von $from nach $to. Erhöhe die Schritte, wähle mehr Verbindungsarten oder tausche die Klassen.';
+  }
+
+  @override
+  String connectionsAllHidden(String from, String to) {
+    return 'Jede Kette von $from nach $to führt über eine markierte Klasse.';
+  }
+
+  @override
+  String connectionsOtherDirection(String from, String to, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Ketten',
+      one: '1 Kette',
+      zero: 'keine Kette',
+    );
+    return '$from → $to: $_temp0';
+  }
+
+  @override
+  String get connectionsShowOther => 'Anzeigen';
+
+  @override
+  String get connectionsFromNotIndexed =>
+      'Klasse A ist nicht im Index. Führe „Indizieren“ aus, um ihr Archiv aufzunehmen.';
+
+  @override
+  String get connectionsToNotIndexed =>
+      'Klasse B ist nicht im Index. Führe „Indizieren“ aus, um ihr Archiv aufzunehmen.';
+
+  @override
+  String get connectionsSameClass =>
+      'Klasse A und Klasse B sind dieselbe Klasse (verschachtelte Klassen zählen als ihre äußere Klasse).';
+
+  @override
+  String connectionsSummary(int count, int hops) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count Ketten', one: '1 Kette');
+    String _temp1 = intl.Intl.pluralLogic(hops, locale: localeName, other: '$hops Schritte', one: '1 Schritt');
+    return '$_temp0 · kürzeste $_temp1';
+  }
+
+  @override
+  String connectionsTruncated(int count) {
+    return 'Es gibt weitere Ketten; nur die ersten $count werden angezeigt. Verringere die max. Schritte, um das Ergebnis einzugrenzen.';
+  }
+
+  @override
+  String connectionsHops(int hops) {
+    String _temp0 = intl.Intl.pluralLogic(hops, locale: localeName, other: '$hops Schritte', one: '1 Schritt');
+    return '$_temp0';
+  }
+
+  @override
+  String get connectionsShowChain => 'Schritte dieser Kette anzeigen';
+
+  @override
+  String get connectionsHideChain => 'Schritte ausblenden';
+
+  @override
+  String get connectionsTypes => 'Verbindungsarten';
+
+  @override
+  String get connectionsTypesAll => 'Alle';
+
+  @override
+  String connectionsTypesCount(int count, int total) {
+    return '$count von $total';
+  }
+
+  @override
+  String get connectionsTypesExplicit => 'Explizit (Bytecode)';
+
+  @override
+  String get connectionsTypesImplicit => 'Implizit';
+
+  @override
+  String get connectionsTypesSelectAll => 'Alle auswählen';
+
+  @override
+  String get connectionTypeInheritance => 'Vererbung';
+
+  @override
+  String get connectionTypeAnnotation => 'Annotation';
+
+  @override
+  String get connectionTypeTypeUse => 'Typverwendung';
+
+  @override
+  String get connectionTypeField => 'Feldzugriff';
+
+  @override
+  String get connectionTypeMethod => 'Methodenaufruf';
+
+  @override
+  String get connectionTypeGeneric => 'Generisches Typargument';
+
+  @override
+  String get connectionTypeReflection => 'Reflection-String';
+
+  @override
+  String get connectionTypeConfiguration => 'Konfigurationsdatei';
+
+  @override
+  String get connectionTypeDispatch => 'Möglicher Dispatch';
+
+  @override
+  String connectionsDispatchSkipped(String names, int limit) {
+    return 'Keine Dispatch-Schritte von $names: mehr als $limit direkte Untertypen.';
+  }
+
+  @override
+  String connectionsHopSourceOf(String name) {
+    return 'Verwendungen in $name';
+  }
+
+  @override
+  String get connectionsHopConfigFiles => 'Konfigurationsdateien';
+
+  @override
+  String connectionsConfigLine(int line) {
+    return 'Zeile $line';
+  }
+
+  @override
+  String get connectionsPickClassATitle => 'Klasse A wählen';
+
+  @override
+  String get connectionsPickClassBTitle => 'Klasse B wählen';
+
+  @override
+  String get searchPickClassHint => 'Klassenname eingeben (* als Platzhalter, StrUt = StringUtils)';
+
+  @override
+  String get searchPickClassFooter => '↑↓ auswählen · Enter übernehmen · Esc abbrechen';
 }

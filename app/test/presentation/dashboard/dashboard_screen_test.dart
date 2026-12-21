@@ -23,6 +23,7 @@ import 'package:seclous_jdecompiler/presentation/common/pickers/path_picker.dart
 import 'package:seclous_jdecompiler/presentation/dashboard/dashboard_screen.dart';
 import 'package:seclous_jdecompiler/presentation/dashboard/dashboard_tab.dart';
 import 'package:seclous_jdecompiler/presentation/dashboard/widgets/dashboard_top_bar.dart';
+import 'package:seclous_jdecompiler/presentation/search/search_everywhere_dialog.dart';
 import 'package:seclous_jdecompiler/presentation/settings/settings_screen.dart';
 
 import '../../helpers/fake_bytecode_repo.dart';
@@ -104,7 +105,7 @@ void main() {
   }
 
   bool isPageVisible(WidgetTester tester, DashboardTab tab) {
-    final stack = find.byType(IndexedStack);
+    final stack = find.byType(IndexedStack).first;
     final page = find.descendant(of: stack, matching: find.byKey(Key('dashboard.page.${tab.name}')));
     return page.evaluate().isNotEmpty && tester.widget<IndexedStack>(stack).index == tab.index;
   }
@@ -509,7 +510,7 @@ void main() {
 
     testWidgets('there is no Classes tab', (tester) async {
       await pumpDashboard(tester);
-      expect(DashboardTab.values.map((t) => t.name), ['overview', 'archives', 'findings']);
+      expect(DashboardTab.values.map((t) => t.name), ['overview', 'archives', 'connections', 'findings']);
       expect(find.byKey(const Key('dashboard.tab.classes')), findsNothing);
     });
 
@@ -534,6 +535,37 @@ void main() {
       await tapAndSettle(tester, find.byKey(const Key('dashboard.back')));
       expect(isPageVisible(tester, DashboardTab.findings), isTrue);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Connections: a chain class opens in the Archives tab; back restores the search', (tester) async {
+      xrefRepo = FakeXrefRepo.indexed();
+      await pumpDashboard(tester);
+      await openAcme(tester);
+      await tapAndSettle(tester, find.byKey(const Key('scan.start')));
+      await tapAndSettle(tester, find.byKey(const Key('dashboard.tab.connections')));
+      expect(isPageVisible(tester, DashboardTab.connections), isTrue);
+
+      for (final field in ['connections.from', 'connections.to']) {
+        await tapAndSettle(tester, find.byKey(Key(field)));
+        await tester.enterText(find.byKey(const Key('searchEverywhere.field')), 'Invoice');
+        await tester.pump(SearchEverywhereDialog.debounce);
+        await tester.pumpAndSettle();
+        await tapAndSettle(tester, find.byKey(const Key('searchEverywhere.hit.0')));
+      }
+      await tapAndSettle(tester, find.byKey(const Key('connections.find')));
+      expect(find.byKey(const Key('connections.graph')), findsOneWidget);
+
+      await tapAndSettle(tester, find.byKey(const Key('connections.graph.node.1')));
+      expect(isPageVisible(tester, DashboardTab.archives), isTrue);
+
+      await tapAndSettle(tester, find.byKey(const Key('dashboard.back')));
+      expect(isPageVisible(tester, DashboardTab.connections), isTrue);
+      expect(find.byKey(const Key('connections.graph')), findsOneWidget);
+
+      // Back steps through the search's inputs too.
+      await tapAndSettle(tester, find.byKey(const Key('dashboard.back')));
+      expect(find.byKey(const Key('connections.graph')), findsNothing);
+      expect(find.byKey(const Key('connections.find')), findsOneWidget);
     });
 
     testWidgets('a failing scan is shown as a SnackBar', (tester) async {

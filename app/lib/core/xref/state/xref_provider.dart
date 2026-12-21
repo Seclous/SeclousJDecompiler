@@ -7,6 +7,7 @@ import 'package:seclous_jdecompiler/core/scan/state/scan_provider.dart';
 import 'package:seclous_jdecompiler/core/workspace/state/workspace_provider.dart';
 import 'package:seclous_jdecompiler/core/xref/data/xref_repo_impl.dart';
 import 'package:seclous_jdecompiler/core/xref/domain/class_usage_entity.dart';
+import 'package:seclous_jdecompiler/core/xref/domain/connection.dart';
 import 'package:seclous_jdecompiler/core/xref/domain/dependency_graph.dart';
 import 'package:seclous_jdecompiler/core/xref/domain/xref_summary_entity.dart';
 import 'package:seclous_jdecompiler/core/xref/domain/xref_usecases.dart';
@@ -238,3 +239,71 @@ final class UnresolvedClassesNotifier extends AsyncNotifier<List<UnresolvedClass
 
 final unresolvedClassesProvider = AsyncNotifierProvider.autoDispose
     .family<UnresolvedClassesNotifier, List<UnresolvedClassEntity>, String?>(UnresolvedClassesNotifier.new);
+
+/// ViewModel of a connection search (F12): every chain of class references between the query's classes, both
+/// directions. Runs while watched and is cancelled (returning early) once no longer watched; reruns when the index
+/// changes.
+final class ConnectionsNotifier extends AsyncNotifier<ConnectionSearchEntity> {
+  final ConnectionQuery query;
+
+  ConnectionsNotifier(this.query);
+
+  @override
+  FutureOr<ConnectionSearchEntity> build() {
+    _watchIndex(ref);
+    final cancel = Completer<void>();
+    ref.onDispose(() {
+      if (!cancel.isCompleted) cancel.complete();
+    });
+    return FindConnectionsUseCase(ref.read(xrefRepoProvider)).call(query, cancel: cancel.future);
+  }
+}
+
+final connectionsProvider = AsyncNotifierProvider.autoDispose
+    .family<ConnectionsNotifier, ConnectionSearchEntity, ConnectionQuery>(ConnectionsNotifier.new);
+
+/// Key of [configLinkSitesProvider]: a hop of a chain.
+typedef ConfigLinkSitesKey = ({ConnectionClassEntity from, ConnectionClassEntity to});
+
+/// ViewModel of the configuration-file lines that make a hop (F12.6).
+final class ConfigLinkSitesNotifier extends AsyncNotifier<List<ConfigLinkSiteEntity>> {
+  final ConfigLinkSitesKey key;
+
+  ConfigLinkSitesNotifier(this.key);
+
+  @override
+  FutureOr<List<ConfigLinkSiteEntity>> build() {
+    _watchIndex(ref);
+    return LoadConfigLinkSitesUseCase(ref.read(xrefRepoProvider)).call(key.from, key.to);
+  }
+}
+
+final configLinkSitesProvider = AsyncNotifierProvider.autoDispose
+    .family<ConfigLinkSitesNotifier, List<ConfigLinkSiteEntity>, ConfigLinkSitesKey>(ConfigLinkSitesNotifier.new);
+
+/// The red-flagged classes of the connection finder (F12.8) of the open workspace, stored in its database; reloaded
+/// on a workspace switch. Changes are shown at once; a failed save keeps them for the session.
+final class FlaggedClassesNotifier extends AsyncNotifier<List<ConnectionClassRef>> {
+  @override
+  Future<List<ConnectionClassRef>> build() async {
+    final path = ref.watch(workspaceProvider.select((s) => s.value?.path));
+    if (path == null) return const [];
+    return LoadFlaggedClassesUseCase(ref.read(xrefRepoProvider)).call();
+  }
+
+  /// Flags [cls], or unflags it when it is flagged.
+  Future<void> toggle(ConnectionClassRef cls) => _set(ConnectionFlags.toggle(state.value ?? const [], cls));
+
+  /// Unflags every class.
+  Future<void> clear() => _set(const []);
+
+  Future<void> _set(List<ConnectionClassRef> next) async {
+    if (ref.read(workspaceProvider).value == null) return;
+    state = AsyncData(next);
+    await AsyncValue.guard(() => SaveFlaggedClassesUseCase(ref.read(xrefRepoProvider)).call(next));
+  }
+}
+
+final flaggedClassesProvider = AsyncNotifierProvider<FlaggedClassesNotifier, List<ConnectionClassRef>>(
+  FlaggedClassesNotifier.new,
+);

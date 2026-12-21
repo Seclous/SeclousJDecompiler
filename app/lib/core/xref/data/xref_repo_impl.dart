@@ -1,16 +1,22 @@
+import 'dart:async';
+import 'dart:isolate';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:seclous_jdecompiler/core/common/errors/guard_exceptions.dart';
 import 'package:seclous_jdecompiler/core/xref/domain/class_usage_entity.dart';
+import 'package:seclous_jdecompiler/core/xref/domain/connection.dart';
 import 'package:seclous_jdecompiler/core/xref/domain/dependency_graph.dart';
 import 'package:seclous_jdecompiler/core/xref/domain/xref_repo.dart';
 import 'package:seclous_jdecompiler/core/xref/domain/xref_summary_entity.dart';
 import 'package:seclous_jdecompiler/services/classfile/class_file_in.dart';
+import 'package:seclous_jdecompiler/services/xref/xref_connections.dart';
 import 'package:seclous_jdecompiler/services/xref/xref_service.dart';
 
 final class XrefRepoImpl implements XrefRepo {
   final XrefService _service;
+  final XrefConnections _connections;
 
-  const XrefRepoImpl(this._service);
+  const XrefRepoImpl(this._service, this._connections);
 
   @override
   Future<bool> index({required void Function(XrefProgressEntity progress) onProgress, Future<void>? cancel}) =>
@@ -141,6 +147,161 @@ final class XrefRepoImpl implements XrefRepo {
         UnresolvedClassEntity(className: r.className, refCount: r.refCount, archiveCount: r.archiveCount),
     ];
   });
+
+  @override
+  Future<ConnectionResultEntity> findConnections(ConnectionQuery query, {Future<void>? cancel}) => guardExceptions(
+    () async {
+      var cancelled = false;
+      unawaited(cancel?.then((_) => cancelled = true));
+      final collected = await _connections.collect(
+        fromSha256: query.from.sha256,
+        fromEntry: query.from.entryName,
+        toSha256: query.to.sha256,
+        toEntry: query.to.entryName,
+        maxHops: query.maxHops,
+        types: bitsOf(query.types),
+        isCancelled: () => cancelled,
+      );
+      if (collected == null) {
+        final fromIndexed = await _connections.isIndexed(query.from.sha256, query.from.entryName);
+        return ConnectionResultEntity.problem(
+          !fromIndexed ? ConnectionProblem.fromNotIndexed : ConnectionProblem.toNotIndexed,
+        );
+      }
+      if (collected.fromId == collected.toId) return const ConnectionResultEntity.problem(ConnectionProblem.sameClass);
+      final listing = await Isolate.run(_listTask(collected, query.maxHops));
+      final ids = {for (final path in listing.paths) ...path};
+      final nodes = {
+        for (final n in await _connections.nodes({...ids, ...collected.skippedDispatch})) n.id: n,
+      };
+      final paths = [
+        for (final path in listing.paths)
+          if (path.every(nodes.containsKey)) path,
+      ];
+      String nameOf(int id) => nodes[id]!.className;
+      int compare(List<int> a, List<int> b) {
+        if (a.length != b.length) return a.length - b.length;
+        for (var i = 0; i < a.length; i++) {
+          final c = nameOf(a[i]).compareTo(nameOf(b[i]));
+          if (c != 0) return c;
+        }
+        return 0;
+      }
+
+      paths.sort(compare);
+      final index = <int, int>{};
+      final classes = <ConnectionClassEntity>[];
+      for (final path in paths) {
+        for (final id in path) {
+          index.putIfAbsent(id, () {
+            final n = nodes[id]!;
+            classes.add(
+              ConnectionClassEntity(
+                sha256: n.archiveSha256,
+                archivePath: n.archivePath,
+                entryName: n.entryName,
+                className: n.className,
+              ),
+            );
+            return classes.length - 1;
+          });
+        }
+      }
+      final links = <(int, int), Set<ConnectionType>>{};
+      for (final path in paths) {
+        for (var i = 0; i + 1 < path.length; i++) {
+          links.putIfAbsent((
+            index[path[i]]!,
+            index[path[i + 1]]!,
+          ), () => typesOf(collected.edges[path[i]]?[path[i + 1]] ?? 0));
+        }
+      }
+      ConnectionClassEntity entityOf(ConnectionNodeIn n) => ConnectionClassEntity(
+        sha256: n.archiveSha256,
+        archivePath: n.archivePath,
+        entryName: n.entryName,
+        className: n.className,
+      );
+      return ConnectionResultEntity(
+        classes: classes,
+        paths: [
+          for (final path in paths) [for (final id in path) index[id]!],
+        ],
+        links: links,
+        skippedDispatch: [
+          for (final id in collected.skippedDispatch)
+            if (nodes[id] case final n?) entityOf(n),
+        ]..sort((a, b) => a.className.compareTo(b.className)),
+        truncated: listing.truncated || cancelled,
+      );
+    },
+  );
+
+  @override
+  Future<List<ConfigLinkSiteEntity>> configLinkSites(ConnectionClassEntity from, ConnectionClassEntity to) =>
+      guardExceptions(() async {
+        final sites = await _connections.configLinkSites(
+          fromSha256: from.sha256,
+          fromEntry: from.entryName,
+          toSha256: to.sha256,
+          toEntry: to.entryName,
+        );
+        return [
+          for (final s in sites)
+            ConfigLinkSiteEntity(
+              sha256: s.archiveSha256,
+              archivePath: s.archivePath,
+              entryName: s.entryName,
+              line: s.line,
+            ),
+        ];
+      });
+
+  static const _bits = {
+    ConnectionType.inheritance: ConnectionLinkIn.inheritance,
+    ConnectionType.annotation: ConnectionLinkIn.annotation,
+    ConnectionType.typeUse: ConnectionLinkIn.typeUse,
+    ConnectionType.field: ConnectionLinkIn.field,
+    ConnectionType.method: ConnectionLinkIn.method,
+    ConnectionType.generic: ConnectionLinkIn.generic,
+    ConnectionType.reflection: ConnectionLinkIn.reflection,
+    ConnectionType.configuration: ConnectionLinkIn.configuration,
+    ConnectionType.dispatch: ConnectionLinkIn.dispatch,
+  };
+
+  /// The [ConnectionLinkIn] bits of [types].
+  static int bitsOf(Set<ConnectionType> types) => types.fold(0, (bits, t) => bits | _bits[t]!);
+
+  /// The connection types of [ConnectionLinkIn] [bits].
+  static Set<ConnectionType> typesOf(int bits) => {
+    for (final MapEntry(key: type, value: bit) in _bits.entries)
+      if (bits & bit != 0) type,
+  };
+
+  /// The path listing as an isolate task (built here so the closure captures only sendable data).
+  static PathListing Function() _listTask(ConnectionEdgesIn collected, int maxHops) {
+    final edges = {for (final MapEntry(:key, :value) in collected.edges.entries) key: value.keys.toSet()};
+    final from = collected.fromId;
+    final to = collected.toId;
+    return () => ConnectionPaths.find(from: from, to: to, edges: edges, maxHops: maxHops);
+  }
+
+  @override
+  Future<List<ConnectionClassRef>> flaggedClasses() => guardExceptions(() async {
+    return [
+      for (final c in await _service.flaggedClasses())
+        ConnectionClassRef(sha256: c.sha256, archivePath: c.archivePath, entryName: c.entryName),
+    ];
+  });
+
+  @override
+  Future<void> saveFlaggedClasses(List<ConnectionClassRef> classes) => guardExceptions(
+    () => _service.saveFlaggedClasses([
+      for (final c in classes) FlaggedClassIn(sha256: c.sha256, archivePath: c.archivePath, entryName: c.entryName),
+    ]),
+  );
 }
 
-final xrefRepoProvider = Provider<XrefRepo>((Ref ref) => XrefRepoImpl(ref.watch(xrefServiceProvider)));
+final xrefRepoProvider = Provider<XrefRepo>(
+  (Ref ref) => XrefRepoImpl(ref.watch(xrefServiceProvider), ref.watch(xrefConnectionsProvider)),
+);

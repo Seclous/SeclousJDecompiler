@@ -116,6 +116,19 @@ final class ClassReferencesIn {
   /// Referenced classes (internal names, arrays as their element type), without [thisClass].
   final Set<String> types;
 
+  /// Of [types]: the superclass and the interfaces (`extends` / `implements`).
+  final Set<String> supertypes;
+
+  /// Of [types]: types named in annotations (annotation types, enum and class values).
+  final Set<String> annotationTypes;
+
+  /// Of [types]: every other use of a type (descriptors, class constants other than supertypes and member-ref
+  /// owners, operands of `new` / `checkcast` / `instanceof` / `ldc` / …). A type may be in several of these sets.
+  final Set<String> typeUses;
+
+  /// Types named only in `Signature` attributes (generic type arguments and bounds), not in [types].
+  final Set<String> signatureTypes;
+
   /// Referenced fields and methods (other classes' and the class's own).
   final Set<MemberRefIn> members;
 
@@ -133,6 +146,10 @@ final class ClassReferencesIn {
     required this.accessFlags,
     required this.thisClass,
     required this.types,
+    this.supertypes = const {},
+    this.annotationTypes = const {},
+    this.typeUses = const {},
+    this.signatureTypes = const {},
     required this.members,
     this.useCounts = const {},
     this.strings = const [],

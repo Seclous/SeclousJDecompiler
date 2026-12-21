@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:seclous_jdecompiler/core/common/errors/app_exception.dart';
 import 'package:seclous_jdecompiler/core/xref/domain/class_usage_entity.dart';
+import 'package:seclous_jdecompiler/core/xref/domain/connection.dart';
 import 'package:seclous_jdecompiler/core/xref/domain/dependency_graph.dart';
 import 'package:seclous_jdecompiler/core/xref/domain/xref_repo.dart';
 import 'package:seclous_jdecompiler/core/xref/domain/xref_summary_entity.dart';
@@ -225,4 +226,107 @@ final class FakeXrefRepo implements XrefRepo {
     _maybeFail();
     return sha256 == null || (graph.node(sha256)?.unresolvedCount ?? 0) > 0 ? unresolved : const [];
   }
+
+  /// What `findConnections` returns for the A → B direction (A and B as in the first query ever made).
+  ConnectionResultEntity connectionResult = sampleConnections;
+
+  /// What `findConnections` returns for the B → A direction (so swapping A and B shows it).
+  ConnectionResultEntity reverseConnectionResult = const ConnectionResultEntity(classes: [], paths: []);
+
+  /// When set, `findConnections` waits for it (or a cancellation) before answering.
+  Completer<void>? connectionRelease;
+
+  /// While set, `findConnections` throws this (Riverpod retries would consume [failNext]).
+  AppException? failConnections;
+
+  /// Queries `findConnections` was called with.
+  final connectionQueries = <ConnectionQuery>[];
+
+  @override
+  Future<ConnectionResultEntity> findConnections(ConnectionQuery query, {Future<void>? cancel}) async {
+    calls.add('findConnections ${query.from.simpleName} -> ${query.to.simpleName} ${query.maxHops}');
+    // B → A = the classes of the first query swapped; when A = B, the second query of each search.
+    final first = connectionQueries.firstOrNull ?? query;
+    final reverse = first.from != first.to
+        ? query.from == first.to && query.to == first.from
+        : connectionQueries.lastOrNull == query.reversed;
+    connectionQueries.add(query);
+    _maybeFail();
+    if (failConnections case final e?) throw e;
+    if (connectionRelease case final release?) await Future.any([release.future, ?cancel]);
+    return reverse ? reverseConnectionResult : connectionResult;
+  }
+
+  /// The stored red-flagged classes (F12.8); `saveFlaggedClasses` replaces them.
+  List<ConnectionClassRef> flagged = const [];
+
+  @override
+  Future<List<ConnectionClassRef>> flaggedClasses() async {
+    calls.add('flaggedClasses');
+    _maybeFail();
+    return flagged;
+  }
+
+  @override
+  Future<void> saveFlaggedClasses(List<ConnectionClassRef> classes) async {
+    calls.add('saveFlaggedClasses ${classes.map((c) => c.simpleName).join(',')}');
+    flagged = classes;
+  }
+
+  /// What `configLinkSites` returns.
+  List<ConfigLinkSiteEntity> configSites = const [
+    ConfigLinkSiteEntity(
+      sha256: 'web',
+      archivePath: '/data/app.ear!/web.war',
+      entryName: 'WEB-INF/applicationContext.xml',
+      line: 12,
+    ),
+  ];
+
+  @override
+  Future<List<ConfigLinkSiteEntity>> configLinkSites(ConnectionClassEntity from, ConnectionClassEntity to) async {
+    calls.add('configLinkSites ${from.simpleName} -> ${to.simpleName}');
+    _maybeFail();
+    return configSites;
+  }
+
+  static const connectionA = ConnectionClassEntity(
+    sha256: 'web',
+    archivePath: '/data/app.ear!/web.war',
+    entryName: 'WEB-INF/classes/com/acme/web/Controller.class',
+    className: 'com/acme/web/Controller',
+  );
+  static const connectionB = ConnectionClassEntity(
+    sha256: 'core',
+    archivePath: '/data/app.ear!/lib/core.jar',
+    entryName: 'com/acme/core/Repo.class',
+    className: 'com/acme/core/Repo',
+  );
+  static const connectionC = ConnectionClassEntity(
+    sha256: 'util',
+    archivePath: '/data/app.ear!/web.war!/WEB-INF/lib/util.jar',
+    entryName: 'com/acme/util/Strings.class',
+    className: 'com/acme/util/Strings',
+  );
+  static const connectionD = ConnectionClassEntity(
+    sha256: 'core',
+    archivePath: '/data/app.ear!/lib/core.jar',
+    entryName: 'com/acme/core/Entity.class',
+    className: 'com/acme/core/Entity',
+  );
+
+  /// Controller → Repo → Entity and Controller → Strings → Repo → Entity.
+  static const sampleConnections = ConnectionResultEntity(
+    classes: [connectionA, connectionB, connectionD, connectionC],
+    paths: [
+      [0, 1, 2],
+      [0, 3, 1, 2],
+    ],
+    links: {
+      (0, 1): {ConnectionType.method},
+      (1, 2): {ConnectionType.typeUse, ConnectionType.generic},
+      (0, 3): {ConnectionType.configuration},
+      (3, 1): {ConnectionType.reflection},
+    },
+  );
 }

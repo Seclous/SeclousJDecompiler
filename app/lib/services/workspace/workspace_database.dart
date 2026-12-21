@@ -227,7 +227,9 @@ class XrefClasses extends Table {
 }
 
 /// A reference from a class to a class (`kind` 0), field (1) or method (2) of another class, once per
-/// class and target. Name ids point into [XrefNames]; [nameId] / [descriptorId] are 0 for class references.
+/// class and target; `kind` 3 = a class named only implicitly (generic signature, reflection string; F12), which
+/// *Usages*, archive dependencies and unresolved references ignore. Name ids point into [XrefNames]; [nameId] /
+/// [descriptorId] are 0 for class references.
 @DataClassName('XrefRefRow')
 @TableIndex(name: 'xref_refs_target', columns: {#ownerId, #kind, #nameId, #descriptorId})
 @TableIndex(name: 'xref_refs_class', columns: {#classId})
@@ -240,6 +242,26 @@ class XrefRefs extends Table {
 
   /// How often the class's bytecode uses the member (instructions + method-reference sites); 1 for class refs.
   IntColumn get useCount => integer().withDefault(const Constant(1))();
+
+  /// For class references (kinds 0 and 3): how the class names the target, bits of `XrefService.flag*`
+  /// (inheritance, annotation, type use, generic signature, reflection string); 0 when only members are used.
+  IntColumn get flags => integer().withDefault(const Constant(0))();
+}
+
+/// A link between two classes read from a configuration file of an archive (F12.6): `META-INF/services`,
+/// `ejb-jar.xml`, Spring XML. Names are [XrefNames] ids, resolved like references from the archive.
+@DataClassName('XrefConfigLinkRow')
+@TableIndex(name: 'xref_config_links_from', columns: {#fromNameId})
+@TableIndex(name: 'xref_config_links_to', columns: {#toNameId})
+@TableIndex(name: 'xref_config_links_archive', columns: {#archiveSha256})
+class XrefConfigLinks extends Table {
+  TextColumn get archiveSha256 => text().references(IndexedArchives, #sha256, onDelete: KeyAction.cascade)();
+  TextColumn get entryName => text()();
+
+  /// 1-based line of the file that makes the link.
+  IntColumn get line => integer()();
+  IntColumn get fromNameId => integer()();
+  IntColumn get toNameId => integer()();
 }
 
 /// Archive → archive dependencies derived from the references (F6.3), recomputed after every index run.
@@ -290,6 +312,7 @@ class XrefUnresolved extends Table {
     XrefNames,
     XrefClasses,
     XrefRefs,
+    XrefConfigLinks,
     XrefArchiveDeps,
     XrefUnresolved,
   ],
@@ -307,7 +330,9 @@ final class WorkspaceDatabase extends _$WorkspaceDatabase {
   /// 8: `xref_refs.use_count` (how often a class uses a member; a v6/v7 index is dropped and rebuilt).
   /// 9: search index (`search_names`, `search_docs` + FTS5 trigram tables, see `SearchSchema`); filled by the
   ///    *Index* job, so a v6–v8 index is dropped and rebuilt.
-  static const currentSchemaVersion = 9;
+  /// 10: connection types (F12): `xref_refs.flags`, kind 3 (implicit class names), `xref_config_links`; a v6–v9
+  ///    index is dropped and rebuilt.
+  static const currentSchemaVersion = 10;
 
   /// Identifies the file as a workspace of this app (`PRAGMA application_id`, ASCII "SJDC").
   static const applicationId = 0x534A4443;
@@ -359,16 +384,19 @@ final class WorkspaceDatabase extends _$WorkspaceDatabase {
         await m.createTable(xrefUnresolved);
       }
       if (from >= 6 && from < 8) await m.addColumn(xrefRefs, xrefRefs.useCount);
+      if (from >= 6 && from < 10) await m.addColumn(xrefRefs, xrefRefs.flags);
+      if (from < 10) await m.createTable(xrefConfigLinks);
       if (from < 9) {
         for (final statement in SearchSchema.statements) {
           await customStatement(statement);
         }
         await customStatement(SearchSchema.indexCachedSources);
       }
-      if (from >= 6 && from < 9) {
-        // v8 counts uses per reference (v6 also lacked a class's own members), v9 adds the search index: the old
-        // index can't be completed in place, so drop it; the next *Index* run rebuilds it.
+      if (from >= 6 && from < 10) {
+        // v8 counts uses per reference (v6 also lacked a class's own members), v9 adds the search index, v10 the
+        // connection types: the old index can't be completed in place, so drop it; the next *Index* run rebuilds it.
         for (final table in const [
+          'xref_config_links',
           'xref_refs',
           'xref_classes',
           'xref_names',

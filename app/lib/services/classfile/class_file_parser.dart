@@ -101,6 +101,12 @@ abstract final class ClassFileParser {
       final access = r.u2();
       final thisClass = pool.className(r.u2()) ?? (throw const ClassFileFormatException('Missing this_class'));
       final types = <String>{};
+      final typeUses = <String>{};
+      final annotationTypes = <String>{};
+      final signatureTypes = <String>{};
+      final classConstants = <int, String>{}; // constant-pool index -> class name
+      final ownerIndexes = <int>{}; // class constants used as owners of member refs
+      final classOperands = <int>{}; // constant-pool indexes used by new / checkcast / instanceof / ldc / …
       final members = <MemberRefIn>{};
       // Member reference at each constant-pool index; instructions point at these.
       final refAt = <int, MemberRefIn>{};
@@ -121,7 +127,10 @@ abstract final class ClassFileParser {
       for (var i = 1; i <= pool.count; i++) {
         switch (pool.tag(i)) {
           case _class:
-            if (pool.className(i) case final name?) addType(name);
+            if (pool.className(i) case final name?) {
+              addType(name);
+              classConstants[i] = name;
+            }
           case _string:
             if (pool.utf8OrNull(pool.value(i)) case final value?) strings.add(value);
           case _fieldRef || _methodRef || _interfaceMethodRef:
@@ -131,7 +140,8 @@ abstract final class ClassFileParser {
             final name = pool.utf8OrNull(nameAndType >> 16);
             final descriptor = pool.utf8OrNull(nameAndType & 0xFFFF);
             if (owner == null || name == null || descriptor == null) continue;
-            addDescriptorTypes(descriptor, types);
+            addDescriptorTypes(descriptor, typeUses);
+            ownerIndexes.add(value >> 16);
             if (owner.startsWith('[')) continue; // e.g. `[I.clone()`: no class member.
             final ref = MemberRefIn(
               kind: pool.tag(i) == _fieldRef ? MemberRefKindIn.field : MemberRefKindIn.method,
@@ -142,15 +152,17 @@ abstract final class ClassFileParser {
             members.add(ref);
             refAt[i] = ref;
           case _methodType:
-            if (pool.utf8OrNull(pool.value(i)) case final descriptor?) addDescriptorTypes(descriptor, types);
+            if (pool.utf8OrNull(pool.value(i)) case final descriptor?) addDescriptorTypes(descriptor, typeUses);
           case _dynamic || _invokeDynamic:
             final nameAndType = pool.value(pool.value(i) & 0xFFFF);
-            if (pool.utf8OrNull(nameAndType & 0xFFFF) case final descriptor?) addDescriptorTypes(descriptor, types);
+            if (pool.utf8OrNull(nameAndType & 0xFFFF) case final descriptor?) {
+              addDescriptorTypes(descriptor, typeUses);
+            }
         }
       }
 
-      r.skip(2); // super_class: a CONSTANT_Class entry, collected above.
-      r.skip(r.u2() * 2); // Interfaces: CONSTANT_Class entries, collected above.
+      // super_class and interfaces: CONSTANT_Class entries, collected above.
+      final superIndexes = {r.u2(), for (var i = r.u2(); i > 0; i--) r.u2()};
 
       void readAttributes({bool code = false}) {
         for (var a = r.u2(); a > 0; a--) {
@@ -158,9 +170,11 @@ abstract final class ClassFileParser {
           final length = r.u4();
           final end = r.offset + length;
           if (_annotationAttributes.contains(name)) {
-            _readAnnotationTypes(r.bytes(length), name, pool, types);
+            _readAnnotationTypes(r.bytes(length), name, pool, annotationTypes);
           } else if (code && name == 'Code') {
-            _countCodeUses(r.bytes(length), uses, indyUses);
+            _countCodeUses(r.bytes(length), uses, indyUses, classOperands);
+          } else if (name == 'Signature' && length == 2) {
+            if (pool.utf8OrNull(r.u2()) case final signature?) addSignatureTypes(signature, signatureTypes);
           } else if (name == 'BootstrapMethods') {
             bootstrapArguments = _bootstrapArguments(r.bytes(length));
           }
@@ -173,7 +187,7 @@ abstract final class ClassFileParser {
           final memberAccess = r.u2();
           final name = pool.utf8(r.u2());
           final descriptor = pool.utf8(r.u2());
-          addDescriptorTypes(descriptor, types);
+          addDescriptorTypes(descriptor, typeUses);
           if (memberAccess & _accSynthetic == 0 && name != '<clinit>') {
             declared.add(
               DeclaredMemberIn(
@@ -208,12 +222,40 @@ abstract final class ClassFileParser {
       // A reference no instruction uses (an annotation default, a stripped method body) still counts once.
       useCounts.updateAll((_, count) => count < 1 ? 1 : count);
 
-      types.remove(thisClass);
+      // A class constant is a type use unless it only names a supertype or the owner of member references; the
+      // operands of new / checkcast / instanceof / anewarray / multianewarray / ldc are type uses in any case.
+      final supertypes = <String>{};
+      for (final MapEntry(key: index, value: name) in classConstants.entries) {
+        final element = <String>{};
+        if (name.startsWith('[')) {
+          addDescriptorTypes(name, element);
+        } else {
+          element.add(name);
+        }
+        if (superIndexes.contains(index)) supertypes.addAll(element);
+        if (classOperands.contains(index) || (!superIndexes.contains(index) && !ownerIndexes.contains(index))) {
+          typeUses.addAll(element);
+        }
+      }
+      types
+        ..addAll(typeUses)
+        ..addAll(annotationTypes)
+        ..remove(thisClass);
+      for (final set in [typeUses, annotationTypes, supertypes]) {
+        set.remove(thisClass);
+      }
+      signatureTypes
+        ..removeAll(types)
+        ..remove(thisClass);
       return ClassReferencesIn(
         major: major,
         accessFlags: access,
         thisClass: thisClass,
         types: types,
+        supertypes: supertypes,
+        annotationTypes: annotationTypes,
+        typeUses: typeUses,
+        signatureTypes: signatureTypes,
         members: members,
         useCounts: useCounts,
         strings: strings,
@@ -229,7 +271,7 @@ abstract final class ClassFileParser {
 
   /// Counts, in a `Code` attribute body, the field / method instructions per constant-pool index ([uses]) and the
   /// `invokedynamic` instructions per InvokeDynamic constant ([indyUses]). Stops quietly at malformed code.
-  static void _countCodeUses(Uint8List body, Map<int, int> uses, Map<int, int> indyUses) {
+  static void _countCodeUses(Uint8List body, Map<int, int> uses, Map<int, int> indyUses, Set<int> classOperands) {
     final r = _Reader(body);
     try {
       r.skip(4); // max_stack, max_locals
@@ -244,6 +286,10 @@ abstract final class ClassFileParser {
           } else {
             uses[index] = (uses[index] ?? 0) + 1;
           }
+        } else if (op == 0xBB || op == 0xBD || op == 0xC0 || op == 0xC1 || op == 0xC5 || op == 0x13) {
+          classOperands.add(code[pc + 1] << 8 | code[pc + 2]); // new, anewarray, checkcast, instanceof, …, ldc_w
+        } else if (op == 0x12) {
+          classOperands.add(code[pc + 1]); // ldc
         }
         final length = _instructionLength(code, pc);
         if (length <= 0) return;
@@ -373,6 +419,102 @@ abstract final class ClassFileParser {
         i++;
       }
     }
+  }
+
+  /// Adds every class named in a generic signature (JVMS §4.7.9.1: class, field or method signature) to [types]:
+  /// `Ljava/util/List<Lcom/acme/Foo;>;` gives `java/util/List` and `com/acme/Foo`; an inner class suffix
+  /// (`Lcom/acme/Outer<TT;>.Inner;`) gives `com/acme/Outer` and `com/acme/Outer$Inner`. Type variables are skipped.
+  /// Stops quietly at malformed input, keeping what was read.
+  static void addSignatureTypes(String signature, Set<String> types) {
+    var i = 0;
+    int at() => i < signature.length ? signature.codeUnitAt(i) : -1;
+
+    void referenceType() {
+      switch (at()) {
+        case 0x4C: // 'L': class type, type arguments, inner class suffixes
+          i++;
+          final start = i;
+          while (i < signature.length && !'<;.'.contains(signature[i])) {
+            i++;
+          }
+          var name = signature.substring(start, i);
+          if (name.isNotEmpty) types.add(name);
+          while (true) {
+            if (at() == 0x3C) {
+              // '<': type arguments
+              i++;
+              while (i < signature.length && at() != 0x3E) {
+                final before = i;
+                if (at() == 0x2A) {
+                  i++; // '*'
+                } else {
+                  if (at() == 0x2B || at() == 0x2D) i++; // '+' / '-'
+                  referenceType();
+                }
+                if (i == before) return;
+              }
+              i++; // '>'
+            }
+            if (at() == 0x2E) {
+              // '.': inner class of the parameterized outer class
+              i++;
+              final start = i;
+              while (i < signature.length && !'<;.'.contains(signature[i])) {
+                i++;
+              }
+              name = '$name\$${signature.substring(start, i)}';
+              types.add(name);
+              continue;
+            }
+            break;
+          }
+          if (at() == 0x3B) i++; // ';'
+        case 0x54: // 'T': type variable
+          final end = signature.indexOf(';', i);
+          i = end < 0 ? signature.length : end + 1;
+        case 0x5B: // '['
+          i++;
+          referenceType();
+        default:
+          i++; // base type (B C D F I J S Z V) or a marker
+      }
+    }
+
+    // Type parameters: `<T:Lbound;U::Lbound;>`.
+    if (at() == 0x3C) {
+      i++;
+      while (i < signature.length && at() != 0x3E) {
+        final colon = signature.indexOf(':', i);
+        if (colon < 0) return;
+        i = colon;
+        while (at() == 0x3A) {
+          i++;
+          if (at() != 0x3A && at() != 0x3E) referenceType();
+        }
+      }
+      i++;
+    }
+    while (i < signature.length) {
+      final c = at();
+      if (c == 0x28 || c == 0x29 || c == 0x5E) {
+        i++; // '(' ')' '^'
+      } else {
+        referenceType();
+      }
+    }
+  }
+
+  static final _qualifiedClassName = RegExp(r'^[A-Za-z_$][\w$]*(?:[./][A-Za-z_$][\w$]*)+$');
+
+  /// The internal name of the class a string constant names exactly (`com.acme.Foo`, `com/acme/Foo$Bar`), or `null`.
+  /// Needs a package and a simple name starting with an upper-case letter (Java naming), so that property keys
+  /// such as `server.port` don't count; at most 512 characters.
+  static String? classNameInString(String value) {
+    if (value.length > 512 || !_qualifiedClassName.hasMatch(value)) return null;
+    final internal = value.replaceAll('.', '/');
+    final simple = internal.substring(internal.lastIndexOf('/') + 1);
+    final first = simple.codeUnitAt(0);
+    return first >= 0x41 && first <= 0x5A ? internal : null;
   }
 
   static _ConstantPool _readConstantPool(_Reader r) {

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -31,10 +32,11 @@ final class XrefService {
   /// Default maximum rows of the list queries.
   static const defaultLimit = 2000;
 
-  /// Kinds stored in `xref_refs.kind`.
-  static const kindType = 0;
-  static const kindField = 1;
-  static const kindMethod = 2;
+  /// Kinds stored in `xref_refs.kind` (see [RefKindIn]).
+  static const kindType = RefKindIn.type;
+  static const kindField = RefKindIn.field;
+  static const kindMethod = RefKindIn.method;
+  static const kindImplicitType = RefKindIn.implicitType;
 
   final WorkspaceStoreService _workspaces;
   final XrefIsolateRunner _runner;
@@ -220,15 +222,25 @@ final class XrefService {
         );
         await database.customStatement(
           '''
-          INSERT INTO xref_refs (class_id, kind, owner_id, name_id, descriptor_id, use_count)
+          INSERT INTO xref_refs (class_id, kind, owner_id, name_id, descriptor_id, use_count, flags)
           SELECT ? + json_extract(j.value, '\$[0]'), json_extract(j.value, '\$[1]'), o.id, COALESCE(n.id, 0),
-            COALESCE(d.id, 0), COALESCE(json_extract(j.value, '\$[5]'), 1)
+            COALESCE(d.id, 0), COALESCE(json_extract(j.value, '\$[5]'), 1), COALESCE(json_extract(j.value, '\$[6]'), 0)
           FROM json_each(?) j
           JOIN temp.xref_map o ON o.local = json_extract(j.value, '\$[2]')
           LEFT JOIN temp.xref_map n ON n.local = json_extract(j.value, '\$[3]')
           LEFT JOIN temp.xref_map d ON d.local = json_extract(j.value, '\$[4]')
         ''',
           [base, archive.refsJson],
+        );
+        await database.customStatement(
+          '''
+          INSERT INTO xref_config_links (archive_sha256, entry_name, line, from_name_id, to_name_id)
+          SELECT ?, json_extract(j.value, '\$[0]'), json_extract(j.value, '\$[1]'), f.id, t.id
+          FROM json_each(?) j
+          JOIN temp.xref_map f ON f.local = json_extract(j.value, '\$[2]')
+          JOIN temp.xref_map t ON t.local = json_extract(j.value, '\$[3]')
+        ''',
+          [archive.sha256, archive.configLinksJson],
         );
         await database.customStatement(
           '''
@@ -289,7 +301,7 @@ final class XrefService {
       FROM xref_refs r
       JOIN xref_classes c ON c.id = r.class_id
       JOIN xref_classes d ON d.name_id = r.owner_id AND d.archive_sha256 <> c.archive_sha256
-      WHERE NOT EXISTS (
+      WHERE r.kind <> $kindImplicitType AND NOT EXISTS (
         SELECT 1 FROM xref_classes s WHERE s.name_id = r.owner_id AND s.archive_sha256 = c.archive_sha256
       )
       GROUP BY c.archive_sha256, d.archive_sha256
@@ -301,7 +313,7 @@ final class XrefService {
       FROM xref_refs r
       JOIN xref_classes c ON c.id = r.class_id
       JOIN xref_names n ON n.id = r.owner_id
-      WHERE n.platform = 0 AND NOT EXISTS (SELECT 1 FROM xref_classes d WHERE d.name_id = r.owner_id)
+      WHERE r.kind <> $kindImplicitType AND n.platform = 0 AND NOT EXISTS (SELECT 1 FROM xref_classes d WHERE d.name_id = r.owner_id)
       GROUP BY c.archive_sha256, r.owner_id
     ''');
   });
@@ -365,7 +377,7 @@ final class XrefService {
           WHERE r.owner_id = (SELECT id FROM xref_names WHERE name = ?1)
             ${member ? 'AND r.kind = ?2 AND r.name_id = (SELECT id FROM xref_names WHERE name = ?3) '
                     'AND r.descriptor_id = (SELECT id FROM xref_names WHERE name = ?4)' : ''}
-            ${member ? '' : 'AND c.name_id <> r.owner_id'}
+            ${member ? '' : 'AND c.name_id <> r.owner_id AND r.kind <> $kindImplicitType'}
           GROUP BY c.id
           HAVING archive_path IS NOT NULL
           ORDER BY cn.name, archive_path
@@ -463,6 +475,7 @@ final class XrefService {
             WHERE c.archive_sha256 = ?1
               AND (c.entry_name = ?2 OR (?3 AND substr(c.entry_name, 1, length(?4)) = ?4))
               AND r.owner_id <> c.name_id -- a class doesn't use itself (only its own members are indexed)
+              AND r.kind <> $kindImplicitType
             GROUP BY r.owner_id
           ) u
           LEFT JOIN xref_classes d ON d.id = u.def_id
@@ -561,6 +574,46 @@ final class XrefService {
           archiveCount: row.read<int>('archives'),
         ),
     ];
+  }
+
+  /// `workspace_meta` key of the red-flagged classes of the connection finder (F12.8): JSON list of
+  /// `{"sha256", "archivePath", "entryName"}`.
+  static const flaggedClassesKey = 'connectionFlags';
+
+  /// The red-flagged classes of the open workspace, in the order they were flagged; malformed data counts as none.
+  Future<List<FlaggedClassIn>> flaggedClasses() async {
+    final database = _open().database;
+    final row = await (database.select(
+      database.workspaceMeta,
+    )..where((t) => t.key.equals(flaggedClassesKey))).getSingleOrNull();
+    if (row == null) return const [];
+    try {
+      final decoded = jsonDecode(row.value);
+      return decoded is List
+          ? [
+              for (final e in decoded)
+                if (e case {
+                  'sha256': final String sha256,
+                  'archivePath': final String archivePath,
+                  'entryName': final String entryName,
+                })
+                  FlaggedClassIn(sha256: sha256, archivePath: archivePath, entryName: entryName),
+            ]
+          : const [];
+    } on FormatException {
+      return const [];
+    }
+  }
+
+  /// Replaces the red-flagged classes of the open workspace.
+  Future<void> saveFlaggedClasses(List<FlaggedClassIn> classes) async {
+    final database = _open().database;
+    final json = jsonEncode([
+      for (final c in classes) {'sha256': c.sha256, 'archivePath': c.archivePath, 'entryName': c.entryName},
+    ]);
+    await database
+        .into(database.workspaceMeta)
+        .insertOnConflictUpdate(WorkspaceMetaCompanion.insert(key: flaggedClassesKey, value: json));
   }
 }
 

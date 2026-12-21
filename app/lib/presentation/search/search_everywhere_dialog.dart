@@ -28,6 +28,16 @@ Future<SearchTarget?> showSearchEverywhere(
   builder: (_) => SearchEverywhereDialog(initialTab: tab, archive: archive, onPin: onPin),
 );
 
+/// Search Everywhere as a class picker ([SearchEverywhereDialog.pickTitle]): the picked class, `null` when dismissed.
+Future<OpenFileTarget?> showClassPicker(BuildContext context, {required String title, String initialQuery = ''}) async {
+  final target = await showDialog<SearchTarget>(
+    context: context,
+    barrierColor: Colors.black26,
+    builder: (_) => SearchEverywhereDialog(pickTitle: title, initialQuery: initialQuery),
+  );
+  return target is OpenFileTarget ? target : null;
+}
+
 /// Search Everywhere / Go to File, like the JetBrains popup: tabs *All · Classes · Members · Files · Archives*
 /// (Tab / Shift+Tab switch, Ctrl+Shift+F = *All*, Ctrl+Shift+N = *Files*), live results while typing, ↑↓ select,
 /// Enter opens, Esc closes. `Foo:42` opens at line 42. Every tab can be filtered by a file mask and an archive
@@ -44,7 +54,21 @@ final class SearchEverywhereDialog extends ConsumerStatefulWidget {
 
   final ValueChanged<NameSearchRequest>? onPin;
 
-  const SearchEverywhereDialog({this.initialTab = NameSearchTab.all, this.archive, this.onPin, super.key});
+  /// Class picker mode (connection finder, F12): this title instead of the tabs, only *Classes*, starting with
+  /// [initialQuery] (selected) and unfiltered; it neither reads nor changes the search history or the session's filters.
+  final String? pickTitle;
+  final String initialQuery;
+
+  const SearchEverywhereDialog({
+    this.initialTab = NameSearchTab.all,
+    this.archive,
+    this.onPin,
+    this.pickTitle,
+    this.initialQuery = '',
+    super.key,
+  });
+
+  bool get picking => pickTitle != null;
 
   static const debounce = Duration(milliseconds: 120);
 
@@ -80,6 +104,18 @@ final class _SearchEverywhereDialogState extends ConsumerState<SearchEverywhereD
   @override
   void initState() {
     super.initState();
+    if (widget.picking) {
+      _tab = NameSearchTab.classes;
+      _filter = NameSearchFilter.none;
+      _mask = TextEditingController();
+      _text.value = TextEditingValue(
+        text: widget.initialQuery,
+        selection: TextSelection(baseOffset: 0, extentOffset: widget.initialQuery.length),
+      );
+      _query = widget.initialQuery;
+      _initialized = true;
+      return;
+    }
     final session = ref.read(nameSearchFilterProvider);
     _filter = widget.archive == null ? session : session.copyWith(archive: () => widget.archive);
     _mask = TextEditingController(text: _filter.mask);
@@ -120,7 +156,9 @@ final class _SearchEverywhereDialogState extends ConsumerState<SearchEverywhereD
   }
 
   /// Every way out of the popup (a hit, pin, Esc, a click outside) records the query.
-  void _recordQuery() => unawaited(ref.read(searchHistoryProvider.notifier).record(_text.text));
+  void _recordQuery() {
+    if (!widget.picking) unawaited(ref.read(searchHistoryProvider.notifier).record(_text.text));
+  }
 
   /// A query from the history menu: searched at once, cursor at the end.
   void _pickHistory(String query) {
@@ -186,10 +224,13 @@ final class _SearchEverywhereDialogState extends ConsumerState<SearchEverywhereD
     });
   }
 
-  void _selectTab(NameSearchTab tab) => setState(() {
-    _tab = tab;
-    _selected = 0;
-  });
+  void _selectTab(NameSearchTab tab) {
+    if (widget.picking) return;
+    setState(() {
+      _tab = tab;
+      _selected = 0;
+    });
+  }
 
   void _cycleTab(int delta) {
     const tabs = NameSearchTab.values;
@@ -243,7 +284,7 @@ final class _SearchEverywhereDialogState extends ConsumerState<SearchEverywhereD
     if (_selected >= _shown.length) _selected = _shown.isEmpty ? 0 : _shown.length - 1;
     final indexed = ref.watch(xrefSummaryProvider).value?.indexedArchiveCount ?? 0;
     final size = MediaQuery.sizeOf(context);
-    final history = ref.watch(searchHistoryProvider).value ?? const <String>[];
+    final history = widget.picking ? const <String>[] : ref.watch(searchHistoryProvider).value ?? const <String>[];
     final loading = state?.isLoading ?? false;
 
     return PopScope(
@@ -282,23 +323,33 @@ final class _SearchEverywhereDialogState extends ConsumerState<SearchEverywhereD
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(Spacing.m, Spacing.s, Spacing.m, 0),
-                      child: Wrap(
-                        spacing: Spacing.xs,
-                        children: [
-                          for (final tab in NameSearchTab.values)
-                            ChoiceChip(
-                              key: Key('searchEverywhere.tab.${tab.name}'),
-                              label: Text(searchTabLabel(tab, l10n)),
-                              selected: tab == _tab,
-                              showCheckmark: false,
-                              visualDensity: VisualDensity.compact,
-                              onSelected: (_) => _selectTab(tab),
-                            ),
-                        ],
+                    if (widget.pickTitle case final title?)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(Spacing.m, Spacing.m, Spacing.m, 0),
+                        child: Text(
+                          title,
+                          key: const Key('searchEverywhere.pickTitle'),
+                          style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                        ),
+                      )
+                    else
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(Spacing.m, Spacing.s, Spacing.m, 0),
+                        child: Wrap(
+                          spacing: Spacing.xs,
+                          children: [
+                            for (final tab in NameSearchTab.values)
+                              ChoiceChip(
+                                key: Key('searchEverywhere.tab.${tab.name}'),
+                                label: Text(searchTabLabel(tab, l10n)),
+                                selected: tab == _tab,
+                                showCheckmark: false,
+                                visualDensity: VisualDensity.compact,
+                                onSelected: (_) => _selectTab(tab),
+                              ),
+                          ],
+                        ),
                       ),
-                    ),
                     _FilterBar(
                       filter: _filter,
                       mask: _mask,
@@ -318,7 +369,11 @@ final class _SearchEverywhereDialogState extends ConsumerState<SearchEverywhereD
                         decoration: InputDecoration(
                           isDense: true,
                           prefixIcon: const Icon(Icons.search, size: 20),
-                          hintText: _tab == NameSearchTab.files ? l10n.searchGoToFileHint : l10n.searchEverywhereHint,
+                          hintText: widget.picking
+                              ? l10n.searchPickClassHint
+                              : _tab == NameSearchTab.files
+                              ? l10n.searchGoToFileHint
+                              : l10n.searchEverywhereHint,
                           border: const OutlineInputBorder(),
                           suffixIcon: !loading && history.isEmpty
                               ? null
@@ -383,7 +438,12 @@ final class _SearchEverywhereDialogState extends ConsumerState<SearchEverywhereD
                       padding: const EdgeInsets.symmetric(horizontal: Spacing.m, vertical: Spacing.xs),
                       child: Row(
                         children: [
-                          Expanded(child: Text(l10n.searchEverywhereFooter, style: theme.textTheme.bodySmall)),
+                          Expanded(
+                            child: Text(
+                              widget.picking ? l10n.searchPickClassFooter : l10n.searchEverywhereFooter,
+                              style: theme.textTheme.bodySmall,
+                            ),
+                          ),
                           if (widget.onPin != null)
                             PopupOwner(
                               child: AppTooltip(
