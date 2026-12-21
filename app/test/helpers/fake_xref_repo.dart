@@ -257,6 +257,22 @@ final class FakeXrefRepo implements XrefRepo {
     return reverse ? reverseConnectionResult : connectionResult;
   }
 
+  /// What `findMeetings` returns.
+  ConnectionMeetingsEntity meetingsResult = sampleMeetings;
+
+  /// Queries `findMeetings` was called with.
+  final meetingQueries = <ConnectionMeetingQuery>[];
+
+  @override
+  Future<ConnectionMeetingsEntity> findMeetings(ConnectionMeetingQuery query, {Future<void>? cancel}) async {
+    calls.add('findMeetings ${query.query.from.simpleName} ${query.query.to.simpleName} ${query.flags.length}');
+    meetingQueries.add(query);
+    _maybeFail();
+    if (failConnections case final e?) throw e;
+    if (connectionRelease case final release?) await Future.any([release.future, ?cancel]);
+    return meetingsResult;
+  }
+
   /// The stored red-flagged classes (F12.8); `saveFlaggedClasses` replaces them.
   List<ConnectionClassRef> flagged = const [];
 
@@ -313,6 +329,32 @@ final class FakeXrefRepo implements XrefRepo {
     archivePath: '/data/app.ear!/lib/core.jar',
     entryName: 'com/acme/core/Entity.class',
     className: 'com/acme/core/Entity',
+  );
+
+  static const meetingPoint = ConnectionClassEntity(
+    sha256: 'util',
+    archivePath: '/data/app.ear!/web.war!/WEB-INF/lib/util.jar',
+    entryName: 'com/acme/util/Ids.class',
+    className: 'com/acme/util/Ids',
+  );
+
+  /// Meeting points of Controller and Entity: Strings uses both (Strings → Controller, Strings → Repo → Entity);
+  /// both use Ids (Controller → Ids, Entity → Ids).
+  static const sampleMeetings = ConnectionMeetingsEntity(
+    classes: [connectionA, connectionD, connectionC, connectionB, meetingPoint],
+    users: [
+      ConnectionMeeting(point: 2, first: [2, 0], second: [2, 3, 1]),
+    ],
+    dependencies: [
+      ConnectionMeeting(point: 4, first: [0, 4], second: [1, 4]),
+    ],
+    links: {
+      (2, 0): {ConnectionType.method},
+      (2, 3): {ConnectionType.typeUse},
+      (3, 1): {ConnectionType.typeUse},
+      (0, 4): {ConnectionType.method},
+      (1, 4): {ConnectionType.field},
+    },
   );
 
   /// Controller → Repo → Entity and Controller → Strings → Repo → Entity.

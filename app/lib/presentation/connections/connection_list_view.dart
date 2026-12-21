@@ -82,19 +82,16 @@ final class _ConnectionListViewState extends State<ConnectionListView> {
         key: Key('${widget.keyPrefix}.list'),
         controller: _scroll,
         itemCount: result.paths.length,
-        itemBuilder: (context, i) => _PathCard(
-          keyPrefix: widget.keyPrefix,
-          index: i,
-          path: [for (final c in result.paths[i]) result.classes[c]],
+        itemBuilder: (context, i) => _ChainsCard(
+          keyPrefix: '${widget.keyPrefix}.path.$i',
+          label: context.l10n.connectionsHops(result.paths[i].length - 1),
+          chains: [_chainOf(result.classes, result.paths[i], result.typesOf)],
           onFlag: widget.onFlag,
-          hopTypes: [
-            for (var j = 0; j + 1 < result.paths[i].length; j++)
-              result.typesOf(result.paths[i][j], result.paths[i][j + 1]),
-          ],
           expanded: widget.selectedPath == i,
           onToggle: () => widget.onSelectPath(widget.selectedPath == i ? null : i),
-          isHopExpanded: (hop) => _hops.contains((i, hop)),
-          onToggleHop: (hop) => setState(() => _hops.contains((i, hop)) ? _hops.remove((i, hop)) : _hops.add((i, hop))),
+          isHopExpanded: (_, hop) => _hops.contains((i, hop)),
+          onToggleHop: (_, hop) =>
+              setState(() => _hops.contains((i, hop)) ? _hops.remove((i, hop)) : _hops.add((i, hop))),
           onOpenClass: widget.onOpenClass,
           onOpenUse: widget.onOpenUse,
           onOpenConfigSite: widget.onOpenConfigSite,
@@ -104,28 +101,143 @@ final class _ConnectionListViewState extends State<ConnectionListView> {
   }
 }
 
-final class _PathCard extends StatelessWidget {
-  final String keyPrefix;
-  final int index;
-  final List<ConnectionClassEntity> path;
+/// A chain's classes and the connection types of each of its hops.
+typedef _Chain = ({List<ConnectionClassEntity> classes, List<Set<ConnectionType>> hops});
+
+_Chain _chainOf(
+  List<ConnectionClassEntity> classes,
+  List<int> path,
+  Set<ConnectionType> Function(int from, int to) typesOf,
+) => (
+  classes: [for (final c in path) classes[c]],
+  hops: [for (var j = 0; j + 1 < path.length; j++) typesOf(path[j], path[j + 1])],
+);
+
+/// The meeting points of two classes as a list (F12.9): *Common users*, then *Common dependencies*, each fewest hops
+/// first. A meeting point shows its two chains in the direction of their links; it expands (= is selected) into the
+/// hops of both, which expand into their uses like a chain's.
+final class ConnectionMeetingListView extends StatefulWidget {
+  final ConnectionMeetingsEntity meetings;
+
+  /// Index into [ConnectionMeetingsEntity.all].
+  final int? selected;
+  final ValueChanged<int?> onSelect;
+  final OpenConnectionClass onOpenClass;
+  final OpenConnectionUse onOpenUse;
+  final OpenConfigLinkSite onOpenConfigSite;
   final OpenConnectionClass? onFlag;
 
-  /// Connection types of each hop.
-  final List<Set<ConnectionType>> hopTypes;
+  const ConnectionMeetingListView({
+    required this.meetings,
+    required this.onSelect,
+    required this.onOpenClass,
+    required this.onOpenUse,
+    required this.onOpenConfigSite,
+    this.selected,
+    this.onFlag,
+    super.key,
+  });
+
+  @override
+  State<ConnectionMeetingListView> createState() => _ConnectionMeetingListViewState();
+}
+
+final class _ConnectionMeetingListViewState extends State<ConnectionMeetingListView> {
+  final _scroll = ScrollController();
+
+  /// Expanded hops: (meeting point, chain, hop).
+  final _hops = <(int, int, int)>{};
+
+  @override
+  void didUpdateWidget(ConnectionMeetingListView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.meetings, widget.meetings)) _hops.clear();
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final meetings = widget.meetings;
+    final all = meetings.all;
+    Widget header(String key, String text) => Padding(
+      key: Key(key),
+      padding: const EdgeInsets.only(top: Spacing.s, bottom: Spacing.xs),
+      child: Text(text, style: theme.textTheme.titleSmall),
+    );
+    Widget card(int i) {
+      final m = all[i];
+      return _ChainsCard(
+        keyPrefix: 'connections.meeting.$i',
+        label: l10n.connectionsMeetingHops(m.firstHops, m.secondHops),
+        chains: [
+          for (final chain in [m.first, m.second]) _chainOf(meetings.classes, chain, meetings.typesOf),
+        ],
+        onFlag: widget.onFlag,
+        expanded: widget.selected == i,
+        onToggle: () => widget.onSelect(widget.selected == i ? null : i),
+        isHopExpanded: (chain, hop) => _hops.contains((i, chain, hop)),
+        onToggleHop: (chain, hop) => setState(
+          () => _hops.contains((i, chain, hop)) ? _hops.remove((i, chain, hop)) : _hops.add((i, chain, hop)),
+        ),
+        onOpenClass: widget.onOpenClass,
+        onOpenUse: widget.onOpenUse,
+        onOpenConfigSite: widget.onOpenConfigSite,
+      );
+    }
+
+    final users = meetings.users.length;
+    final items = [
+      if (users > 0) () => header('connections.meetings.users', l10n.connectionsCommonUsers(users)),
+      for (var i = 0; i < users; i++) () => card(i),
+      if (meetings.dependencies.isNotEmpty)
+        () => header(
+          'connections.meetings.dependencies',
+          l10n.connectionsCommonDependencies(meetings.dependencies.length),
+        ),
+      for (var i = users; i < all.length; i++) () => card(i),
+    ];
+    return Scrollbar(
+      controller: _scroll,
+      child: ListView.builder(
+        key: const Key('connections.meetings.list'),
+        controller: _scroll,
+        itemCount: items.length,
+        itemBuilder: (context, i) => items[i](),
+      ),
+    );
+  }
+}
+
+/// One chain (or a meeting point's two chains) as a card: the classes with arrows in the direction of the links;
+/// expanded, every hop with its types, each expanding into its uses. Keys: `<keyPrefix>` with `.expand`, and per
+/// chain (`<keyPrefix>` for one chain, `<keyPrefix>.chain.<c>` for several) `.class.<j>` and `.hop.<j>[.site…]`.
+final class _ChainsCard extends StatelessWidget {
+  final String keyPrefix;
+
+  /// Hop count shown at the start.
+  final String label;
+  final List<_Chain> chains;
+  final OpenConnectionClass? onFlag;
   final bool expanded;
   final VoidCallback onToggle;
-  final bool Function(int hop) isHopExpanded;
-  final ValueChanged<int> onToggleHop;
+  final bool Function(int chain, int hop) isHopExpanded;
+  final void Function(int chain, int hop) onToggleHop;
   final OpenConnectionClass onOpenClass;
   final OpenConnectionUse onOpenUse;
   final OpenConfigLinkSite onOpenConfigSite;
 
-  const _PathCard({
+  const _ChainsCard({
     required this.keyPrefix,
-    required this.index,
-    required this.path,
+    required this.label,
+    required this.chains,
     required this.onFlag,
-    required this.hopTypes,
     required this.onOpenConfigSite,
     required this.expanded,
     required this.onToggle,
@@ -135,33 +247,33 @@ final class _PathCard extends StatelessWidget {
     required this.onOpenUse,
   });
 
+  String _chainKey(int c) => chains.length == 1 ? keyPrefix : '$keyPrefix.chain.$c';
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final mono = theme.extension<CodeTheme>()!.textStyle.copyWith(fontSize: 12);
-    final prefix = '$keyPrefix.path.$index';
-    final flag = onFlag;
+    Widget classLink(ConnectionClassEntity c, String key) =>
+        _ClassLink(keyName: key, cls: c, onOpen: onOpenClass, onFlag: onFlag);
 
-    Widget classLink(ConnectionClassEntity c, String key) => PopupOwner(
-      child: AppTooltip(
-        message: ['${c.archivePath}!/${c.entryName}', if (flag != null) l10n.connectionsFlagHint].join('\n'),
-        child: InkWell(
-          key: Key(key),
-          onTap: () => onOpenClass(c),
-          onSecondaryTap: flag == null ? null : () => flag(c),
-          borderRadius: BorderRadius.circular(4),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Spacing.xs, vertical: 2),
-            child: Text(c.simpleName, style: mono.copyWith(color: scheme.primary)),
-          ),
-        ),
-      ),
+    Widget line(int c) => Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      runSpacing: 2,
+      children: [
+        for (final (j, cls) in chains[c].classes.indexed) ...[
+          if (j > 0)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: Icon(Icons.arrow_forward, size: 14, color: scheme.onSurfaceVariant),
+            ),
+          classLink(cls, '${_chainKey(c)}.class.$j'),
+        ],
+      ],
     );
 
     return Card(
-      key: Key(prefix),
+      key: Key(keyPrefix),
       margin: const EdgeInsets.only(bottom: Spacing.s),
       elevation: 0,
       shape: RoundedRectangleBorder(
@@ -178,7 +290,7 @@ final class _PathCard extends StatelessWidget {
               children: [
                 PopupOwner(
                   child: IconButton(
-                    key: Key('$prefix.expand'),
+                    key: Key('$keyPrefix.expand'),
                     tooltip: expanded ? l10n.connectionsHideChain : l10n.connectionsShowChain,
                     iconSize: 18,
                     visualDensity: VisualDensity.compact,
@@ -189,29 +301,16 @@ final class _PathCard extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(top: 10, right: Spacing.s),
                   child: SizedBox(
-                    width: 64,
-                    child: Text(
-                      l10n.connectionsHops(path.length - 1),
-                      style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-                    ),
+                    width: 72,
+                    child: Text(label, style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
                   ),
                 ),
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.only(top: 6),
-                    child: Wrap(
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      runSpacing: 2,
-                      children: [
-                        for (final (j, c) in path.indexed) ...[
-                          if (j > 0)
-                            Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 2),
-                              child: Icon(Icons.arrow_forward, size: 14, color: scheme.onSurfaceVariant),
-                            ),
-                          classLink(c, '$prefix.class.$j'),
-                        ],
-                      ],
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [for (var c = 0; c < chains.length; c++) line(c)],
                     ),
                   ),
                 ),
@@ -224,29 +323,102 @@ final class _PathCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (var j = 0; j + 1 < path.length; j++) ...[
-                    _HopRow(
-                      keyPrefix: '$prefix.hop.$j',
-                      user: path[j],
-                      used: path[j + 1],
-                      types: hopTypes[j],
-                      expanded: isHopExpanded(j),
-                      onToggle: () => onToggleHop(j),
-                      onOpenClass: onOpenClass,
-                    ),
-                    if (isHopExpanded(j))
-                      _HopSites(
-                        keyPrefix: '$prefix.hop.$j.site',
-                        user: path[j],
-                        used: path[j + 1],
-                        types: hopTypes[j],
-                        onOpenUse: onOpenUse,
-                        onOpenConfigSite: onOpenConfigSite,
+                  for (final (c, chain) in chains.indexed) ...[
+                    if (c > 0) const Divider(height: Spacing.m),
+                    for (var j = 0; j + 1 < chain.classes.length; j++) ...[
+                      _HopRow(
+                        keyPrefix: '${_chainKey(c)}.hop.$j',
+                        user: chain.classes[j],
+                        used: chain.classes[j + 1],
+                        types: chain.hops[j],
+                        expanded: isHopExpanded(c, j),
+                        onToggle: () => onToggleHop(c, j),
+                        onOpenClass: onOpenClass,
                       ),
+                      if (isHopExpanded(c, j))
+                        _HopSites(
+                          keyPrefix: '${_chainKey(c)}.hop.$j.site',
+                          user: chain.classes[j],
+                          used: chain.classes[j + 1],
+                          types: chain.hops[j],
+                          onOpenUse: onOpenUse,
+                          onOpenConfigSite: onOpenConfigSite,
+                        ),
+                    ],
                   ],
                 ],
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A class of a chain: opens it on a click; red-flags it (F12.8) with the flag button that appears while the pointer
+/// is over it (key `<keyName>.flag`) or with a right-click.
+final class _ClassLink extends StatefulWidget {
+  final String keyName;
+  final ConnectionClassEntity cls;
+  final OpenConnectionClass onOpen;
+  final OpenConnectionClass? onFlag;
+
+  const _ClassLink({required this.keyName, required this.cls, required this.onOpen, required this.onFlag});
+
+  @override
+  State<_ClassLink> createState() => _ClassLinkState();
+}
+
+final class _ClassLinkState extends State<_ClassLink> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final mono = theme.extension<CodeTheme>()!.textStyle.copyWith(fontSize: 12);
+    final c = widget.cls;
+    final flag = widget.onFlag;
+    final link = PopupOwner(
+      child: AppTooltip(
+        message: ['${c.archivePath}!/${c.entryName}', if (flag != null) l10n.connectionsFlagHint].join('\n'),
+        child: InkWell(
+          key: Key(widget.keyName),
+          onTap: () => widget.onOpen(c),
+          onSecondaryTap: flag == null ? null : () => flag(c),
+          borderRadius: BorderRadius.circular(4),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Spacing.xs, vertical: 2),
+            child: Text(c.simpleName, style: mono.copyWith(color: scheme.primary)),
+          ),
+        ),
+      ),
+    );
+    if (flag == null) return link;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          link,
+          // The space stays reserved, so the chain doesn't move while the pointer passes over it.
+          Visibility.maintain(
+            visible: _hovered,
+            child: PopupOwner(
+              child: IconButton(
+                key: Key('${widget.keyName}.flag'),
+                tooltip: l10n.connectionsFlag,
+                iconSize: 14,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(width: 20, height: 20),
+                color: scheme.onSurfaceVariant,
+                icon: const Icon(Icons.outlined_flag),
+                onPressed: () => flag(c),
+              ),
+            ),
+          ),
         ],
       ),
     );

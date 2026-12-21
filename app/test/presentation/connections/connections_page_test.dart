@@ -538,6 +538,30 @@ void main() {
       expect(find.text('Every chain from Controller to Entity runs through a flagged class.'), findsOneWidget);
     });
 
+    testWidgets('list: a class shows a flag button while hovered; it flags the class', (tester) async {
+      await pumpPage(
+        tester,
+        location: const ConnectionsLocation(from: from, to: to, searched: true),
+      );
+      await tap(tester, find.byKey(const Key('dependencyView.list')));
+      Visibility flagOf(String key) =>
+          tester.widget<Visibility>(find.ancestor(of: find.byKey(Key('$key.flag')), matching: find.byType(Visibility)));
+      const strings = 'connections.path.1.class.1';
+      expect(flagOf(strings).visible, isFalse);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: Offset.zero);
+      await mouse.moveTo(tester.getCenter(find.byKey(const Key(strings))));
+      await tester.pumpAndSettle();
+      expect(flagOf(strings).visible, isTrue);
+      await tester.expectOverlayPortalsOwnSemanticsNodes();
+      await tester.tap(find.byKey(const Key('$strings.flag')));
+      await tester.pumpAndSettle();
+      expect(xref.flagged.map((f) => f.simpleName), ['Strings']);
+      expect(find.text('1 chain through flagged classes hidden'), findsOneWidget);
+      await tap(tester, find.byKey(const Key('dependencyView.graph')));
+    });
+
     testWidgets('the other direction counts only valid chains; unflag all; flags in German', (tester) async {
       xref
         ..flagged = const [strings, from]
@@ -558,6 +582,145 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('connections.hidden')), findsNothing);
       expect(find.text('Entity → Controller: 2 Ketten'), findsOneWidget);
+    });
+  });
+
+  group('meeting points (F12.9)', () {
+    testWidgets('the view switch shows the meeting points as a graph: users left, A and B middle, dependencies right', (
+      tester,
+    ) async {
+      await pumpPage(
+        tester,
+        location: const ConnectionsLocation(from: from, to: to, searched: true, selectedPath: 0),
+      );
+      expect(xref.meetingQueries, isEmpty);
+      await tap(tester, find.byKey(const Key('connections.view.meetings')));
+      expect(
+        (reported.last.$1.view, reported.last.$1.selectedPath, reported.last.$2),
+        (ConnectionsView.meetings, null, true),
+      );
+      expect(xref.meetingQueries.single.query, const ConnectionQuery(from: from, to: to));
+      expect(find.text('Meeting points of Controller and Entity'), findsOneWidget);
+      expect(find.text('1 common user · 1 common dependency'), findsOneWidget);
+      await tester.expectOverlayPortalsOwnSemanticsNodes();
+
+      // Every link points to the right: Strings → Repo → Entity, Strings → Controller, Controller / Entity → Ids.
+      double x(int i) => tester.getTopLeft(find.byKey(Key('connections.meetings.graph.node.$i'))).dx;
+      expect(x(2), lessThan(x(3)));
+      expect(x(3), lessThan(x(0)));
+      expect(x(0), x(1));
+      expect(x(1), lessThan(x(4)));
+
+      await tap(tester, find.byKey(const Key('connections.meetings.graph.node.4')));
+      expect(opened, ['class Ids']);
+
+      // Back to the chains.
+      await tap(tester, find.byKey(const Key('connections.view.chains')));
+      expect(reported.last.$1.view, ConnectionsView.chains);
+      expect(find.text('Controller → Entity'), findsOneWidget);
+    });
+
+    testWidgets('list: both kinds under headings, a meeting point expands into the hops of its two chains', (
+      tester,
+    ) async {
+      await pumpPage(
+        tester,
+        location: const ConnectionsLocation(from: from, to: to, searched: true, view: ConnectionsView.meetings),
+      );
+      await tap(tester, find.byKey(const Key('dependencyView.list')));
+      expect(find.text('Common users (1): link to both'), findsOneWidget);
+      expect(find.text('Common dependencies (1): both link to them'), findsOneWidget);
+      expect(find.text('1 + 2 hops'), findsOneWidget);
+      expect(find.text('1 + 1 hops'), findsOneWidget);
+      // The user's chains start at it, the dependency's end at it.
+      expect(find.byKey(const Key('connections.meeting.0.chain.1.class.0')), findsOneWidget);
+      expect(
+        tester
+            .widget<Text>(
+              find.descendant(
+                of: find.byKey(const Key('connections.meeting.1.chain.1.class.1')),
+                matching: find.byType(Text),
+              ),
+            )
+            .data,
+        'Ids',
+      );
+
+      await tap(tester, find.byKey(const Key('connections.meeting.1.expand')));
+      expect((reported.last.$1.selectedPath, reported.last.$2), (1, true));
+      expect(find.byKey(const Key('connections.meeting.1.chain.0.hop.0.type.method')), findsOneWidget);
+      expect(find.byKey(const Key('connections.meeting.1.chain.1.hop.0.type.field')), findsOneWidget);
+      await tap(tester, find.byKey(const Key('connections.meeting.1.chain.1.hop.0')));
+      await tester.expectOverlayPortalsOwnSemanticsNodes();
+
+      // Flagging a class searches again without it (and drops the selection).
+      await tester.tap(find.byKey(const Key('connections.meeting.0.chain.1.class.1')), buttons: kSecondaryButton);
+      await tester.pumpAndSettle();
+      expect(xref.meetingQueries.last.flags.map((f) => f.entryName), ['com/acme/core/Repo.class']);
+      expect((reported.last.$1.selectedPath, reported.last.$2), (null, false));
+      await tap(tester, find.byKey(const Key('dependencyView.graph')));
+    });
+
+    testWidgets('no meeting point (German)', (tester) async {
+      xref.meetingsResult = const ConnectionMeetingsEntity(classes: []);
+      await pumpPage(
+        tester,
+        location: const ConnectionsLocation(from: from, to: to, searched: true, view: ConnectionsView.meetings),
+        locale: const Locale('de'),
+      );
+      expect(find.byKey(const Key('connections.meetings.none')), findsOneWidget);
+      expect(find.text('Kein Treffpunkt gefunden'), findsOneWidget);
+    });
+
+    testWidgets('a meeting-point problem', (tester) async {
+      xref.meetingsResult = const ConnectionMeetingsEntity.problem(ConnectionProblem.toNotIndexed);
+      await pumpPage(
+        tester,
+        location: const ConnectionsLocation(from: from, to: to, searched: true, view: ConnectionsView.meetings),
+      );
+      expect(find.byKey(const Key('connections.problem')), findsOneWidget);
+    });
+
+    testWidgets('truncated meeting points and skipped dispatch say so', (tester) async {
+      xref.meetingsResult = ConnectionMeetingsEntity(
+        classes: FakeXrefRepo.sampleMeetings.classes,
+        users: FakeXrefRepo.sampleMeetings.users,
+        links: FakeXrefRepo.sampleMeetings.links,
+        skippedDispatch: const [FakeXrefRepo.connectionB],
+        truncated: true,
+      );
+      await pumpPage(
+        tester,
+        location: const ConnectionsLocation(from: from, to: to, searched: true, view: ConnectionsView.meetings),
+      );
+      expect(find.byKey(const Key('connections.meetings.truncated')), findsOneWidget);
+      expect(find.byKey(const Key('connections.dispatchSkipped')), findsOneWidget);
+      expect(find.text('1 common user · 0 common dependencies'), findsOneWidget);
+    });
+
+    testWidgets('an error in the meeting-point search offers a retry', (tester) async {
+      xref.failConnections = const StorageFull();
+      await pumpPage(
+        tester,
+        location: const ConnectionsLocation(from: from, to: to, searched: true, view: ConnectionsView.meetings),
+      );
+      expect(find.byType(AppErrorView), findsOneWidget);
+      xref.failConnections = null;
+      await tap(tester, find.widgetWithText(TextButton, 'Retry'));
+      expect(find.text('1 common user · 1 common dependency'), findsOneWidget);
+    });
+
+    test('meetingLayers: longest run to / from A and B, so links point right', () {
+      expect(meetingLayers(FakeXrefRepo.sampleMeetings), [
+        [2],
+        [3],
+        [0, 1],
+        [4],
+      ]);
+      expect(meetingLayers(const ConnectionMeetingsEntity(classes: [])), isEmpty);
+      final chains = meetingChains(FakeXrefRepo.sampleMeetings);
+      expect(chains.paths, hasLength(4));
+      expect(chains.typesOf(1, 4), {ConnectionType.field});
     });
   });
 

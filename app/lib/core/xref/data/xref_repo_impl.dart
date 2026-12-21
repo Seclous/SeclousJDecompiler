@@ -238,6 +238,120 @@ final class XrefRepoImpl implements XrefRepo {
   );
 
   @override
+  Future<ConnectionMeetingsEntity> findMeetings(ConnectionMeetingQuery meetingQuery, {Future<void>? cancel}) =>
+      guardExceptions(() async {
+        final query = meetingQuery.query;
+        var cancelled = false;
+        unawaited(cancel?.then((_) => cancelled = true));
+        final trees = await _connections.collectMeetings(
+          fromSha256: query.from.sha256,
+          fromEntry: query.from.entryName,
+          toSha256: query.to.sha256,
+          toEntry: query.to.entryName,
+          maxHops: query.maxHops,
+          types: bitsOf(query.types),
+          blocked: [for (final f in meetingQuery.flags) (f.sha256, f.entryName)],
+          isCancelled: () => cancelled,
+        );
+        if (trees == null) {
+          final fromIndexed = await _connections.isIndexed(query.from.sha256, query.from.entryName);
+          return ConnectionMeetingsEntity.problem(
+            !fromIndexed ? ConnectionProblem.fromNotIndexed : ConnectionProblem.toNotIndexed,
+          );
+        }
+        if (trees.fromId == trees.toId) return const ConnectionMeetingsEntity.problem(ConnectionProblem.sameClass);
+
+        Map<int, int> next(Map<int, (int, int)> tree) => {
+          for (final MapEntry(:key, :value) in tree.entries) key: value.$1,
+        };
+        final users = ConnectionMeetings.find(
+          first: trees.fromId,
+          second: trees.toId,
+          firstTree: next(trees.usersOfFrom),
+          secondTree: next(trees.usersOfTo),
+        );
+        final dependencies = ConnectionMeetings.find(
+          first: trees.fromId,
+          second: trees.toId,
+          firstTree: next(trees.dependenciesOfFrom),
+          secondTree: next(trees.dependenciesOfTo),
+        );
+        final ids = {
+          trees.fromId,
+          trees.toId,
+          for (final m in [...users.meetings, ...dependencies.meetings]) ...[...m.first, ...m.second],
+        };
+        final nodes = {
+          for (final n in await _connections.nodes({...ids, ...trees.skippedDispatch})) n.id: n,
+        };
+        if (!nodes.containsKey(trees.fromId) || !nodes.containsKey(trees.toId)) {
+          return const ConnectionMeetingsEntity(classes: []);
+        }
+        ConnectionClassEntity entityOf(ConnectionNodeIn n) => ConnectionClassEntity(
+          sha256: n.archiveSha256,
+          archivePath: n.archivePath,
+          entryName: n.entryName,
+          className: n.className,
+        );
+        final index = <int, int>{};
+        final classes = <ConnectionClassEntity>[];
+        int indexOf(int id) => index.putIfAbsent(id, () {
+          classes.add(entityOf(nodes[id]!));
+          return classes.length - 1;
+        });
+        indexOf(trees.fromId);
+        indexOf(trees.toId);
+        final links = <(int, int), Set<ConnectionType>>{};
+
+        // A users chain (point … root) already points along the links; a dependency chain is turned around.
+        List<ConnectionMeeting> meetingsOf(MeetingListing listing, {required bool users}) {
+          final (firstTree, secondTree) = users
+              ? (trees.usersOfFrom, trees.usersOfTo)
+              : (trees.dependenciesOfFrom, trees.dependenciesOfTo);
+          List<int> along(List<int> chain, Map<int, (int, int)> tree) {
+            for (var i = 0; i + 1 < chain.length; i++) {
+              // The tree entry of the class further from the root holds the hop's bits.
+              final bits = tree[chain[i]]!.$2;
+              final (a, b) = users ? (chain[i], chain[i + 1]) : (chain[i + 1], chain[i]);
+              links[(indexOf(a), indexOf(b))] = typesOf(bits);
+            }
+            final ordered = users ? chain : chain.reversed.toList();
+            return [for (final id in ordered) indexOf(id)];
+          }
+
+          final known = [
+            for (final m in listing.meetings)
+              if ([...m.first, ...m.second].every(nodes.containsKey)) m,
+          ];
+          int total(({int point, List<int> first, List<int> second}) m) => m.first.length + m.second.length;
+          known.sort((x, y) {
+            final t = total(x) - total(y);
+            return t != 0 ? t : nodes[x.point]!.className.compareTo(nodes[y.point]!.className);
+          });
+          return [
+            for (final m in known)
+              ConnectionMeeting(
+                point: indexOf(m.point),
+                first: along(m.first, firstTree),
+                second: along(m.second, secondTree),
+              ),
+          ];
+        }
+
+        return ConnectionMeetingsEntity(
+          classes: classes,
+          users: meetingsOf(users, users: true),
+          dependencies: meetingsOf(dependencies, users: false),
+          links: links,
+          skippedDispatch: [
+            for (final id in trees.skippedDispatch)
+              if (nodes[id] case final n?) entityOf(n),
+          ]..sort((a, b) => a.className.compareTo(b.className)),
+          truncated: users.truncated || dependencies.truncated || trees.cancelled || cancelled,
+        );
+      });
+
+  @override
   Future<List<ConfigLinkSiteEntity>> configLinkSites(ConnectionClassEntity from, ConnectionClassEntity to) =>
       guardExceptions(() async {
         final sites = await _connections.configLinkSites(

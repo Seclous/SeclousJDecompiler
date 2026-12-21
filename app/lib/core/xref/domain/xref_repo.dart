@@ -37,6 +37,10 @@ abstract interface class XrefRepo {
   /// (returning what it has) when [cancel] completes.
   Future<ConnectionResultEntity> findConnections(ConnectionQuery query, {Future<void>? cancel});
 
+  /// The meeting points of the query's two classes (F12.9): common users and common dependencies. Stops early
+  /// (returning what it has) when [cancel] completes.
+  Future<ConnectionMeetingsEntity> findMeetings(ConnectionMeetingQuery query, {Future<void>? cancel});
+
   /// Configuration-file lines that link [from] to [to] (F12.6), by file and line.
   Future<List<ConfigLinkSiteEntity>> configLinkSites(ConnectionClassEntity from, ConnectionClassEntity to);
 

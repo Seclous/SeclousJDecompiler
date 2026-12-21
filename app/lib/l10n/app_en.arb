@@ -1250,6 +1250,47 @@
   },
   "connectionsShowOther": "Show",
   "@connectionsShowOther": { "description": "Connections tab: button that swaps the classes to show the other direction." },
+  "connectionsViewChains": "Chains",
+  "@connectionsViewChains": { "description": "Connections tab: view switch, the chains from class A to class B." },
+  "connectionsViewMeetings": "Meeting points",
+  "@connectionsViewMeetings": { "description": "Connections tab: view switch, classes using both or used by both." },
+  "connectionsMeetingsTitle": "Meeting points of {a} and {b}",
+  "@connectionsMeetingsTitle": {
+    "description": "Connections tab: heading of the meeting points.",
+    "placeholders": { "a": { "type": "String" }, "b": { "type": "String" } }
+  },
+  "connectionsMeetingsSummary": "{users, plural, =1{1 common user} other{{users} common users}} · {dependencies, plural, =1{1 common dependency} other{{dependencies} common dependencies}}",
+  "@connectionsMeetingsSummary": {
+    "description": "Connections tab: number of meeting points of each kind.",
+    "placeholders": { "users": { "type": "int" }, "dependencies": { "type": "int" } }
+  },
+  "connectionsMeetingsNoneTitle": "No meeting point found",
+  "@connectionsMeetingsNoneTitle": { "description": "Connections tab: the meeting-point search found nothing." },
+  "connectionsMeetingsNoneMessage": "No class links to both {a} and {b}, and they link to no class in common, within {hops} hops on each side. Chains through flagged classes are left out.",
+  "@connectionsMeetingsNoneMessage": {
+    "description": "Connections tab: the meeting-point search found nothing.",
+    "placeholders": { "a": { "type": "String" }, "b": { "type": "String" }, "hops": { "type": "int" } }
+  },
+  "connectionsMeetingsTruncated": "There are more meeting points; only the first {count} of each kind are shown. Lower Max hops to narrow the result.",
+  "@connectionsMeetingsTruncated": {
+    "description": "Connections tab: the meeting points were cut off.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "connectionsCommonUsers": "Common users ({count}): link to both",
+  "@connectionsCommonUsers": {
+    "description": "Connections tab: heading of the classes that link to both classes.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "connectionsCommonDependencies": "Common dependencies ({count}): both link to them",
+  "@connectionsCommonDependencies": {
+    "description": "Connections tab: heading of the classes both classes link to.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "connectionsMeetingHops": "{first} + {second} hops",
+  "@connectionsMeetingHops": {
+    "description": "Connections tab: hops of a meeting point's two chains.",
+    "placeholders": { "first": { "type": "int" }, "second": { "type": "int" } }
+  },
   "connectionsFromNotIndexed": "Class A is not in the index. Run Index to add its archive.",
   "@connectionsFromNotIndexed": { "description": "Connections tab: the start class's archive is not indexed." },
   "connectionsToNotIndexed": "Class B is not in the index. Run Index to add its archive.",

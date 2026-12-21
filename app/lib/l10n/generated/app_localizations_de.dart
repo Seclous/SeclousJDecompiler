@@ -1693,6 +1693,62 @@ class AppLocalizationsDe extends AppLocalizations {
   String get connectionsShowOther => 'Anzeigen';
 
   @override
+  String get connectionsViewChains => 'Ketten';
+
+  @override
+  String get connectionsViewMeetings => 'Treffpunkte';
+
+  @override
+  String connectionsMeetingsTitle(String a, String b) {
+    return 'Treffpunkte von $a und $b';
+  }
+
+  @override
+  String connectionsMeetingsSummary(int users, int dependencies) {
+    String _temp0 = intl.Intl.pluralLogic(
+      users,
+      locale: localeName,
+      other: '$users gemeinsame Nutzer',
+      one: '1 gemeinsamer Nutzer',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      dependencies,
+      locale: localeName,
+      other: '$dependencies gemeinsame Abhängigkeiten',
+      one: '1 gemeinsame Abhängigkeit',
+    );
+    return '$_temp0 · $_temp1';
+  }
+
+  @override
+  String get connectionsMeetingsNoneTitle => 'Kein Treffpunkt gefunden';
+
+  @override
+  String connectionsMeetingsNoneMessage(String a, String b, int hops) {
+    return 'Keine Klasse ist mit $a und $b verbunden, und beide sind mit keiner gemeinsamen Klasse verbunden, jeweils innerhalb von $hops Schritten. Ketten über markierte Klassen sind ausgenommen.';
+  }
+
+  @override
+  String connectionsMeetingsTruncated(int count) {
+    return 'Es gibt weitere Treffpunkte; nur die ersten $count jeder Art werden angezeigt. Verringere die max. Schritte, um das Ergebnis einzugrenzen.';
+  }
+
+  @override
+  String connectionsCommonUsers(int count) {
+    return 'Gemeinsame Nutzer ($count): verweisen auf beide';
+  }
+
+  @override
+  String connectionsCommonDependencies(int count) {
+    return 'Gemeinsame Abhängigkeiten ($count): beide verweisen darauf';
+  }
+
+  @override
+  String connectionsMeetingHops(int first, int second) {
+    return '$first + $second Schritte';
+  }
+
+  @override
   String get connectionsFromNotIndexed =>
       'Klasse A ist nicht im Index. Führe „Indizieren“ aus, um ihr Archiv aufzunehmen.';
 
